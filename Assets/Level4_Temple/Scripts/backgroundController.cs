@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+[DefaultExecutionOrder(100)]
 public class backgroundController : MonoBehaviour
 {
     private float startPos;
@@ -14,7 +15,7 @@ public class backgroundController : MonoBehaviour
     }
 
     // Update is called once per frame
-    void Update()
+    void LateUpdate()
     {
         // range from 0 to 1. 0 moves with the camera, 1 stays fixed, and in between values
         // move slower
