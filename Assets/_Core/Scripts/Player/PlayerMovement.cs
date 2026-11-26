@@ -4,78 +4,161 @@ using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
 {
-     [Header("Movement")]
-        public float moveSpeed = 6f;
-        public float acceleration = 60f;    // speed gained per second while a direction is held
-        public float deceleration = 80f;    // speed lost per second when released
-        public float jumpVelocity = 12f;
 
-        [Header("Ground check")]
-        public Transform groundCheck;       // empty child object at the player's feet
-        public float groundCheckRadius = 0.15f;
-        public LayerMask whatIsGround;
 
-        [Header("State flags")]
-        public bool canMove = true;           // dash, parry recovery, stagger turn this off
-        public bool controlsInverted = false; // hallucination mirrored controls
 
-        private Rigidbody2D rb;
-        private Animator anim;
-        private bool grounded;
-        private float moveInput;
-        private bool jumpPressed;
+    [SerializeField] private float moveSpeed = 6f;
+    [SerializeField] private float jumpForce = 12f;
+    [SerializeField] private float slopeCheckDistance = 0.5f;
+    [SerializeField] private float maxSlopeAngle = 50f;
 
-        void Start()
+    [SerializeField] private PhysicsMaterial2D noFriction;
+    [SerializeField] private PhysicsMaterial2D fullFriction;
+
+
+    [Header("Ground check")]
+    public Transform groundCheck;       // empty child object at the player's feet
+    public float groundCheckRadius = 0.15f;
+    [SerializeField] public LayerMask whatIsGround;
+
+    [Header("State flags")]
+    public bool canMove = true;           // dash, parry recovery, turn this off
+    public bool controlsInverted = false; // hallucination mirrored controls
+
+    private bool grounded;
+    private bool canJump;
+    private bool isJumping;
+
+    private float xInput; // Horizontal input recorded;
+
+    private int facingDirection = 1;
+
+
+    private Rigidbody2D rb;
+
+    private Vector2 groundNormal;
+    private readonly ContactPoint2D[] contacts = new ContactPoint2D[8];
+    private readonly RaycastHit2D[] groundHits = new RaycastHit2D[4];
+
+    private Animator anim;
+    private ContactFilter2D walkableGround;
+
+
+
+
+
+    void Start()
+    {
+        rb = GetComponent<Rigidbody2D>();
+        anim = GetComponent<Animator>();
+
+        walkableGround.SetLayerMask(whatIsGround);
+        walkableGround.SetNormalAngle(90f - maxSlopeAngle, 90f + maxSlopeAngle);
+    }
+
+    void Update()
+    {
+        // Reading input
+       readInput();
+    }
+
+    void FixedUpdate()
+    {
+        checkGround();
+        movement();
+    }
+
+    void checkGround()
+    {
+        if (rb.velocity.y <= 0f) isJumping = false;
+        bool wasGrounded = grounded;
+        groundNormal = Vector2.zero;
+
+        if (!isJumping)
         {
-            rb = GetComponent<Rigidbody2D>();
-            anim = GetComponent<Animator>(); // can be missing, it's null-checked below
-        }
+            int count = rb.GetContacts(walkableGround, contacts);
+            for (int i = 0; i < count; i++)
+                if (contacts[i].normal.y > groundNormal.y) groundNormal = contacts[i].normal;
 
-        void Update()
-        {
-            // Read input every frame so no key press is missed
-            moveInput = canMove ? Input.GetAxisRaw("Horizontal") : 0f;
-            if (controlsInverted) moveInput = -moveInput;
-
-            if (canMove && Input.GetButtonDown("Jump"))
-                jumpPressed = true;
-
-            // Animator hooks (only if an Animator with these parameters exists)
-            if (anim != null)
+            if (groundNormal == Vector2.zero && wasGrounded)
             {
-                anim.SetFloat("moveSpeed", Mathf.Abs(rb.velocity.x));
-                anim.SetFloat("jumpHeight", rb.velocity.y);
-                anim.SetBool("grounded", grounded);
-            }
-        }
-
-        void FixedUpdate()
-        {
-            grounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, whatIsGround);
-
-            // When canMove is false, this script doesn't touch velocity,
-            // so dash/stagger scripts can control it.
-            if (canMove)
-            {
-                // Accelerate toward the target speed, or decelerate when no input
-                float targetSpeed = moveInput * moveSpeed;
-                float rate = (moveInput != 0f) ? acceleration : deceleration;
-                float newX = Mathf.MoveTowards(rb.velocity.x, targetSpeed, rate * Time.fixedDeltaTime);
-                rb.velocity = new Vector2(newX, rb.velocity.y);
-
-                // Jump
-                if (jumpPressed && grounded)
-                    rb.velocity = new Vector2(rb.velocity.x, jumpVelocity);
-
-                // Face the direction of movement (flips children like hitboxes too)
-                if (moveInput != 0f)
+                float step = Mathf.Abs(moveSpeed * xInput) * Time.fixedDeltaTime;
+                float drop = step * Mathf.Tan(maxSlopeAngle * Mathf.Deg2Rad);
+                float reach = Mathf.Min(slopeCheckDistance, drop + Physics2D.defaultContactOffset);
+                if (rb.Cast(Vector2.down, walkableGround, groundHits, reach) > 0)
                 {
-                    Vector3 s = transform.localScale;
-                    s.x = Mathf.Abs(s.x) * Mathf.Sign(moveInput);
-                    transform.localScale = s;
+                    groundNormal = groundHits[0].normal;
+                    rb.position += Vector2.down * Mathf.Max(0f, groundHits[0].distance - Physics2D.defaultContactOffset);
                 }
             }
-
-            jumpPressed = false;
         }
+
+        grounded = groundNormal.y > 0f;
+        canJump = grounded;
+    }
+
+    private void movement()
+    {
+        if (!canMove) return;
+        float speed = moveSpeed * xInput;
+        if (grounded)
+        {
+            Vector2 tangent = new Vector2(groundNormal.y, -groundNormal.x);
+            rb.velocity = tangent * speed;
+            rb.sharedMaterial = speed == 0f ? fullFriction : noFriction;
+            if (speed == 0f)
+                rb.AddForce(-tangent * Vector2.Dot(Physics2D.gravity, tangent) * rb.gravityScale * rb.mass);
+        }
+        else
+        {
+            rb.sharedMaterial = noFriction;
+            rb.velocity = new Vector2(speed, rb.velocity.y);
+        }
+    }
+
+    void readInput()
+    {
+        // Parry/dash/slash disable movement so this flag is important.
+        if (canMove)
+        {
+            xInput = Input.GetAxisRaw("Horizontal");
+            if (xInput == 1 && facingDirection == -1)
+                Flip();
+            else if (xInput == -1 && facingDirection == 1)
+                Flip();
+            if (Input.GetButtonDown("Jump"))
+                Jump();
+        }
+
+        // Controlled by hallucination system.
+        if (controlsInverted) xInput = -xInput;
+
+   
+
+        if (anim != null)
+        {
+            anim.SetFloat("moveSpeed", xInput == 0f ? 0f : Mathf.Abs(rb.velocity.x));
+            anim.SetFloat("jumpHeight", rb.velocity.y);
+            anim.SetBool("grounded", grounded && !isJumping);
+        }
+
+    }
+
+    void Jump()
+    {
+        if (canJump)
+        {
+            canJump = false;
+            isJumping = true;
+            grounded = false;
+            rb.velocity = Vector2.up * (jumpForce / rb.mass);
+        }
+    }
+
+    void Flip()
+    {
+        facingDirection *= -1;
+        transform.Rotate(0.0f, 180.0f, 0.0f);
+    }
+
 }

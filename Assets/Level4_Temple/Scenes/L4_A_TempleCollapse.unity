@@ -603,7 +603,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 422574715}
-  m_RootOrder: 77
+  m_RootOrder: 76
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &337563292
 SpriteRenderer:
@@ -998,7 +998,7 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 08d9c2e1377b624469849ce8bcf71eda, type: 2}
     - target: {fileID: 61138592812806045, guid: 8b1ebacbe1136424bbe6626b96bb8956, type: 3}
       propertyPath: m_RootOrder
-      value: 75
+      value: 78
       objectReference: {fileID: 0}
     - target: {fileID: 99512172077510253, guid: 8b1ebacbe1136424bbe6626b96bb8956, type: 3}
       propertyPath: m_RootOrder
@@ -1284,6 +1284,18 @@ PrefabInstance:
       propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 08d9c2e1377b624469849ce8bcf71eda, type: 2}
+    - target: {fileID: 2296493657177008191, guid: 8b1ebacbe1136424bbe6626b96bb8956, type: 3}
+      propertyPath: m_Points.Array.data[0].x
+      value: -2.1910474
+      objectReference: {fileID: 0}
+    - target: {fileID: 2296493657177008191, guid: 8b1ebacbe1136424bbe6626b96bb8956, type: 3}
+      propertyPath: m_Points.Array.data[0].y
+      value: -2.0297232
+      objectReference: {fileID: 0}
+    - target: {fileID: 2296493657177008191, guid: 8b1ebacbe1136424bbe6626b96bb8956, type: 3}
+      propertyPath: m_Points.Array.data[1].x
+      value: 2.076167
+      objectReference: {fileID: 0}
     - target: {fileID: 2351232919078865162, guid: 8b1ebacbe1136424bbe6626b96bb8956, type: 3}
       propertyPath: m_RootOrder
       value: 69
@@ -1538,7 +1550,7 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 08d9c2e1377b624469849ce8bcf71eda, type: 2}
     - target: {fileID: 4665706788085460035, guid: 8b1ebacbe1136424bbe6626b96bb8956, type: 3}
       propertyPath: m_RootOrder
-      value: 74
+      value: 75
       objectReference: {fileID: 0}
     - target: {fileID: 4671152314168279796, guid: 8b1ebacbe1136424bbe6626b96bb8956, type: 3}
       propertyPath: m_RootOrder
@@ -13824,6 +13836,26 @@ PrefabInstance:
       propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 08d9c2e1377b624469849ce8bcf71eda, type: 2}
+    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
+      propertyPath: jumpForce
+      value: 28
+      objectReference: {fileID: 0}
+    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
+      propertyPath: noFriction
+      value: 
+      objectReference: {fileID: 6200000, guid: d060c928193c90247acdbc9eeddeb506, type: 2}
+    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
+      propertyPath: fullFriction
+      value: 
+      objectReference: {fileID: 6200000, guid: a2d222e037c3e7b4dab9b473f0d9790b, type: 2}
+    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
+      propertyPath: maxSlopeAngle
+      value: 60
+      objectReference: {fileID: 0}
+    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
+      propertyPath: slopeCheckDistance
+      value: 5
+      objectReference: {fileID: 0}
     - target: {fileID: 7475819812304172865, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
       propertyPath: m_Name
       value: ryu
@@ -14189,8 +14221,8 @@ CapsuleCollider2D:
   m_IsTrigger: 0
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: 0.028848311, y: -0.09817171}
-  m_Size: {x: 0.14230534, y: 0.14230534}
+  m_Offset: {x: 0.023617437, y: -0.09674739}
+  m_Size: {x: 0.14856468, y: 0.14856468}
   m_Direction: 0
 --- !u!1 &1614835605
 GameObject:
@@ -14371,7 +14403,7 @@ Transform:
   m_Children:
   - {fileID: 2129586251}
   m_Father: {fileID: 422574715}
-  m_RootOrder: 76
+  m_RootOrder: 74
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &1654541876
 SpriteRenderer:
@@ -14662,7 +14694,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 422574715}
-  m_RootOrder: 78
+  m_RootOrder: 77
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &1702919949
 SpriteRenderer:
