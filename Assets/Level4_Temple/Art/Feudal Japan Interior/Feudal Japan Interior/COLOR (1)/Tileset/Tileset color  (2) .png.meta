@@ -386,7 +386,7 @@ TextureImporter:
         width: 32
         height: 17
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
@@ -394,6 +394,48 @@ TextureImporter:
       bones: []
       spriteID: 13b8322a27c4fbc40b28976b581c9a50
       internalID: -796125486
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tileset color  (2) _14
+      rect:
+        serializedVersion: 2
+        x: 64
+        y: 74
+        width: 32
+        height: 150
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 55dbd4de8f05b0946be2c575d6b2a7ad
+      internalID: 239062058
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tileset color  (2) _15
+      rect:
+        serializedVersion: 2
+        x: 64
+        y: 0
+        width: 32
+        height: 74
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2e3a703ed6063624ebbad52c25ee146a
+      internalID: -1222898237
       vertices: []
       indices: 
       edges: []
@@ -410,6 +452,7 @@ TextureImporter:
     secondaryTextures: []
     nameFileIdTable:
       Tileset color  (2) _5: -611105871
+      Tileset color  (2) _15: -1222898237
       Tileset color  (2) _6: -860885154
       Tileset color  (2) _7: -1472983827
       Tileset color  (2) _9: -68536103
@@ -423,6 +466,7 @@ TextureImporter:
       Tileset color  (2) _11: -1592108013
       Tileset color  (2) _13: -796125486
       Tileset color  (2) _4: -1928215339
+      Tileset color  (2) _14: 239062058
   spritePackingTag: 
   pSDRemoveMatte: 0
   pSDShowRemoveMatteOption: 0
