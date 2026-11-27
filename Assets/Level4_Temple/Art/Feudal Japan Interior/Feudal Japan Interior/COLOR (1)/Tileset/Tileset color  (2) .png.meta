@@ -302,7 +302,7 @@ TextureImporter:
         width: 96
         height: 70
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
@@ -323,7 +323,7 @@ TextureImporter:
         width: 96
         height: 50
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
@@ -344,7 +344,7 @@ TextureImporter:
         width: 96
         height: 38
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
@@ -352,6 +352,27 @@ TextureImporter:
       bones: []
       spriteID: 4b6697165d30a67498dbc1627baa40e2
       internalID: -1592108013
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tileset color  (2) _12
+      rect:
+        serializedVersion: 2
+        x: 320
+        y: 146
+        width: 32
+        height: 46
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ed1fe123709e9cc4bb864e0d0e3e3850
+      internalID: 1024445726
       vertices: []
       indices: 
       edges: []
@@ -373,6 +394,7 @@ TextureImporter:
       Tileset color  (2) _9: -68536103
       Tileset color  (2) _2: 955115589
       Tileset color  (2) _3: -1129259930
+      Tileset color  (2) _12: 1024445726
       Tileset color  (2) _1: 2103111566
       Tileset color  (2) _10: -1264114702
       Tileset color  (2) _8: -1653128796
