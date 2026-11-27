@@ -70,7 +70,7 @@ TextureImporter:
     maxTextureSize: 2048
     resizeAlgorithm: 0
     textureFormat: -1
-    textureCompression: 1
+    textureCompression: 0
     compressionQuality: 50
     crunchedCompression: 0
     allowsAlphaSplitting: 0
@@ -365,7 +365,7 @@ TextureImporter:
         width: 32
         height: 46
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       outline: []
       physicsShape: []
@@ -373,6 +373,27 @@ TextureImporter:
       bones: []
       spriteID: ed1fe123709e9cc4bb864e0d0e3e3850
       internalID: 1024445726
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Tileset color  (2) _13
+      rect:
+        serializedVersion: 2
+        x: 320
+        y: 22
+        width: 32
+        height: 17
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 13b8322a27c4fbc40b28976b581c9a50
+      internalID: -796125486
       vertices: []
       indices: 
       edges: []
@@ -400,6 +421,7 @@ TextureImporter:
       Tileset color  (2) _8: -1653128796
       Tileset color  (2) _0: -1553518645
       Tileset color  (2) _11: -1592108013
+      Tileset color  (2) _13: -796125486
       Tileset color  (2) _4: -1928215339
   spritePackingTag: 
   pSDRemoveMatte: 0
