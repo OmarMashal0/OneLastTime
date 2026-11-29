@@ -17,7 +17,21 @@ public class FallingDebris : MonoBehaviour
     [SerializeField] private float pitBottomY = 1f;
     [SerializeField] private float pixelsPerUnit = 15f;
     [Header("Dust")]
-    [SerializeField, Min(0)] private float warningDustHeight = .65f;
+    [SerializeField] private Vector2 warningPuffSize = new Vector2(.95f, 1.45f);
+    [SerializeField, Range(1, 8)] private int warningPuffsPerTick = 5;
+    [SerializeField] private Gradient warningDustColor = new Gradient
+    {
+        colorKeys = new[] {
+            new GradientColorKey(new Color(1f, .79f, .85f), 0f),
+            new GradientColorKey(new Color(.84f, .54f, .65f), .6f),
+            new GradientColorKey(new Color(.48f, .35f, .49f), 1f)
+        },
+        alphaKeys = new[] {
+            new GradientAlphaKey(.35f, 0f), new GradientAlphaKey(.85f, .25f),
+            new GradientAlphaKey(.72f, .8f), new GradientAlphaKey(0f, 1f)
+        }
+    };
+    const float WarningDustGravity = 2f;
     [SerializeField, Min(1)] private float landingDustScale = 2.5f;
 
     [Header("Feedback")]
@@ -28,7 +42,8 @@ public class FallingDebris : MonoBehaviour
     private float timer, dustTimer, downwardSpeed;
     private bool hitPlayer;
     private Rigidbody2D body, support;
-    private ParticleSystem dust;
+    private ParticleSystem dust, curtain;
+    private Camera view;
     private Collider2D[] playerParts;
     private Vector2 start, platformStart;
     private float angle, platformAngle, startingGravity, platformGravity;
@@ -63,10 +78,34 @@ public class FallingDebris : MonoBehaviour
             renderer.sortingLayerName = "Foreground";
             renderer.sortingOrder = 100;
             dust.transform.rotation = Quaternion.identity;
+
+            view = Camera.main;
+            curtain = Instantiate(dust);
+            curtain.GetComponent<ParticleSystemRenderer>().SetPropertyBlock(props);
+            curtain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var curtainMain = curtain.main;
+            curtainMain.maxParticles = 32;
+            var noise = curtain.noise;
+            noise.enabled = false;
+            var fade = curtain.colorOverLifetime;
+            fade.enabled = true;
+            fade.color = warningDustColor;
+            var force = curtain.forceOverLifetime;
+            force.enabled = true;
+            force.space = ParticleSystemSimulationSpace.World;
+            force.x = 0f;
+            force.y = -WarningDustGravity;
+            force.z = 0f;
+            var emission = curtain.emission;
+            emission.enabled = false;
         }
         ResetState();
     }
-    void OnDestroy() { if (dust) Destroy(dust.gameObject); }
+    void OnDestroy()
+    {
+        if (dust) Destroy(dust.gameObject);
+        if (curtain) Destroy(curtain.gameObject);
+    }
 
     public void ResetState()
     {
@@ -82,6 +121,7 @@ public class FallingDebris : MonoBehaviour
         foreach (var part in playerParts)
             if (part && part.isActiveAndEnabled) Physics2D.IgnoreCollision(solid, part);
         if (dust) dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (curtain) curtain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         phase = Phase.Ready;
         hitPlayer = false;
         downwardSpeed = 0;
@@ -110,7 +150,7 @@ public class FallingDebris : MonoBehaviour
             phase = Phase.Warning;
             dustTimer = 0;
             timer = Mathf.Max(.6f, warningTime);
-            WarningDust(4);
+            WarningDust(warningPuffsPerTick);
             OnWarning.Invoke();
         }
         else if (phase == Phase.Falling && !hitPlayer && downwardSpeed >= killSpeed && hitbox.IsTouching(other))
@@ -169,7 +209,7 @@ public class FallingDebris : MonoBehaviour
         dustTimer -= Time.fixedDeltaTime;
         if (dustTimer <= 0)
         {
-            if (phase == Phase.Warning) WarningDust(1);
+            if (phase == Phase.Warning) WarningDust(warningPuffsPerTick);
             else Puff(surface.bounds.center, 1);
             dustTimer = .1f;
         }
@@ -210,8 +250,29 @@ public class FallingDebris : MonoBehaviour
     }
     void WarningDust(int count)
     {
-        Vector2 source = new Vector2(visual.bounds.center.x, visual.bounds.max.y + warningDustHeight);
-        Puff(source, count);
+        if (!curtain || !view) return;
+        Bounds target = platform.bounds;
+        Bounds hazard = visual.bounds;
+        float radius = .325f; // Preserve the original fall path as the visual size changes.
+        float top = view.ViewportToWorldPoint(new Vector3(.5f, 1f, platform.transform.position.z - view.transform.position.z)).y;
+        float y = Mathf.Min(top - radius, hazard.min.y);
+        float distance = y - (target.max.y + radius);
+        if (distance <= 0) return;
+
+        // The leading grains reach the landing before release, even at the shortest warning.
+        float lifetime = Mathf.Min(.45f, Mathf.Sqrt(distance / WarningDustGravity));
+        float speed = distance / lifetime - .5f * WarningDustGravity * lifetime;
+        float halfWidth = Mathf.Max(0, Mathf.Min(target.extents.x, hazard.extents.x) - radius);
+        for (int i = 0; i < count; i++)
+        {
+            var grain = new ParticleSystem.EmitParams();
+            grain.position = new Vector3(target.center.x + Random.Range(-halfWidth, halfWidth), y, platform.transform.position.z);
+            grain.velocity = Vector3.down * speed;
+            grain.startLifetime = lifetime;
+            grain.startColor = Color.white;
+            grain.startSize = Random.Range(warningPuffSize.x, warningPuffSize.y);
+            curtain.Emit(grain, 1);
+        }
     }
 
     void Puff(Vector2 at, int count, float sizeScale = 1f)
@@ -222,7 +283,7 @@ public class FallingDebris : MonoBehaviour
             var e = new ParticleSystem.EmitParams();
             e.position = at + Vector2.right * Random.Range(-.35f,.35f);
             e.velocity = new Vector2(Random.Range(-.4f,.4f), Random.Range(-1.1f,-.2f));
-            if (phase == Phase.Warning) e.velocity = new Vector2(Random.Range(-.25f,.25f), Random.Range(-3f,-2f));
+
             e.startSize = Random.Range(.12f,.38f) * sizeScale;
             e.startLifetime = Random.Range(.35f,.75f);
             e.startColor = new Color(1,1,1,.55f);
