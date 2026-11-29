@@ -16,6 +16,10 @@ public class FallingDebris : MonoBehaviour
     [SerializeField] private float gravityScale = 2f, maxFallSpeed = 22f, killSpeed = 2f;
     [SerializeField] private float pitBottomY = 1f;
     [SerializeField] private float pixelsPerUnit = 15f;
+    [Header("Dust")]
+    [SerializeField, Min(0)] private float warningDustHeight = .65f;
+    [SerializeField, Min(1)] private float landingDustScale = 2.5f;
+
     [Header("Feedback")]
     [SerializeField] private UnityEvent OnWarning = new UnityEvent(), OnImpact = new UnityEvent(), OnLanded = new UnityEvent(), OnHitPlayer = new UnityEvent();
 
@@ -106,7 +110,7 @@ public class FallingDebris : MonoBehaviour
             phase = Phase.Warning;
             dustTimer = 0;
             timer = Mathf.Max(.6f, warningTime);
-            Puff(solid.bounds.center, 4);
+            WarningDust(4);
             OnWarning.Invoke();
         }
         else if (phase == Phase.Falling && !hitPlayer && downwardSpeed >= killSpeed && hitbox.IsTouching(other))
@@ -165,7 +169,8 @@ public class FallingDebris : MonoBehaviour
         dustTimer -= Time.fixedDeltaTime;
         if (dustTimer <= 0)
         {
-            Puff(surface.bounds.center, 1);
+            if (phase == Phase.Warning) WarningDust(1);
+            else Puff(surface.bounds.center, 1);
             dustTimer = .1f;
         }
         return false;
@@ -177,7 +182,7 @@ public class FallingDebris : MonoBehaviour
         Restore(support, support.position + offset, platformAngle);
         Restore(body, body.position + offset, angle);
         phase = Phase.Landed;
-        Puff(new Vector2(support.position.x, pitBottomY), Mathf.RoundToInt(5 * solid.bounds.size.x));
+        Puff(new Vector2(support.position.x, pitBottomY), Mathf.RoundToInt(5 * solid.bounds.size.x), landingDustScale);
         if (shake) shake.Play(false);
         OnLanded.Invoke();
     }
@@ -199,11 +204,17 @@ public class FallingDebris : MonoBehaviour
         hitbox.enabled = false;
         dustTimer = 0;
         timer = platformDelay;
-        Puff(collision.GetContact(0).point, 10);
+        Puff(collision.GetContact(0).point, 10, landingDustScale);
         if (shake) shake.Play(true);
         OnImpact.Invoke();
     }
-    void Puff(Vector2 at, int count)
+    void WarningDust(int count)
+    {
+        Vector2 source = new Vector2(visual.bounds.center.x, visual.bounds.max.y + warningDustHeight);
+        Puff(source, count);
+    }
+
+    void Puff(Vector2 at, int count, float sizeScale = 1f)
     {
         if (!dust) return;
         for (int i=0; i<count; i++)
@@ -211,7 +222,8 @@ public class FallingDebris : MonoBehaviour
             var e = new ParticleSystem.EmitParams();
             e.position = at + Vector2.right * Random.Range(-.35f,.35f);
             e.velocity = new Vector2(Random.Range(-.4f,.4f), Random.Range(-1.1f,-.2f));
-            e.startSize = Random.Range(.12f,.38f);
+            if (phase == Phase.Warning) e.velocity = new Vector2(Random.Range(-.25f,.25f), Random.Range(-3f,-2f));
+            e.startSize = Random.Range(.12f,.38f) * sizeScale;
             e.startLifetime = Random.Range(.35f,.75f);
             e.startColor = new Color(1,1,1,.55f);
             dust.Emit(e,1);
