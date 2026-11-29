@@ -14,9 +14,11 @@ GameObject:
   - component: {fileID: 7475819811607952830}
   - component: {fileID: 7475819811607952831}
   - component: {fileID: 7475819811607952824}
+  - component: {fileID: 91886931}
+  - component: {fileID: 91886936}
   m_Layer: 0
   m_Name: player_ryu
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -29,7 +31,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7475819811607952818}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -6.47, y: -1.16, z: 0}
+  m_LocalPosition: {x: 117, y: 5.1, z: 0}
   m_LocalScale: {x: 6, y: 6, z: 6}
   m_ConstrainProportionsScale: 1
   m_Children:
@@ -57,7 +59,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}
+  - {fileID: 2100000, guid: 08d9c2e1377b624469849ce8bcf71eda, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -76,7 +78,7 @@ SpriteRenderer:
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
   m_SortingLayerID: 1103035807
-  m_SortingLayer: 1
+  m_SortingLayer: 6
   m_SortingOrder: 0
   m_Sprite: {fileID: -1913501024, guid: f541780c151940d4d9f6372caf80d9e7, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -102,7 +104,7 @@ BoxCollider2D:
   m_IsTrigger: 0
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: 0.018792272, y: 0.0047084093}
+  m_Offset: {x: 0.018792272, y: 0.0071880445}
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
@@ -113,7 +115,7 @@ BoxCollider2D:
     adaptiveTiling: 0
   m_AutoTiling: 0
   serializedVersion: 2
-  m_Size: {x: 0.16241547, y: 0.3305832}
+  m_Size: {x: 0.16241547, y: 0.32562387}
   m_EdgeRadius: 0
 --- !u!114 &7475819811607952830
 MonoBehaviour:
@@ -128,9 +130,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 10
-  acceleration: 80
-  deceleration: 80
-  jumpVelocity: 24
+  jumpForce: 28
+  slopeCheckDistance: 5
+  maxSlopeAngle: 60
+  noFriction: {fileID: 6200000, guid: d060c928193c90247acdbc9eeddeb506, type: 2}
+  fullFriction: {fileID: 6200000, guid: a2d222e037c3e7b4dab9b473f0d9790b, type: 2}
   groundCheck: {fileID: 7475819813087727890}
   groundCheckRadius: 0.2
   whatIsGround:
@@ -179,6 +183,83 @@ Animator:
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorControllerStateOnDisable: 0
+--- !u!70 &91886931
+CapsuleCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7475819811607952818}
+  m_Enabled: 1
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_UsedByComposite: 0
+  m_Offset: {x: 0.023617437, y: -0.09674739}
+  m_Size: {x: 0.14856468, y: 0.14856468}
+  m_Direction: 0
+--- !u!114 &91886936
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7475819811607952818}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7db70e0ea77f5ac47a8f4565a9406397, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_ShadowGroup: 0
+  m_ComponentVersion: 1
+  m_HasRenderer: 1
+  m_UseRendererSilhouette: 1
+  m_CastsShadows: 1
+  m_SelfShadows: 0
+  m_ApplyToSortingLayers: 000000004756755a5955df112d863c7e674a4b01b3b982849ffdbe41b341e78b7f82f01b
+  m_ShapePath:
+  - {x: -0.030350195, y: -0.09314513, z: 7.432882e-11}
+  - {x: -0.082235165, y: -0.12393745, z: -0.0000000042718433}
+  - {x: -0.10192918, y: -0.1200947, z: -0.0000000042718433}
+  - {x: -0.102234356, y: -0.114386976, z: -0.0000000042718433}
+  - {x: -0.025501953, y: -0.051372133, z: -0.0000000042718433}
+  - {x: -0.022072619, y: -0.02479445, z: -0.0000000042718433}
+  - {x: -0.03879077, y: -0.023079753, z: -0.0000000042718433}
+  - {x: -0.03961117, y: 0.007620911, z: -0.0000000042718433}
+  - {x: -0.0499308, y: 0.010716816, z: -0.0000000042718433}
+  - {x: -0.050962754, y: 0.01828456, z: -0.0000000042718433}
+  - {x: -0.05990647, y: 0.019316515, z: -0.0000000042718433}
+  - {x: -0.06103864, y: 0.058189575, z: -0.0000000042718433}
+  - {x: -0.04308445, y: 0.103918836, z: -0.0000000042718433}
+  - {x: -0.0032372335, y: 0.13459042, z: -0.0000000042718433}
+  - {x: -0.010714517, y: 0.1486103, z: -0.0000000042718433}
+  - {x: -0.020995762, y: 0.14954495, z: -0.0000000042718433}
+  - {x: -0.01966046, y: 0.17015633, z: 7.432882e-11}
+  - {x: 0.059517797, y: 0.16050415, z: 7.432882e-11}
+  - {x: 0.06926173, y: 0.15191284, z: -0.0000000042718433}
+  - {x: 0.09325124, y: 0.13691938, z: -0.0000000042718433}
+  - {x: 0.08075676, y: 0.11692812, z: -0.0000000042718433}
+  - {x: 0.070761144, y: 0.11742791, z: -0.0000000042718433}
+  - {x: 0.08230267, y: 0.08791964, z: -0.0000000042718433}
+  - {x: 0.09032871, y: -0.009473324, z: -0.0000000042718433}
+  - {x: 0.101588346, y: -0.011975448, z: -0.0000000042718433}
+  - {x: 0.10346494, y: -0.060141377, z: -0.0000000042718433}
+  - {x: 0.07969469, y: -0.123945594, z: -0.0000000042718433}
+  - {x: 0.065933004, y: -0.13583069, z: -0.0000000042718433}
+  - {x: 0.06405641, y: -0.15146899, z: -0.0000000042718433}
+  - {x: 0.085949995, y: -0.15522216, z: -0.0000000042718433}
+  - {x: 0.086238325, y: -0.17, z: 7.432882e-11}
+  - {x: 0.039035175, y: -0.1677328, z: -0.0000000042718433}
+  - {x: 0.038409647, y: -0.13708176, z: -0.0000000042718433}
+  - {x: 0.031528804, y: -0.1264477, z: -0.0000000042718433}
+  - {x: 0.021520311, y: -0.12332006, z: -0.0000000042718433}
+  - {x: 0.016516065, y: -0.13332857, z: -0.0000000042718433}
+  - {x: 0.015890453, y: -0.16085194, z: -0.0000000042718433}
+  - {x: -0.033526488, y: -0.17336258, z: -0.0000000042718433}
+  m_ShapePathHash: 387749249
+  m_Mesh: {fileID: 0}
+  m_InstanceId: 255108
 --- !u!1 &7475819812304172865
 GameObject:
   m_ObjectHideFlags: 0
@@ -190,7 +271,7 @@ GameObject:
   - component: {fileID: 7475819812304172866}
   m_Layer: 0
   m_Name: ryu
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -202,7 +283,7 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7475819812304172865}
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 4.33858, y: 0.01417549, z: -0.016285632}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
