@@ -238,7 +238,7 @@ namespace OneLastTime.Interaction
                 return;
             }
 
-            var p = GameObject.FindWithTag("Player") ?? GameObject.Find("Player_Ryu");
+            var p = GameObject.FindWithTag("Player");
             if (p != null)
             {
                 playerTransform = p.transform;
@@ -247,7 +247,7 @@ namespace OneLastTime.Interaction
 
         bool IsPlayer(Collider2D col)
         {
-            return col.CompareTag("Player") || col.name.IndexOf("player", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            return col.CompareTag("Player") || col.GetComponentInParent<PlayerMovement>() != null;
         }
     }
 }

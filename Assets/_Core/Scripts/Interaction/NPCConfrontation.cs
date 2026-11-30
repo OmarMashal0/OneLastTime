@@ -85,7 +85,7 @@ namespace OneLastTime.Interaction
                 }
                 else
                 {
-                    var p = GameObject.FindWithTag("Player") ?? GameObject.Find("Player_Ryu");
+                    var p = GameObject.FindWithTag("Player");
                     if (p != null)
                     {
                         playerMovement = p.GetComponentInChildren<PlayerMovement>();
@@ -116,7 +116,7 @@ namespace OneLastTime.Interaction
             {
                 isPlayerInZone = true;
                 playerObj = other.gameObject;
-                playerMovement = other.GetComponent<PlayerMovement>() ?? other.GetComponentInParent<PlayerMovement>();
+                playerMovement = other.GetComponentInParent<PlayerMovement>();
 
                 if (interactableTarget == null && interactionPrompt != null)
                 {
@@ -144,7 +144,7 @@ namespace OneLastTime.Interaction
 
             // freeze player during cutscene
             if (playerMovement != null) playerMovement.canMove = false;
-            var rb = playerObj.GetComponent<Rigidbody2D>() ?? playerObj.GetComponentInParent<Rigidbody2D>();
+            var rb = playerObj.GetComponentInParent<Rigidbody2D>();
             if (rb != null) rb.velocity = Vector2.zero;
 
             // face npcs
@@ -197,6 +197,8 @@ namespace OneLastTime.Interaction
 
             if (camFollow != null)
             {
+                Vector3 center = (playerObj.transform.position + transform.position) * 0.5f + Vector3.up;
+                camFollow.FocusOnTarget(transform, center - transform.position);
                 StartCoroutine(camFollow.ZoomTo(zoomedOrthoSize, zoomDuration));
             }
 
@@ -237,7 +239,8 @@ namespace OneLastTime.Interaction
             // zoom camera back to normal
             if (camFollow != null)
             {
-                yield return camFollow.ZoomTo(normalOrthoSize, zoomDuration);
+                camFollow.ClearFocus();
+                StartCoroutine(camFollow.ZoomTo(normalOrthoSize, zoomDuration));
             }
 
             // restore player movement
@@ -270,7 +273,7 @@ namespace OneLastTime.Interaction
 
         bool IsPlayer(Collider2D other)
         {
-            return other.CompareTag("Player") || other.name.IndexOf("player", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            return other.CompareTag("Player") || other.GetComponentInParent<PlayerMovement>() != null;
         }
     }
 }

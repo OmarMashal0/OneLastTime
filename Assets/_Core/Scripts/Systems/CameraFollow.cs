@@ -20,6 +20,8 @@ namespace OneLastTime.Systems
 
         [Header("Camera Boundaries")]
         [SerializeField] private bool useLimits = true;
+        [SerializeField] private bool useSceneLimits;
+        public bool UseSceneLimits => useSceneLimits;
         [SerializeField] private float minY = 0f;
         [SerializeField] private float maxY = 3f;
         [SerializeField] private float minX = 0f;
@@ -45,6 +47,12 @@ namespace OneLastTime.Systems
         public bool TrenchZoneEnabled { get => trenchZoneEnabled; set => trenchZoneEnabled = value; }
         public void SetTrenchZoneEnabled(bool enabled) => trenchZoneEnabled = enabled;
 
+        [Header("Exit walkway")]
+        [SerializeField] private bool useExitWalkway;
+        [SerializeField] private float exitStartX = 115f;
+        [SerializeField] private float exitCameraY = -43.8f;
+        [SerializeField] private float exitMaxX = 117.5f;
+
         private Vector3 currentVelocity = Vector3.zero;
         private Camera cam;
         private Vector3 shakeOffset = Vector3.zero;
@@ -52,6 +60,10 @@ namespace OneLastTime.Systems
         private bool isFocusing = false;
         private Vector3 focusOffset = Vector3.zero;
         private bool hasCustomFocusOffset = false;
+        private Vector3 focusEaseStart;
+        private float focusEaseDuration;
+        private float focusEaseElapsed;
+        private int zoomRevision;
 
         public void FocusOnTarget(Transform focusTarget)
         {
@@ -63,9 +75,10 @@ namespace OneLastTime.Systems
             }
             target = focusTarget;
             hasCustomFocusOffset = false;
+            focusEaseDuration = 0f;
         }
 
-        public void FocusOnTarget(Transform focusTarget, Vector3 customOffset)
+        public void FocusOnTarget(Transform focusTarget, Vector3 customOffset, float easeDuration = 0f)
         {
             if (focusTarget == null) return;
             if (!isFocusing)
@@ -76,6 +89,9 @@ namespace OneLastTime.Systems
             target = focusTarget;
             focusOffset = customOffset;
             hasCustomFocusOffset = true;
+            focusEaseStart = transform.position;
+            focusEaseElapsed = 0f;
+            focusEaseDuration = easeDuration;
         }
 
         public void ClearFocus()
@@ -88,6 +104,7 @@ namespace OneLastTime.Systems
             isFocusing = false;
             focusOffset = Vector3.zero;
             hasCustomFocusOffset = false;
+            focusEaseDuration = 0f;
         }
 
         void Awake()
@@ -98,15 +115,17 @@ namespace OneLastTime.Systems
         public IEnumerator ZoomTo(float targetOrthoSize, float duration)
         {
             if (cam == null) yield break;
+            int revision = ++zoomRevision;
             float startSize = cam.orthographicSize;
             float elapsed = 0f;
             while (elapsed < duration)
             {
-                elapsed += Time.deltaTime;
-                cam.orthographicSize = Mathf.Lerp(startSize, targetOrthoSize, elapsed / duration);
+                if (revision != zoomRevision) yield break;
+                elapsed += Time.unscaledDeltaTime;
+                cam.orthographicSize = Mathf.SmoothStep(startSize, targetOrthoSize, elapsed / duration);
                 yield return null;
             }
-            cam.orthographicSize = targetOrthoSize;
+            if (revision == zoomRevision) cam.orthographicSize = targetOrthoSize;
         }
 
         public IEnumerator Shake(float duration, float magnitude)
@@ -155,9 +174,14 @@ namespace OneLastTime.Systems
                 else
                 {
                     var player = GameObject.FindWithTag("Player");
-                    if (player == null) player = GameObject.Find("player_ryu") ?? GameObject.Find("Player_Ryu");
                     if (player != null) target = player.transform;
                 }
+            }
+
+            if (useSceneLimits)
+            {
+                SnapToTarget();
+                return;
             }
 
             // set initial boundaries depending on which floor player starts on
@@ -173,7 +197,7 @@ namespace OneLastTime.Systems
                 {
                     // first floor
                     float calculatedMaxX = 141.0f;
-                    var rightWall = GameObject.Find("Museum_Right_Wall");
+                    var rightWall = GameObject.Find("RightWall");
                     if (rightWall != null)
                     {
                         float halfWidth = (cam != null && cam.orthographic) ? cam.orthographicSize * cam.aspect : 8.89f;
@@ -244,7 +268,23 @@ namespace OneLastTime.Systems
                 }
             }
 
+            if (useExitWalkway && !isFocusing)
+            {
+                float blend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(exitStartX, exitStartX + 2f, target.position.x));
+                targetY = Mathf.Lerp(targetY, exitCameraY, blend);
+                targetX = Mathf.Min(targetX, exitMaxX);
+            }
+
             Vector3 targetPosition = new Vector3(targetX + shakeOffset.x, targetY + shakeOffset.y, offset.z);
+            if (focusEaseElapsed < focusEaseDuration)
+            {
+                focusEaseElapsed += Time.unscaledDeltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, focusEaseElapsed / focusEaseDuration);
+                transform.position = Vector3.Lerp(focusEaseStart, targetPosition, t);
+                currentVelocity = Vector3.zero;
+                return;
+            }
+
             transform.position = Vector3.SmoothDamp(transform.position, targetPosition, ref currentVelocity, smoothTime);
         }
 

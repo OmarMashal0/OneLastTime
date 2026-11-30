@@ -18,15 +18,16 @@ namespace OneLastTime.EditorTools
 
         public static void ConfigurePixelArtImporter(TextureImporter importer)
         {
+            float pixelsPerUnit = importer.userData == "KeepSpriteScale" ? importer.spritePixelsPerUnit : 16f;
             importer.textureType = TextureImporterType.Sprite;
-            importer.spritePixelsPerUnit = 16f;
+            importer.spritePixelsPerUnit = pixelsPerUnit;
             importer.filterMode = FilterMode.Point;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
             importer.mipmapEnabled = false;
 
             TextureImporterSettings settings = new TextureImporterSettings();
             importer.ReadTextureSettings(settings);
-            settings.spritePixelsPerUnit = 16f;
+            settings.spritePixelsPerUnit = pixelsPerUnit;
             settings.filterMode = FilterMode.Point;
             settings.mipmapEnabled = false;
             settings.textureType = TextureImporterType.Sprite;

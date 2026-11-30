@@ -140,7 +140,7 @@ namespace OneLastTime.Enemies
                     if (hit.collider == guardCol) continue;
                     if (hit.collider.isTrigger) continue;
                     if (hit.distance < 0.2f) continue;
-                    if (hit.collider.CompareTag("Player") || hit.collider.name.IndexOf("player", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (hit.collider.CompareTag("Player") || hit.collider.GetComponentInParent<PlayerMovement>() != null) continue;
 
                     endpoint = hit.point;
                     break;
@@ -267,7 +267,7 @@ namespace OneLastTime.Enemies
             }
 
             // player is already dead
-            var health = playerTarget.GetComponent<PlayerHealth>() ?? playerTarget.GetComponentInParent<PlayerHealth>();
+            var health = playerTarget.GetComponentInParent<PlayerHealth>();
             if (health != null && health.IsDead) return false;
 
             var col = playerTarget.GetComponent<Collider2D>();

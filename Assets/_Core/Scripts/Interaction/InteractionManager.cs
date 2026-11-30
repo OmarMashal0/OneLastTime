@@ -65,7 +65,7 @@ namespace OneLastTime.Interaction
                 return;
             }
 
-            var p = GameObject.FindWithTag("Player") ?? GameObject.Find("Player_Ryu");
+            var p = GameObject.FindWithTag("Player");
             if (p != null)
             {
                 playerMovement = p.GetComponentInChildren<PlayerMovement>();

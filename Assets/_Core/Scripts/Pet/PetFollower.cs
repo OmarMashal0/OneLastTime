@@ -69,7 +69,7 @@ namespace OneLastTime.Pet
             // find ryu if target is not manually assigned
             if (target == null)
             {
-                var player = GameObject.Find("Player_Ryu");
+                var player = FindObjectOfType<PlayerMovement>();
                 if (player != null)
                 {
                     target = player.transform;
@@ -80,18 +80,19 @@ namespace OneLastTime.Pet
             {
                 targetMovement = target.GetComponent<PlayerMovement>();
 
-                if (rb != null)
-                {
-                    // snap right behind player on start
-                    float playerFacing = Mathf.Sign(target.localScale.x);
-                    float behindDirection = (playerFacing > 0f) ? -1f : 1f;
-                    rb.position = (Vector2)target.position + new Vector2(behindDirection * followDistance, 0f);
-                }
-
+                SnapToPlayer();
                 IgnorePlayerCollisions();
             }
 
             IgnoreGuardCollisions();
+        }
+
+        public void SnapToPlayer()
+        {
+            if (rb == null || target == null) return;
+            float behind = target.localScale.x >= 0f ? -followDistance : followDistance;
+            rb.position = (Vector2)target.position + new Vector2(behind, 0f);
+            rb.velocity = Vector2.zero;
         }
 
         void OnCollisionEnter2D(Collision2D collision)

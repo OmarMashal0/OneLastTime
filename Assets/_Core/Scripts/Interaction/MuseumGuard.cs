@@ -72,13 +72,21 @@ namespace OneLastTime.Enemies
         private Transform playerTransform;
 
         [Header("Health & Damage")]
-        [SerializeField] private int maxHealth = 3;
         private int currentHealth = 3;
         private bool isDead = false;
 
         public bool IsDead => isDead;
         public GuardState CurrentState => currentState;
         public bool IsReactingToSwordPickup => swordPickupReaction != null;
+        public Vector3 ShotOrigin => muzzlePoint != null ? muzzlePoint.position : transform.position + Vector3.up * 1.5f;
+        public Sprite ShotSprite
+        {
+            get
+            {
+                var renderer = bulletPrefab != null ? bulletPrefab.GetComponent<SpriteRenderer>() : null;
+                return renderer != null ? renderer.sprite : null;
+            }
+        }
 
         void Awake()
         {
@@ -151,13 +159,6 @@ namespace OneLastTime.Enemies
             if (ph != null)
             {
                 playerTransform = ph.transform;
-                return;
-            }
-
-            var ryu = GameObject.Find("player_ryu");
-            if (ryu != null)
-            {
-                playerTransform = ryu.transform;
                 return;
             }
 
@@ -246,13 +247,13 @@ namespace OneLastTime.Enemies
                 if (playerTransform == null) return;
             }
 
-            var health = playerTransform.GetComponent<PlayerHealth>() ?? playerTransform.GetComponentInParent<PlayerHealth>();
+            var health = playerTransform.GetComponentInParent<PlayerHealth>();
             if (health != null && health.IsDead) return;
 
             float dist = Vector2.Distance(transform.position, playerTransform.position);
             if (dist <= hearingRadius)
             {
-                var pm = playerTransform.GetComponent<PlayerMovement>() ?? playerTransform.GetComponentInParent<PlayerMovement>();
+                var pm = playerTransform.GetComponentInParent<PlayerMovement>();
                 if (pm != null && pm.IsMakingFootstepNoise)
                 {
                     WakeUpAndAlert();
@@ -324,6 +325,7 @@ namespace OneLastTime.Enemies
 
             currentState = GuardState.Shooting;
             anim.Play("Shoot", 0, 0f);
+            if (visionCone != null) visionCone.gameObject.SetActive(false);
             if (gunshotSound == null) yield break;
 
             Vector3 shotPosition = transform.position;
@@ -510,7 +512,7 @@ namespace OneLastTime.Enemies
                 if (playerTransform == null) return;
             }
 
-            var health = playerTransform.GetComponent<PlayerHealth>() ?? playerTransform.GetComponentInParent<PlayerHealth>();
+            var health = playerTransform.GetComponentInParent<PlayerHealth>();
             if (health != null && health.IsDead) return;
 
             Vector3 torsoPoint;

@@ -25,7 +25,7 @@ namespace OneLastTime.UI
         {
             if (hasTriggered && triggerOnce) return;
 
-            if (other.CompareTag("Player") || other.name.IndexOf("player", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            if (other.CompareTag("Player") || other.GetComponentInParent<PlayerMovement>() != null)
             {
                 hasTriggered = true;
                 if (LevelTitleCard.Instance != null)

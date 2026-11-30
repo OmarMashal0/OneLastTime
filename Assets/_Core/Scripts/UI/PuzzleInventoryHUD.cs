@@ -20,14 +20,7 @@ namespace OneLastTime.UI
                 if (instance == null)
                 {
                     instance = FindObjectOfType<PuzzleInventoryHUD>(true);
-                    if (instance == null)
-                    {
-                        var all = Resources.FindObjectsOfTypeAll<PuzzleInventoryHUD>();
-                        if (all != null && all.Length > 0)
-                        {
-                            instance = all[0];
-                        }
-                    }
+
                 }
                 return instance;
             }
@@ -47,6 +40,14 @@ namespace OneLastTime.UI
         [SerializeField] private Image slotImage;
 
         public PuzzlePieceType CurrentPiece => HeldPiece;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetInventory()
+        {
+            instance = null;
+            HeldPiece = PuzzlePieceType.None;
+            IsDiscovered = false;
+        }
 
         void Awake()
         {

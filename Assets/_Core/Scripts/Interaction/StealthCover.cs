@@ -23,7 +23,6 @@ namespace OneLastTime.Interaction
         private Collider2D triggerCollider;
         private SpriteRenderer coverSprite;
         private GameObject playerObj;
-        private PlayerController playerController;
         private PlayerMovement playerMovement;
         private SpriteRenderer playerSprite;
         private Rigidbody2D playerRb;
@@ -68,7 +67,7 @@ namespace OneLastTime.Interaction
             {
                 GameObject promptPrefab = null;
 #if UNITY_EDITOR
-                promptPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Core/Prefabs/UI/Interaction_Prompt.prefab");
+                promptPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Core/Prefabs/UI/InteractPrompt.prefab");
 #endif
                 if (promptPrefab == null)
                 {
@@ -145,11 +144,10 @@ namespace OneLastTime.Interaction
             {
                 isPlayerInZone = true;
                 playerObj = other.gameObject;
-                playerController = other.GetComponent<PlayerController>() ?? other.GetComponentInParent<PlayerController>();
-                playerMovement = other.GetComponent<PlayerMovement>() ?? other.GetComponentInParent<PlayerMovement>();
+                playerMovement = other.GetComponentInParent<PlayerMovement>();
                 Animator playerAnimator = other.GetComponentInChildren<Animator>() ?? other.GetComponentInParent<Animator>();
                 playerSprite = playerAnimator != null ? playerAnimator.GetComponent<SpriteRenderer>() : other.GetComponent<SpriteRenderer>();
-                playerRb = other.GetComponent<Rigidbody2D>() ?? other.GetComponentInParent<Rigidbody2D>();
+                playerRb = other.GetComponentInParent<Rigidbody2D>();
 
                 if (!IsPlayerHidden)
                 {
@@ -207,10 +205,6 @@ namespace OneLastTime.Interaction
                 }
             }
 
-            if (playerController != null)
-            {
-                playerController.enabled = false;
-            }
             if (playerMovement != null)
             {
                 playerMovement.canMove = false;
@@ -255,10 +249,6 @@ namespace OneLastTime.Interaction
                 }
             }
 
-            if (playerController != null)
-            {
-                playerController.enabled = true;
-            }
             if (playerMovement != null)
             {
                 playerMovement.canMove = true;
@@ -337,7 +327,7 @@ namespace OneLastTime.Interaction
 
         bool IsPlayer(Collider2D other)
         {
-            return other.CompareTag("Player") || other.name.IndexOf("player", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            return other.CompareTag("Player") || other.GetComponentInParent<PlayerMovement>() != null;
         }
     }
 }

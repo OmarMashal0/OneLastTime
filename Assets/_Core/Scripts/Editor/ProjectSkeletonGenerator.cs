@@ -25,8 +25,9 @@ namespace OneLastTime.EditorTools
         {
             new SceneConfig("Assets/_Core/Scenes/00_MainMenu.unity", false),
             new SceneConfig("Assets/_Core/Scenes/01_IntroCutscene.unity", false),
-            new SceneConfig("Assets/Level1_Museum/Scenes/L1_A_MuseumStealth.unity", true),
-            new SceneConfig("Assets/Level1_Museum/Scenes/L1_B_DisplayRoom.unity", true),
+            new SceneConfig("Assets/Level1_Museum/Scenes/01_MuseumApproach.unity", true),
+            new SceneConfig("Assets/Level1_Museum/Scenes/02_MuseumStealth.unity", true),
+            new SceneConfig("Assets/Level1_Museum/Scenes/03_MuseumEscape.unity", true),
             new SceneConfig("Assets/Level2_Village/Scenes/L2_A_VillageChase.unity", true),
             new SceneConfig("Assets/Level2_Village/Scenes/L2_B_NoticeboardDecode.unity", true),
             new SceneConfig("Assets/Level3_Bamboo/Scenes/L3_A_BambooTrail.unity", true),

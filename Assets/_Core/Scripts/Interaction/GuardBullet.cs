@@ -13,7 +13,6 @@ namespace OneLastTime.Enemies
 
         private Rigidbody2D rb;
         private Collider2D bulletCol;
-        private Vector2 travelDirection;
         private bool hasHit;
         private Collider2D firingGuardCollider;
 
@@ -29,7 +28,7 @@ namespace OneLastTime.Enemies
 
         public void Initialize(Vector2 direction, Collider2D guardCollider)
         {
-            travelDirection = direction.normalized;
+            Vector2 travelDirection = direction.normalized;
             firingGuardCollider = guardCollider;
 
             if (firingGuardCollider != null && bulletCol != null)
@@ -61,7 +60,7 @@ namespace OneLastTime.Enemies
             if (other == firingGuardCollider) return;
 
             // check if player is safe behind cover
-            var cover = other.GetComponent<StealthCover>() ?? other.GetComponentInParent<StealthCover>();
+            var cover = other.GetComponentInParent<StealthCover>();
             if (cover != null)
             {
                 if (cover.IsPlayerHidden)
@@ -74,8 +73,8 @@ namespace OneLastTime.Enemies
             }
 
             // hit player
-            var health = other.GetComponent<PlayerHealth>() ?? other.GetComponentInParent<PlayerHealth>();
-            if (health == null && (other.CompareTag("Player") || other.name.IndexOf("player", System.StringComparison.OrdinalIgnoreCase) >= 0))
+            var health = other.GetComponentInParent<PlayerHealth>();
+            if (health == null && (other.CompareTag("Player") || other.GetComponentInParent<PlayerMovement>() != null))
             {
                 health = other.GetComponentInChildren<PlayerHealth>();
             }

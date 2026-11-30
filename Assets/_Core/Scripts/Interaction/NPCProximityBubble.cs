@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using OneLastTime.UI;
 
 namespace OneLastTime.Interaction
 {
@@ -8,6 +9,7 @@ namespace OneLastTime.Interaction
     {
         [Header("Speech Bubbles")]
         [SerializeField] private GameObject[] speechBubbles;
+        [SerializeField] private string[] dialogueLines;
 
         [Header("Timing")]
         [SerializeField] private float delayBetweenBubbles = 0.8f;
@@ -64,6 +66,20 @@ namespace OneLastTime.Interaction
 
         IEnumerator ShowBubblesSequence()
         {
+            var overlay = ConfrontationOverlay.Instance;
+            if (overlay != null && dialogueLines != null && dialogueLines.Length > 0)
+            {
+                var renderer = GetComponent<SpriteRenderer>();
+                foreach (string line in dialogueLines)
+                {
+                    if (!overlay.TryShowAmbientSubtitle(line, renderer != null ? renderer.sprite : null, this)) break;
+                    yield return ConfrontationOverlay.WaitForAdvance(1.85f, owner: this);
+                }
+                overlay.HideAmbientSubtitle(this);
+                dialogueRoutine = null;
+                yield break;
+            }
+
             if (speechBubbles == null) yield break;
 
             for (int i = 0; i < speechBubbles.Length; i++)
@@ -75,9 +91,15 @@ namespace OneLastTime.Interaction
 
                 if (delayBetweenBubbles > 0f && i < speechBubbles.Length - 1)
                 {
-                    yield return new WaitForSeconds(delayBetweenBubbles);
+                    yield return ConfrontationOverlay.WaitForAdvance(delayBetweenBubbles, owner: this);
                 }
             }
+
+            if (speechBubbles.Length > 0)
+            {
+                yield return ConfrontationOverlay.WaitForAdvance(2.5f, owner: this, onAdvance: HideAllBubbles);
+            }
+            dialogueRoutine = null;
         }
 
         public void StopAndDisablePermanently()
@@ -98,6 +120,12 @@ namespace OneLastTime.Interaction
 
         public void HideAllBubbles()
         {
+            var overlay = ConfrontationOverlay.Instance;
+            if (overlay != null)
+            {
+                overlay.HideAdvanceButton(this);
+                overlay.HideAmbientSubtitle(this);
+            }
             if (speechBubbles == null) return;
             foreach (var bubble in speechBubbles)
             {
@@ -108,9 +136,19 @@ namespace OneLastTime.Interaction
             }
         }
 
+        void OnDisable()
+        {
+            var overlay = ConfrontationOverlay.Instance;
+            if (overlay != null)
+            {
+                overlay.HideAdvanceButton(this);
+                overlay.HideAmbientSubtitle(this);
+            }
+        }
+
         bool IsPlayer(Collider2D other)
         {
-            return other.CompareTag("Player") || other.name.IndexOf("player", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            return other.CompareTag("Player") || other.GetComponentInParent<PlayerMovement>() != null;
         }
     }
 }

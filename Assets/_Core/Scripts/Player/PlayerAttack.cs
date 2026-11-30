@@ -2,7 +2,9 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using OneLastTime.Combat;
+using OneLastTime.Interaction;
 using OneLastTime.Systems;
+using OneLastTime.Effects;
 
 namespace OneLastTime.Player
 {
@@ -21,6 +23,7 @@ namespace OneLastTime.Player
         [SerializeField] private Sprite[] attack2Frames;
         [SerializeField] private Sprite[] attack3Frames;
         [SerializeField] private Sprite[] airAttackFrames;
+        [SerializeField] private MuseumWallCuts wallCuts;
 
         [Header("Timing")]
         [SerializeField] private float frameDuration = 0.065f;
@@ -46,6 +49,7 @@ namespace OneLastTime.Player
         private bool hasAirAttacked = false;
         private Coroutine attackRoutine;
         private readonly HashSet<IDamageable> hitTargets = new HashSet<IDamageable>();
+        private readonly HashSet<SurfaceFeedback> hitSurfaces = new HashSet<SurfaceFeedback>();
 
         public bool AttacksUnlocked => attacksUnlocked;
         public bool IsAttacking => isAttacking;
@@ -57,6 +61,7 @@ namespace OneLastTime.Player
             rb = GetComponent<Rigidbody2D>();
             playerMovement = GetComponent<PlayerMovement>();
             playerHealth = GetComponent<PlayerHealth>();
+            if (wallCuts == null) wallCuts = FindObjectOfType<MuseumWallCuts>();
 
             // populate frames if unassigned in inspector
             EnsureFramesPopulated();
@@ -128,6 +133,7 @@ namespace OneLastTime.Player
         {
             if (!attacksUnlocked) return;
             if (playerHealth != null && playerHealth.IsDead) return;
+            if (playerMovement != null && playerMovement.IsClimbing) return;
 
             bool isGrounded = playerMovement != null && playerMovement.IsGrounded;
 
@@ -178,6 +184,47 @@ namespace OneLastTime.Player
             attacksUnlocked = true;
         }
 
+        internal IEnumerator PlayParrySlash(System.Action<float> approach, System.Action cut)
+        {
+            Sprite[] frames = GetGroundAttackFrames(0);
+            int frameCount = frames != null ? frames.Length : 0;
+            int cutFrame = Mathf.Clamp(GetGroundHitFrame(0), 0, frameCount);
+            const float step = 0.075f;
+
+            bool resumeAnimator = anim != null && anim.enabled;
+            if (resumeAnimator) anim.enabled = false;
+            try
+            {
+                float elapsed = 0f;
+                float strikeTime = cutFrame * step;
+                bool hasCut = false;
+                do
+                {
+                    int frame = Mathf.Min((int)(elapsed / step), frameCount - 1);
+                    if (frame >= 0 && sr != null && frames[frame] != null) sr.sprite = frames[frame];
+
+                    if (elapsed < strikeTime)
+                    {
+                        approach(elapsed / strikeTime);
+                    }
+                    else if (!hasCut)
+                    {
+                        hasCut = true;
+                        cut();
+                    }
+
+                    if (elapsed >= frameCount * step) break;
+                    yield return null;
+                    elapsed += Time.unscaledDeltaTime;
+                }
+                while (true);
+            }
+            finally
+            {
+                if (resumeAnimator && anim != null) anim.enabled = true;
+            }
+        }
+
         void StartGroundAttack(int step)
         {
             if (attackRoutine != null)
@@ -201,6 +248,7 @@ namespace OneLastTime.Player
             isAttacking = true;
             comboBuffered = false;
             hitTargets.Clear();
+            hitSurfaces.Clear();
 
             // disable animator so it does not overwrite attack sprites
             if (anim != null) anim.enabled = false;
@@ -221,6 +269,7 @@ namespace OneLastTime.Player
                     // execute hit detection on the active frames
                     if (i == hitFrame || (step > 0 && i == hitFrame + 1))
                     {
+                        if (i == hitFrame) MarkWallCut(SlashCenter(), 1.55f);
                         PerformHitDetection(damage);
                     }
 
@@ -257,6 +306,7 @@ namespace OneLastTime.Player
             isAttacking = true;
             hasAirAttacked = true;
             hitTargets.Clear();
+            hitSurfaces.Clear();
 
             if (anim != null) anim.enabled = false;
 
@@ -275,6 +325,7 @@ namespace OneLastTime.Player
                     // active hit detection on frames 2 and 3
                     if (i == 2 || i == 3)
                     {
+                        if (i == 2) MarkWallCut(SlashCenter(), 1.55f);
                         PerformHitDetection(damage);
                     }
 
@@ -292,6 +343,19 @@ namespace OneLastTime.Player
             isAttacking = false;
         }
 
+        private Vector3 SlashCenter()
+        {
+            return transform.position + new Vector3(attackOffset.x * Mathf.Sign(transform.localScale.x), attackOffset.y, 0f);
+        }
+
+        internal void MarkWallCut(Vector3 position, float width)
+        {
+            if (wallCuts != null)
+            {
+                wallCuts.Mark(position, width, transform.localScale.x < 0f);
+            }
+        }
+
         void PerformHitDetection(int damage)
         {
             float facingDir = Mathf.Sign(transform.localScale.x);
@@ -306,11 +370,18 @@ namespace OneLastTime.Player
             {
                 if (col == null || col.isTrigger) continue;
                 if (col.transform == transform || col.transform.IsChildOf(transform)) continue;
-                var damageable = col.GetComponent<IDamageable>() ?? col.GetComponentInParent<IDamageable>();
+                var damageable = col.GetComponentInParent<IDamageable>();
+                var feedback = col.GetComponentInParent<SurfaceFeedback>();
                 if (damageable != null && !damageable.IsDead && hitTargets.Add(damageable))
                 {
+                    if (feedback != null) feedback.PlayImpact(col.ClosestPoint(origin), facingDir);
                     damageable.TakeDamage(damage);
                     hitSomething = true;
+                }
+                else if (damageable == null && feedback != null &&
+                    Vector2.Distance(origin, col.ClosestPoint(origin)) < attackRadius * 0.65f && hitSurfaces.Add(feedback))
+                {
+                    feedback.PlayImpact(col.ClosestPoint(origin), facingDir);
                 }
             }
 

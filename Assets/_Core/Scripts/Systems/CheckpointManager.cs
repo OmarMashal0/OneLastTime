@@ -3,6 +3,7 @@ using UnityEngine;
 using OneLastTime.Player;
 using OneLastTime.UI;
 using OneLastTime.Enemies;
+using OneLastTime.Pet;
 
 namespace OneLastTime.Systems
 {
@@ -18,6 +19,8 @@ namespace OneLastTime.Systems
         private PlayerMovement playerMovement;
         private PlayerHealth playerHealth;
 
+        private Vector3 entryPosition;
+
         void Awake()
         {
             if (Instance == null)
@@ -31,6 +34,7 @@ namespace OneLastTime.Systems
             }
 
             FindPlayer();
+            if (playerObj != null) entryPosition = playerObj.transform.position;
         }
 
         void FindPlayer()
@@ -53,7 +57,10 @@ namespace OneLastTime.Systems
 
         public void SetCheckpoint(Checkpoint checkpoint)
         {
+            if (checkpoint == null || checkpoint == currentCheckpoint) return;
+            if (currentCheckpoint != null) currentCheckpoint.SetActivated(false);
             currentCheckpoint = checkpoint;
+            currentCheckpoint.SetActivated(true);
         }
 
         public void RespawnPlayer()
@@ -94,32 +101,7 @@ namespace OneLastTime.Systems
             Vector3 spawnPos = Vector3.zero;
             if (playerObj != null)
             {
-                if (currentCheckpoint != null)
-                {
-                    spawnPos = currentCheckpoint.SpawnPosition;
-                }
-                else
-                {
-                    var cp = FindObjectOfType<Checkpoint>();
-                    if (cp != null)
-                    {
-                        currentCheckpoint = cp;
-                        spawnPos = cp.SpawnPosition;
-                    }
-                    else
-                    {
-                        var t6 = GameObject.Find("Tileset (2) _6");
-                        float targetX = (t6 != null) ? t6.transform.position.x : -3.84f;
-                        spawnPos = new Vector3(targetX, -23.15f, 0f);
-                    }
-                }
-
-                Transform rootPlayer = playerObj.transform.root != null ? playerObj.transform.root : playerObj.transform;
-                if (rootPlayer != null && (rootPlayer.name.IndexOf("ryu", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    rootPlayer.name.IndexOf("player", System.StringComparison.OrdinalIgnoreCase) >= 0))
-                {
-                    rootPlayer.position = spawnPos;
-                }
+                spawnPos = currentCheckpoint != null ? currentCheckpoint.SpawnPosition : entryPosition;
                 playerObj.transform.position = spawnPos;
 
                 var rb2d = playerObj.GetComponent<Rigidbody2D>();
@@ -143,15 +125,15 @@ namespace OneLastTime.Systems
                 var camFollow = cam.GetComponent<CameraFollow>();
                 if (camFollow != null)
                 {
-                    if (spawnPos.y < -35f)
+                    if (!camFollow.UseSceneLimits && spawnPos.y < -35f)
                     {
                         camFollow.SetLimits(-6.0f, 120.0f, -42.5f, -42.0f);
                     }
-                    else if (spawnPos.y < -15f)
+                    else if (!camFollow.UseSceneLimits && spawnPos.y < -15f)
                     {
                         camFollow.SetLimits(-1.0f, 151.85f, -20.65f, -20.45f);
                     }
-                    else
+                    else if (!camFollow.UseSceneLimits)
                     {
                         camFollow.SetLimits(0.0f, 151.85f, 0.0f, 3.0f);
                     }
@@ -160,24 +142,8 @@ namespace OneLastTime.Systems
             }
 
             // move companion near player
-            var raccoon = GameObject.Find("Companion_Raccoon") ?? GameObject.Find("Raccoon");
-            if (raccoon == null)
-            {
-                var allGos = FindObjectsOfType<GameObject>();
-                foreach (var go in allGos)
-                {
-                    if (go.name.IndexOf("raccoon", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        go.name.IndexOf("companion", System.StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        raccoon = go;
-                        break;
-                    }
-                }
-            }
-            if (raccoon != null && playerObj != null)
-            {
-                raccoon.transform.position = playerObj.transform.position + new Vector3(-1f, 0f, 0f);
-            }
+            var raccoon = FindObjectOfType<PetFollower>();
+            if (raccoon != null) raccoon.SnapToPlayer();
 
             // fade back in
             if (fader != null)

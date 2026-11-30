@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using OneLastTime.Player;
 using OneLastTime.Systems;
 using OneLastTime.UI;
@@ -11,6 +12,7 @@ namespace OneLastTime.Interaction
     {
         [Header("Teleport Target")]
         [SerializeField] private Transform destination;
+        [SerializeField] private string destinationScene;
 
         [Header("Interaction")]
         [SerializeField] private KeyCode interactKey = KeyCode.E;
@@ -80,7 +82,7 @@ namespace OneLastTime.Interaction
                 }
                 else
                 {
-                    var p = GameObject.FindWithTag("Player") ?? GameObject.Find("Player_Ryu");
+                    var p = GameObject.FindWithTag("Player");
                     if (p != null)
                     {
                         playerMovement = p.GetComponentInChildren<PlayerMovement>();
@@ -109,8 +111,8 @@ namespace OneLastTime.Interaction
             if (IsPlayer(other))
             {
                 isPlayerInZone = true;
-                playerObj = other.gameObject;
-                playerMovement = other.GetComponent<PlayerMovement>() ?? other.GetComponentInParent<PlayerMovement>();
+                playerMovement = other.GetComponentInParent<PlayerMovement>();
+                playerObj = playerMovement != null ? playerMovement.gameObject : other.gameObject;
 
                 if (interactableTarget == null && interactionPrompt != null && !isTransitioning)
                 {
@@ -133,14 +135,22 @@ namespace OneLastTime.Interaction
 
         IEnumerator TransitionRoutine()
         {
-            if (destination == null || playerObj == null) yield break;
+            bool changesScene = !string.IsNullOrWhiteSpace(destinationScene);
+            if (playerObj == null || (!changesScene && destination == null)) yield break;
+            if (changesScene && !Application.CanStreamedLevelBeLoaded(destinationScene))
+            {
+                Debug.LogError($"Door destination '{destinationScene}' is missing from Build Settings.", this);
+                yield break;
+            }
+            var health = playerObj.GetComponent<PlayerHealth>();
+            if (health != null && health.IsDead) yield break;
 
             isTransitioning = true;
             if (interactionPrompt != null) interactionPrompt.SetActive(false);
 
             // freeze player movement
             if (playerMovement != null) playerMovement.canMove = false;
-            var rb = playerObj.GetComponent<Rigidbody2D>() ?? playerObj.GetComponentInParent<Rigidbody2D>();
+            var rb = playerObj.GetComponentInParent<Rigidbody2D>();
             if (rb != null) rb.velocity = Vector2.zero;
 
             // play door opening animation frames
@@ -175,6 +185,19 @@ namespace OneLastTime.Interaction
                 doorSpriteRenderer.sprite = openFrames[0];
             }
 
+            if (changesScene)
+            {
+                if (health != null && health.IsDead)
+                {
+                    // The checkpoint manager owns the fade and control restore after a fatal hit.
+                    isTransitioning = false;
+                    yield break;
+                }
+                ScreenFader.PrepareArrival(destinationScene, fadeDuration, blackoutHoldTime);
+                SceneManager.LoadSceneAsync(destinationScene, LoadSceneMode.Single);
+                yield break;
+            }
+
             // teleport and scale player
             if (targetPlayerScale > 0f)
             {
@@ -183,11 +206,6 @@ namespace OneLastTime.Interaction
                 playerObj.transform.localScale = new Vector3(targetPlayerScale * facingSign, targetPlayerScale, targetPlayerScale);
             }
 
-            Transform rootPlayer = playerObj.transform.root != null && (playerObj.transform.root.name.IndexOf("ryu", System.StringComparison.OrdinalIgnoreCase) >= 0 || playerObj.transform.root.name.IndexOf("player", System.StringComparison.OrdinalIgnoreCase) >= 0)
-                ? playerObj.transform.root
-                : playerObj.transform;
-
-            rootPlayer.position = destination.position;
             playerObj.transform.position = destination.position;
 
             if (rb != null)
@@ -208,7 +226,7 @@ namespace OneLastTime.Interaction
                         float finalMaxX = newMaxX;
                         if (destination.position.y > -35f && destination.position.y < -15f)
                         {
-                            var rightWall = GameObject.Find("Museum_Right_Wall");
+                            var rightWall = GameObject.Find("RightWall");
                             if (rightWall != null)
                             {
                                 float halfWidth = (cam != null && cam.orthographic) ? cam.orthographicSize * cam.aspect : 8.89f;
@@ -245,7 +263,7 @@ namespace OneLastTime.Interaction
 
         bool IsPlayer(Collider2D other)
         {
-            return other.CompareTag("Player") || other.name.IndexOf("player", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            return other.CompareTag("Player") || other.GetComponentInParent<PlayerMovement>() != null;
         }
     }
 }
