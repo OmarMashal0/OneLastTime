@@ -46,14 +46,16 @@ namespace OneLastTime.Interaction
                 }
             }
 
-            if (nearby && Input.GetKeyDown(KeyCode.E)) StartCoroutine(RaisePanel());
+            if (nearby && OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Interact)) StartCoroutine(RaisePanel());
         }
 
         private IEnumerator RaisePanel()
         {
             pressed = true;
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.ButtonPress);
             if (prompt != null) prompt.Hide(true);
             if (pressedSprite != null) GetComponent<SpriteRenderer>().sprite = pressedSprite;
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.BarsRaise);
 
             Vector3 start = jailPanel.position;
             Vector3 end = start + Vector3.up * liftHeight;

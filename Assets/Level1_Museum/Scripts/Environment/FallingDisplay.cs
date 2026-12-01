@@ -7,6 +7,8 @@ namespace OneLastTime.Interaction
     public class FallingDisplay : MonoBehaviour
     {
         [SerializeField] private Sprite fragment;
+        // ryu falls at ~41 u/s^2 (gravity 9.81 x scale 3 + fall multiplier boost); keep the pot clearly slower
+        [SerializeField] private float fallAcceleration = 24f;
         private bool falling;
 
         public void Drop(Transform support)
@@ -37,13 +39,14 @@ namespace OneLastTime.Interaction
             float speed = 0f;
             while (artwork.bounds.min.y > landingY)
             {
-                speed += 24f * Time.deltaTime;
+                speed += fallAcceleration * Time.deltaTime;
                 transform.position += Vector3.down * speed * Time.deltaTime;
                 transform.Rotate(0f, 0f, 28f * Time.deltaTime);
                 yield return null;
             }
             transform.position += Vector3.up * (landingY - artwork.bounds.min.y);
             Vector3 impact = artwork.bounds.center;
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.PotteryShatter);
             artwork.enabled = false;
             foreach (var collider in GetComponents<Collider2D>()) collider.enabled = false;
             if (fragment != null) yield return Shatter(artwork, impact);

@@ -22,10 +22,12 @@ namespace OneLastTime.Interaction
             transform.localPosition = restPosition;
             if (++hits < hitsRequired)
             {
+                OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.WallHit);
                 shake = StartCoroutine(Shake());
                 return;
             }
             IsDead = true;
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.WallBreak);
             StartCoroutine(BreakWall());
         }
 

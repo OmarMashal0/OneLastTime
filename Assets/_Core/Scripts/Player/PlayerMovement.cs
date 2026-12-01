@@ -102,16 +102,16 @@ public class PlayerMovement : MonoBehaviour
     void Update()
     {
         // check sneak input
-        isSneaking = canMove && (Input.GetKey(sneakKey) || Input.GetKey(altSneakKey));
+        isSneaking = canMove && (OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak) || (!OneLastTime.GameInput.Blocked && Input.GetKey(altSneakKey)));
 
         // horizontal input
-        moveInput = canMove ? Input.GetAxisRaw("Horizontal") : 0f;
+        moveInput = canMove ? OneLastTime.GameInput.Horizontal : 0f;
         if (controlsInverted) moveInput = -moveInput;
 
         // jump buffer lets players press jump slightly before hitting the ground
-        bool spacePressed = Input.GetKeyDown(KeyCode.Space);
+        bool spacePressed = OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Jump);
         bool jumpPressed = !(spacePressed && ConfrontationOverlay.SpaceAdvancesDialogue)
-            && (Input.GetButtonDown("Jump") || spacePressed);
+            && spacePressed;
         if (canMove && !IsClimbing && jumpPressed)
         {
             jumpBufferCounter = jumpBufferTime;
@@ -179,6 +179,7 @@ public class PlayerMovement : MonoBehaviour
                 if (coyoteCounter > 0f)
                 {
                     rb.velocity = new Vector2(rb.velocity.x, jumpVelocity);
+                    OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Jump);
                     jumpBufferCounter = 0f;
                     coyoteCounter = 0f;
                     grounded = false;
@@ -189,6 +190,7 @@ public class PlayerMovement : MonoBehaviour
                     // wall jump pushes up and away from the wall
                     wallJumpTimer = wallJumpDuration;
                     rb.velocity = new Vector2(-wallDirection * wallJumpForce.x, wallJumpForce.y);
+                    OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.WallJump);
                     jumpBufferCounter = 0f;
                     grounded = false;
                     isWallSliding = false;
@@ -239,7 +241,7 @@ public class PlayerMovement : MonoBehaviour
                 else
                 {
                     // faster fall and variable jump height
-                    bool jumpHeld = Input.GetButton("Jump") || Input.GetKey(KeyCode.Space);
+                    bool jumpHeld = OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Jump);
                     if (rb.velocity.y < 0)
                     {
                         rb.velocity += Vector2.up * Physics2D.gravity.y * (fallMultiplier - 1f) * Time.fixedDeltaTime;
@@ -458,7 +460,31 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    float footstepTimer;
+
+    // footsteps while walking on the ground; quieter and slower while sneaking
+    void UpdateFootsteps()
+    {
+        bool moving = canMove && grounded && rb != null && Mathf.Abs(rb.velocity.x) > 0.5f;
+        if (!moving) { footstepTimer = 0.05f; return; }
+        footstepTimer -= Time.deltaTime;
+        if (footstepTimer > 0f) return;
+        footstepTimer = isSneaking ? 0.5f : 0.3f;
+        OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Footstep, isSneaking ? 0.35f : 1f);
+    }
+
     void CheckGrounded()
+    {
+        UpdateFootsteps();
+        bool wasGrounded = grounded;
+        CheckGroundedRays();
+        if (grounded && !wasGrounded && Time.time - lastGroundedTime > 0.25f) OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Land);
+        if (grounded) lastGroundedTime = Time.time;
+    }
+
+    float lastGroundedTime;
+
+    void CheckGroundedRays()
     {
         Vector2 checkOrigin = (col != null) ? (Vector2)col.bounds.center : (Vector2)transform.position;
         float rayDistance = (col != null) ? (col.bounds.extents.y + groundCheckDistance) : (1.025f + groundCheckDistance);

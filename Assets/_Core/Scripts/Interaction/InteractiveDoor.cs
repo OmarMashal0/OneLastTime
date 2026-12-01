@@ -105,7 +105,7 @@ namespace OneLastTime.Interaction
                 HidePrompt(false);
             }
 
-            if (playerInRange && Input.GetKeyDown(interactKey))
+            if (playerInRange && OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Interact))
             {
                 OpenDoor();
             }
@@ -148,6 +148,10 @@ namespace OneLastTime.Interaction
             if (audioSource != null && openClip != null)
             {
                 audioSource.PlayOneShot(openClip);
+            }
+            else
+            {
+                OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.DoorOpen);
             }
 
             if (animator != null)

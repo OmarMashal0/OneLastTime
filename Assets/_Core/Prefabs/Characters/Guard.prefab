@@ -15,7 +15,7 @@ GameObject:
   - component: {fileID: 1567101598576207065}
   - component: {fileID: 6200000015}
   m_Layer: 8
-  m_Name: Museum_Guard
+  m_Name: Guard
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -138,6 +138,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 703b03717fec1ef408d7974d5c23a04d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  isSleeping: 0
+  hearingRadius: 5.5
   endpointA: {fileID: 0}
   endpointB: {fileID: 0}
   patrolDistanceLeft: 4
@@ -150,8 +152,27 @@ MonoBehaviour:
   visionCone: {fileID: 5026064092135081093}
   muzzlePoint: {fileID: 7503485761524824038}
   bulletPrefab: {fileID: 3127472251037033128, guid: a7e6e220a454dc4479ebab4119c7ef83, type: 3}
+  surrenderSprites: []
+  surrenderFrameRate: 8
+  surrenderSizeReference: {fileID: 0}
   gunshotSound: {fileID: 8300000, guid: 3ac690e53f1d96544be76d9cc0c63a88, type: 3}
+  snoreClip: {fileID: 8300000, guid: a17b68d3372b355429aebb7e8c546e45, type: 3}
+  snoreVolume: 0.28
+  snoreHearingDistance: 11
   soundVolume: 0.6
+--- !u!114 &6200000015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3107160115493322363}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5be6e18347b24866989312fabd18f723, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  surface: 2
 --- !u!1 &7853423531276656334
 GameObject:
   m_ObjectHideFlags: 0
@@ -289,16 +310,3 @@ MonoBehaviour:
   alertColor: {r: 1, g: 0.15, b: 0.15, a: 0.6}
   sortingLayerName: ground
   sortingOrder: 5
---- !u!114 &6200000015
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3107160115493322363}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5be6e18347b24866989312fabd18f723, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
-  surface: 2

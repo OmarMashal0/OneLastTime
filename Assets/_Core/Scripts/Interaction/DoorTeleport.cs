@@ -100,7 +100,7 @@ namespace OneLastTime.Interaction
 
             if (!isPlayerInZone || isTransitioning) return;
 
-            if (Input.GetKeyDown(interactKey))
+            if (OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Interact))
             {
                 StartDoorTransition();
             }
@@ -150,9 +150,13 @@ namespace OneLastTime.Interaction
 
             // freeze player movement
             if (playerMovement != null) playerMovement.canMove = false;
+            // walking through a door is not a cutscene, so keep the cinema bars away
+            var overlay = ConfrontationOverlay.Instance;
+            if (overlay != null) overlay.SuppressMovementLockLetterbox = true;
             var rb = playerObj.GetComponentInParent<Rigidbody2D>();
             if (rb != null) rb.velocity = Vector2.zero;
 
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.DoorOpen);
             // play door opening animation frames
             if (doorSpriteRenderer == null)
                 doorSpriteRenderer = GetComponent<SpriteRenderer>();
@@ -190,6 +194,7 @@ namespace OneLastTime.Interaction
                 if (health != null && health.IsDead)
                 {
                     // The checkpoint manager owns the fade and control restore after a fatal hit.
+                    if (overlay != null) overlay.SuppressMovementLockLetterbox = false;
                     isTransitioning = false;
                     yield break;
                 }
@@ -258,6 +263,7 @@ namespace OneLastTime.Interaction
 
             // restore player movement
             if (playerMovement != null) playerMovement.canMove = true;
+            if (overlay != null) overlay.SuppressMovementLockLetterbox = false;
             isTransitioning = false;
         }
 

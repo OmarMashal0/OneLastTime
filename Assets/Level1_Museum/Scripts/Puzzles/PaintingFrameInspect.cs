@@ -17,17 +17,13 @@ namespace OneLastTime.Interaction
 
         [Header("Dialogue Content")]
         [TextArea(2, 3)]
-        [SerializeField] private string inspectDialogue = "This painting looks familiar. Two missing fragments, and a seam behind the frame.";
+        [SerializeField] private string inspectDialogue = "Two pieces are missing... and something is hidden behind this frame.";
         [TextArea(2, 3)]
-        [SerializeField] private string wrongPieceDialogue = "This fragment belongs to another painting.";
+        [SerializeField] private string wrongPieceDialogue = "No... this piece belongs to a different painting.";
         [TextArea(2, 3)]
-        [SerializeField] private string correctPieceDialogue = "That fits. One fragment left.";
+        [SerializeField] private string clanDiscoveryDialogue = "This is my clan's crest! The last missing piece... it's the fragment I've kept in my pocket all these years.";
         [TextArea(2, 3)]
-        [SerializeField] private string clanDiscoveryDialogue = "Wait... That's my crest. It belongs to my clan.";
-        [TextArea(2, 3)]
-        [SerializeField] private string pocketPieceDialogue = "The missing fragment. I've been carrying it all along.";
-        [TextArea(2, 3)]
-        [SerializeField] private string completedDialogue = "There. The crest is whole again.";
+        [SerializeField] private string completedDialogue = "There. My clan's crest is whole again.";
         [SerializeField] private float dialogueDuration = 3.2f;
 
         [Header("Camera Settings")]
@@ -139,7 +135,7 @@ namespace OneLastTime.Interaction
                 HidePrompt(false);
             }
 
-            if (playerInRange && Input.GetKeyDown(interactKey))
+            if (playerInRange && OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Interact))
             {
                 StartCoroutine(InspectSequence());
             }
@@ -181,7 +177,7 @@ namespace OneLastTime.Interaction
 
             if (leftPiecePlaced)
             {
-                yield return StartCoroutine(RunDialogueRoutine("One fragment still missing."));
+                yield return StartCoroutine(RunDialogueRoutine("One piece is still missing."));
                 isInspecting = false;
                 yield break;
             }
@@ -235,6 +231,7 @@ namespace OneLastTime.Interaction
 
             yield return new WaitForSeconds(zoomDuration * 0.5f);
 
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.PiecePlace);
             // play left piece frames animation while matching scale
             if (leftPieceFrames != null && leftPieceFrames.Length > 0)
             {
@@ -257,38 +254,8 @@ namespace OneLastTime.Interaction
                 hud.HideHUD();
             }
 
-            if (overlay != null)
-            {
-                overlay.ShowDirectSubtitle(correctPieceDialogue);
-            }
-
-            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, interactKey);
-
-            if (overlay != null)
-            {
-                yield return overlay.FadeOutSubtitle(0.2f);
-                StartCoroutine(overlay.FadeVignette(0f, 0.2f));
-            }
-            if (camFollow != null)
-            {
-                camFollow.ClearFocus();
-                StartCoroutine(camFollow.ZoomTo(normalOrthoSize, zoomDuration));
-            }
-
-            FreezePlayer(false);
-            yield return new WaitForSeconds(1.1f);
-            FreezePlayer(true);
-
-            float returnTime = Mathf.Clamp(Mathf.Abs(playerTransform.position.x -
-                (transform.position.x - 1.6f)) / 5f, 0.3f, 1f);
-            yield return StagePlayerBesideFrame(returnTime);
-            if (camFollow != null)
-            {
-                camFollow.FocusOnTarget(transform, cameraFocusOffset, 0.4f);
-                StartCoroutine(camFollow.ZoomTo(zoomedOrthoSize, zoomDuration));
-            }
-            if (overlay != null) StartCoroutine(overlay.FadeVignette(0.6f, 0.3f));
-            yield return new WaitForSeconds(0.35f);
+            // go straight into the reveal: no extra line after the first piece
+            yield return new WaitForSeconds(0.5f);
             yield return PlaceSecondPocketPieceSequence(camFollow, overlay);
         }
 
@@ -299,14 +266,7 @@ namespace OneLastTime.Interaction
             {
                 overlay.ShowDirectSubtitle(clanDiscoveryDialogue);
             }
-            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, interactKey);
-
-            // second dialogue: taking the piece from pocket
-            if (overlay != null)
-            {
-                overlay.ShowDirectSubtitle(pocketPieceDialogue);
-            }
-            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration * 0.85f + 0.4f, interactKey);
+            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, OneLastTime.GameInput.Interact);
 
             // fade out subtitle before placing piece
             if (overlay != null)
@@ -314,6 +274,7 @@ namespace OneLastTime.Interaction
                 yield return overlay.FadeOutSubtitle(0.2f);
             }
 
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.PiecePlace);
             // play right piece frames animation (second piece putting in place)
             if (rightPieceFrames != null && rightPieceFrames.Length > 0)
             {
@@ -329,18 +290,10 @@ namespace OneLastTime.Interaction
 
             bothPiecesPlaced = true;
 
-            // show completed dialogue
-            if (overlay != null)
-            {
-                overlay.ShowDirectSubtitle(completedDialogue);
-            }
-            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, interactKey);
-
             // fade out subtitle and remove gray vignette before drawer opening animation
             if (overlay != null)
             {
                 StartCoroutine(overlay.FadeVignette(0f, 0.3f));
-                yield return overlay.FadeOutSubtitle(0.3f);
             }
 
             // trigger secret drawer opening (no text and no gray vignette during opening animation)
@@ -385,7 +338,7 @@ namespace OneLastTime.Interaction
                 overlay.ShowDirectSubtitle(text);
             }
 
-            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, interactKey);
+            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, OneLastTime.GameInput.Interact);
 
             if (overlay != null)
             {

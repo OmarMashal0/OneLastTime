@@ -23,7 +23,6 @@ namespace OneLastTime.Enemies
         [Header("Sleeping Behavior")]
         [SerializeField] private bool isSleeping = false;
         [SerializeField] private float hearingRadius = 5.5f;
-        [SerializeField] private bool wakeForSwordPickupOnly;
 
         [Header("Patrol Endpoints")]
         [SerializeField] private Transform endpointA;
@@ -51,6 +50,10 @@ namespace OneLastTime.Enemies
 
         [Header("Audio")]
         [SerializeField] private AudioClip gunshotSound;
+        [SerializeField] private AudioClip snoreClip;
+        [SerializeField] private float snoreVolume = 0.5f;
+        [SerializeField] private float snoreHearingDistance = 11f;
+        private AudioSource snoreSource;
         [Range(0f, 1f)]
         [SerializeField] private float soundVolume = 0.9f;
 
@@ -181,8 +184,11 @@ namespace OneLastTime.Enemies
 
             if (currentState == GuardState.Surrendered)
             {
+                UpdateSnore();
                 return;
             }
+
+            UpdateSnore();
 
             if (currentState == GuardState.Sleeping)
             {
@@ -205,6 +211,25 @@ namespace OneLastTime.Enemies
                     ExecutePause();
                     break;
             }
+        }
+
+        // sleeping guards snore softly; louder the closer ryu gets
+        void UpdateSnore()
+        {
+            if (snoreClip == null) return;
+            if (snoreSource == null)
+            {
+                snoreSource = gameObject.AddComponent<AudioSource>();
+                snoreSource.clip = snoreClip;
+                snoreSource.loop = true;
+                snoreSource.playOnAwake = false;
+                snoreSource.spatialBlend = 0f;
+            }
+            bool asleep = currentState == GuardState.Sleeping;
+            float dist = playerTransform != null ? Mathf.Abs(playerTransform.position.x - transform.position.x) : 99f;
+            snoreSource.volume = asleep ? OneLastTime.UI.GameMenu.SfxVolume * snoreVolume * Mathf.Clamp01(1f - dist / snoreHearingDistance) : 0f;
+            if (asleep && !snoreSource.isPlaying) snoreSource.Play();
+            else if (!asleep && snoreSource.isPlaying) snoreSource.Stop();
         }
 
         void ExecutePatrol()
@@ -263,7 +288,7 @@ namespace OneLastTime.Enemies
 
         public void WakeUpAndAlert()
         {
-            if (wakeForSwordPickupOnly || currentState != GuardState.Sleeping) return;
+            if (currentState != GuardState.Sleeping) return;
             if (alertRoutine != null) StopCoroutine(alertRoutine);
             alertRoutine = StartCoroutine(WakeUpAndShootRoutine());
         }
@@ -299,6 +324,7 @@ namespace OneLastTime.Enemies
             anim.SetBool("isWalking", false);
             if (wasSleeping)
             {
+                OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.GuardWake);
                 anim.Play("WakeUp", 0, 0f);
                 yield return new WaitForSeconds(0.6f);
             }
@@ -329,12 +355,20 @@ namespace OneLastTime.Enemies
             if (gunshotSound == null) yield break;
 
             Vector3 shotPosition = transform.position;
-            AudioSource.PlayClipAtPoint(gunshotSound, shotPosition, soundVolume);
+            PlayGunshot(soundVolume);
             yield return new WaitForSecondsRealtime(0.19f);
-            AudioSource.PlayClipAtPoint(gunshotSound, shotPosition, soundVolume * 0.42f);
+            PlayGunshot(soundVolume * 0.42f);
             yield return new WaitForSecondsRealtime(0.25f);
-            AudioSource.PlayClipAtPoint(gunshotSound, shotPosition, soundVolume * 0.17f);
+            PlayGunshot(soundVolume * 0.17f);
             yield return new WaitForSecondsRealtime(gunshotSound.length);
+        }
+
+        // 2D so the shot is clearly heard wherever the camera is
+        void PlayGunshot(float volume)
+        {
+            if (gunshotSound == null) return;
+            if (OneLastTime.Systems.AudioManager.Instance != null) OneLastTime.Systems.AudioManager.Instance.PlaySFX(gunshotSound, volume);
+            else AudioSource.PlayClipAtPoint(gunshotSound, Camera.main != null ? Camera.main.transform.position : transform.position, volume);
         }
 
         public void Surrender(Sprite[] overrideFrames = null)
@@ -451,6 +485,7 @@ namespace OneLastTime.Enemies
 
         IEnumerator WakeUpAndShootRoutine()
         {
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.GuardWake);
             currentState = GuardState.AlertNotice;
             isSleeping = false;
 
@@ -595,7 +630,7 @@ namespace OneLastTime.Enemies
         {
             if (gunshotSound != null)
             {
-                AudioSource.PlayClipAtPoint(gunshotSound, transform.position, soundVolume);
+                PlayGunshot(soundVolume);
             }
 
             // wake up nearby guards

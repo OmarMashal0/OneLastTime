@@ -128,7 +128,12 @@ namespace OneLastTime.UI
         {
             if (topRail == null) return;
             if (player == null) player = FindObjectOfType<PlayerMovement>();
-            bool inScene = (player != null && !player.canMove && !SuppressMovementLockLetterbox) || advanceOwner != null
+            // a movement lock only means a cutscene when the screen is not fading and ryu is not dying
+            bool screenFading = ScreenFader.Instance != null && ScreenFader.Instance.IsVisible;
+            var health = player != null ? player.GetComponent<OneLastTime.Player.PlayerHealth>() : null;
+            bool cinematicLock = player != null && !player.canMove && !SuppressMovementLockLetterbox
+                && !screenFading && (health == null || !health.IsDead);
+            bool inScene = cinematicLock || advanceOwner != null
                 || (subtitleCanvasGroup != null && subtitleCanvasGroup.alpha > 0.01f);
             letterboxAmount = Mathf.MoveTowards(letterboxAmount, inScene ? 1f : 0f, Time.unscaledDeltaTime * 4.8f);
             float height = Mathf.SmoothStep(0f, 0.112f, letterboxAmount);
@@ -300,6 +305,23 @@ namespace OneLastTime.UI
             ambientSpeaker = null;
             SetSpeaker("RYU", ryuPortrait);
             int priorCharacters = 0;
+
+            // when the line is voiced, the voice carries it: no word blips, and the text keeps pace with the speech
+            var voice = steps.Length > 0 ? FindVoice(steps[steps.Length - 1]) : null;
+            if (voice != null)
+            {
+                PlayVoice(voice);
+                float spoken = 0f;
+                if (pauses != null) for (int p = 0; p < pauses.Length - 1; p++) spoken += pauses[p];
+                float scale = spoken > 0f ? Mathf.Max(1f, (voice.length - 0.8f) / spoken) : 1f;
+                var scaled = new float[steps.Length];
+                for (int p = 0; p < steps.Length; p++)
+                {
+                    float basePause = (pauses != null && p < pauses.Length) ? pauses[p] : 0.35f;
+                    scaled[p] = p == steps.Length - 1 ? Mathf.Max(basePause, 1.2f) : basePause * scale;
+                }
+                pauses = scaled;
+            }
             for (int i = 0; i < steps.Length; i++)
             {
                 SetDialogueLine(steps[i], priorCharacters);
@@ -307,7 +329,7 @@ namespace OneLastTime.UI
 
                 bool isFinalWord = (i == steps.Length - 1);
 
-                if (audioSource != null)
+                if (audioSource != null && voice == null)
                 {
                     if (isFinalWord)
                     {
@@ -358,6 +380,8 @@ namespace OneLastTime.UI
                         if (space || alternatePressed || (overlay != null && overlay.advanceClicked))
                         {
                             if (space && overlay != null) overlay.lastSpaceFrame = Time.frameCount;
+                            // skipping a line also cuts its voice
+                            if (overlay != null && overlay.voiceSource != null) overlay.voiceSource.Stop();
                             onAdvance?.Invoke();
                             yield break;
                         }
@@ -564,6 +588,54 @@ namespace OneLastTime.UI
             ambientSpeaker = null;
             SetSpeaker("RYU", ryuPortrait);
             SetDialogueLine(text, 0);
+            PlayVoice(FindVoice(text));
+        }
+
+        [System.Serializable]
+        public class VoiceLine
+        {
+            [TextArea(1, 3)] public string text;
+            public AudioClip clip;
+        }
+
+        [Header("Voice Acting")]
+        [SerializeField] private VoiceLine[] voiceLines;
+        [Range(0f, 1f)]
+        [SerializeField] private float voiceVolume = 1f;
+        private AudioSource voiceSource;
+
+        // matches a spoken line to its subtitle, ignoring rich text tags, quotes and punctuation
+        public AudioClip FindVoice(string text)
+        {
+            if (voiceLines == null || string.IsNullOrEmpty(text)) return null;
+            string key = NormalizeLine(text);
+            foreach (var line in voiceLines)
+                if (line != null && line.clip != null && NormalizeLine(line.text) == key) return line.clip;
+            return null;
+        }
+
+        static string NormalizeLine(string text)
+        {
+            text = System.Text.RegularExpressions.Regex.Replace(text ?? "", "<[^>]*>", "");
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in text.ToLowerInvariant())
+                if (char.IsLetterOrDigit(c)) sb.Append(c);
+            return sb.ToString();
+        }
+
+        void PlayVoice(AudioClip clip)
+        {
+            if (clip == null) return;
+            if (voiceSource == null)
+            {
+                voiceSource = gameObject.AddComponent<AudioSource>();
+                voiceSource.playOnAwake = false;
+                voiceSource.spatialBlend = 0f;
+            }
+            voiceSource.Stop();
+            voiceSource.clip = clip;
+            voiceSource.volume = voiceVolume * GameMenu.VoiceVolume;
+            voiceSource.Play();
         }
 
         public bool TryShowAmbientSubtitle(string text, Sprite portrait, MonoBehaviour owner)

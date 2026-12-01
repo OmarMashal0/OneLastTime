@@ -17,9 +17,9 @@ namespace OneLastTime.Interaction
 
         [Header("Dialogue Content")]
         [TextArea(2, 3)]
-        [SerializeField] private string dialogueText = "My katana. The case is locked. There must be a key nearby.";
+        [SerializeField] private string dialogueText = "My katana... locked behind glass. The key must be somewhere in this museum.";
         [TextArea(2, 3)]
-        [SerializeField] private string hasKeyDialogue = "The key fits. Time to take back my blade.";
+        [SerializeField] private string hasKeyDialogue = "The lock gives way. Come back to me, old friend.";
         [SerializeField] private float dialogueDuration = 2.8f;
 
         [Header("State")]
@@ -135,7 +135,7 @@ namespace OneLastTime.Interaction
                 HidePrompt(false);
             }
 
-            if (playerInRange && Input.GetKeyDown(interactKey))
+            if (playerInRange && OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Interact))
             {
                 StartCoroutine(InspectSequence());
             }
@@ -223,7 +223,7 @@ namespace OneLastTime.Interaction
                 }
             }
 
-            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, interactKey);
+            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, OneLastTime.GameInput.Interact);
 
             if (overlay != null)
             {
@@ -287,7 +287,7 @@ namespace OneLastTime.Interaction
                 targetGuard.ReactToSwordPickup(playerTransform);
             }
 
-            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, interactKey);
+            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, OneLastTime.GameInput.Interact);
             while (targetGuard != null && targetGuard.IsReactingToSwordPickup)
             {
                 yield return null;
@@ -433,7 +433,7 @@ namespace OneLastTime.Interaction
                     bullet.transform.position = Vector3.Lerp(origin, windupStart, elapsed / 0.68f);
                     tracer.transform.position = bullet.transform.position - direction * 0.16f;
                     tracer.enabled = elapsed >= 0.10f;
-                    if (Input.GetKeyDown(KeyCode.J))
+                    if (OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Attack))
                     {
                         pressed = true;
                         if (overlay != null) overlay.PressParryPrompt();

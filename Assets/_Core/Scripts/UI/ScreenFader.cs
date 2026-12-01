@@ -53,6 +53,8 @@ namespace OneLastTime.UI
             }
         }
 
+        public bool IsVisible => canvasGroup != null && canvasGroup.alpha > 0.01f;
+
         private IEnumerator RevealArrival()
         {
             var player = FindObjectOfType<PlayerMovement>();

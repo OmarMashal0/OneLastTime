@@ -117,7 +117,7 @@ namespace OneLastTime.Interaction
             if (!isPlayerInZone && !IsPlayerHidden) return;
 
             // toggle hiding with e key
-            if (Input.GetKeyDown(KeyCode.E))
+            if (OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Interact))
             {
                 if (!IsPlayerHidden)
                 {
@@ -131,7 +131,7 @@ namespace OneLastTime.Interaction
             // moving breaks cover
             else if (IsPlayerHidden)
             {
-                if (Mathf.Abs(Input.GetAxisRaw("Horizontal")) > 0.1f || Input.GetKeyDown(KeyCode.Space))
+                if (Mathf.Abs(OneLastTime.GameInput.Horizontal) > 0.1f || OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Jump))
                 {
                     ExitHiding();
                 }
@@ -176,6 +176,7 @@ namespace OneLastTime.Interaction
             if (playerObj == null || playerSprite == null) return;
 
             IsPlayerHidden = true;
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Hide);
 
             originalScale = playerObj.transform.localScale;
             originalColor = playerSprite.color;

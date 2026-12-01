@@ -156,7 +156,7 @@ namespace OneLastTime.Player
             // check inputs
             if (isGrounded)
             {
-                if (Input.GetKeyDown(groundAttackKey))
+                if (OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Attack))
                 {
                     if (!isAttacking)
                     {
@@ -172,7 +172,7 @@ namespace OneLastTime.Player
             else
             {
                 if (!isAttacking && !hasAirAttacked &&
-                    (Input.GetKeyDown(groundAttackKey) || Input.GetKeyDown(airAttackKey)))
+                    (OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Attack) || OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.AirAttack)))
                 {
                     StartAirAttack();
                 }
@@ -247,6 +247,7 @@ namespace OneLastTime.Player
         {
             isAttacking = true;
             comboBuffered = false;
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordSwing);
             hitTargets.Clear();
             hitSurfaces.Clear();
 
@@ -305,6 +306,7 @@ namespace OneLastTime.Player
         {
             isAttacking = true;
             hasAirAttacked = true;
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordSwing);
             hitTargets.Clear();
             hitSurfaces.Clear();
 
@@ -376,6 +378,7 @@ namespace OneLastTime.Player
                 {
                     if (feedback != null) feedback.PlayImpact(col.ClosestPoint(origin), facingDir);
                     damageable.TakeDamage(damage);
+                    OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordHit);
                     hitSomething = true;
                 }
                 else if (damageable == null && feedback != null &&

@@ -9,10 +9,15 @@ namespace OneLastTime.Interaction
     {
         [Header("Speech Bubbles")]
         [SerializeField] private GameObject[] speechBubbles;
-        [SerializeField] private string[] dialogueLines;
+        [Tooltip("Spoken line for each bubble, same order as Speech Bubbles.")]
+        [SerializeField] private AudioClip[] bubbleVoices;
+        [Range(0f, 1f)]
+        [SerializeField] private float voiceVolume = 0.9f;
+        private AudioSource voiceSource;
 
         [Header("Timing")]
         [SerializeField] private float delayBetweenBubbles = 0.8f;
+        [SerializeField] private float bubbleHoldDuration = 3.5f;
 
         [Header("Trigger Settings")]
         [SerializeField] private bool stayActiveOnceTriggered = true;
@@ -64,42 +69,35 @@ namespace OneLastTime.Interaction
             }
         }
 
+        // the villagers chat in their own speech bubbles above their heads: no dialogue box, no cinema bars
         IEnumerator ShowBubblesSequence()
         {
-            var overlay = ConfrontationOverlay.Instance;
-            if (overlay != null && dialogueLines != null && dialogueLines.Length > 0)
-            {
-                var renderer = GetComponent<SpriteRenderer>();
-                foreach (string line in dialogueLines)
-                {
-                    if (!overlay.TryShowAmbientSubtitle(line, renderer != null ? renderer.sprite : null, this)) break;
-                    yield return ConfrontationOverlay.WaitForAdvance(1.85f, owner: this);
-                }
-                overlay.HideAmbientSubtitle(this);
-                dialogueRoutine = null;
-                yield break;
-            }
-
             if (speechBubbles == null) yield break;
 
             for (int i = 0; i < speechBubbles.Length; i++)
             {
-                if (speechBubbles[i] != null)
-                {
-                    speechBubbles[i].SetActive(true);
-                }
-
-                if (delayBetweenBubbles > 0f && i < speechBubbles.Length - 1)
-                {
-                    yield return ConfrontationOverlay.WaitForAdvance(delayBetweenBubbles, owner: this);
-                }
+                if (speechBubbles[i] != null) speechBubbles[i].SetActive(true);
+                float spoken = PlayBubbleVoice(i);
+                if (i < speechBubbles.Length - 1)
+                    yield return new WaitForSeconds(Mathf.Max(delayBetweenBubbles, spoken + 0.2f));
             }
 
-            if (speechBubbles.Length > 0)
-            {
-                yield return ConfrontationOverlay.WaitForAdvance(2.5f, owner: this, onAdvance: HideAllBubbles);
-            }
+            yield return new WaitForSeconds(bubbleHoldDuration);
+            HideAllBubbles();
             dialogueRoutine = null;
+        }
+
+        float PlayBubbleVoice(int index)
+        {
+            if (bubbleVoices == null || index >= bubbleVoices.Length || bubbleVoices[index] == null) return 0f;
+            if (voiceSource == null)
+            {
+                voiceSource = gameObject.AddComponent<AudioSource>();
+                voiceSource.playOnAwake = false;
+                voiceSource.spatialBlend = 0f;
+            }
+            voiceSource.PlayOneShot(bubbleVoices[index], voiceVolume * OneLastTime.UI.GameMenu.VoiceVolume);
+            return bubbleVoices[index].length;
         }
 
         public void StopAndDisablePermanently()

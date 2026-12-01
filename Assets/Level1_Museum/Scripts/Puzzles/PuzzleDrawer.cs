@@ -25,9 +25,9 @@ namespace OneLastTime.Interaction
 
         [Header("Dialogue Content")]
         [TextArea(2, 3)]
-        [SerializeField] private string lockedDialogue = "Locked. The frame above it must release the latch.";
+        [SerializeField] private string lockedDialogue = "Locked tight. The painting above must be the key to opening it.";
         [TextArea(2, 3)]
-        [SerializeField] private string openDialogue = "The drawer's empty. I already have the key.";
+        [SerializeField] private string openDialogue = "It's empty now. I already took the key.";
         [SerializeField] private float dialogueDuration = 2.8f;
 
         private SpriteRenderer spriteRenderer;
@@ -100,7 +100,7 @@ namespace OneLastTime.Interaction
                 HidePrompt(false);
             }
 
-            if (playerInRange && Input.GetKeyDown(interactKey))
+            if (playerInRange && OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Interact))
             {
                 StartCoroutine(InspectSequence());
             }
@@ -139,7 +139,7 @@ namespace OneLastTime.Interaction
                 overlay.ShowDirectSubtitle(dialogue);
             }
 
-            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, interactKey);
+            yield return ConfrontationOverlay.WaitForAdvance(dialogueDuration + 0.4f, OneLastTime.GameInput.Interact);
 
             if (overlay != null)
             {
@@ -159,6 +159,7 @@ namespace OneLastTime.Interaction
             // wait a brief moment after the painting is complete
             yield return new WaitForSeconds(0.4f);
 
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.DrawerOpen);
             // small shake to signal the mechanism unlocking
             Vector3 originalPos = transform.position;
             float shakeElapsed = 0f;
@@ -189,6 +190,7 @@ namespace OneLastTime.Interaction
             }
 
             // frame 6 with floating key lasts a bit for the player to see
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.KeyPickup);
             yield return new WaitForSeconds(1.25f);
         }
 

@@ -39,6 +39,7 @@ namespace OneLastTime.Interaction
             if (hitsTaken < HitsToBreak)
             {
                 ShowDamage();
+                OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.BarricadeHit);
                 shake = StartCoroutine(ShakeInPlace());
                 return;
             }
@@ -50,6 +51,7 @@ namespace OneLastTime.Interaction
                 blocker.enabled = false;
             }
 
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.BarricadeBreak);
             StartCoroutine(ScatterPieces());
         }
 

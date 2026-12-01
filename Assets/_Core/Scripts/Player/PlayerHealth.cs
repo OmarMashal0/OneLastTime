@@ -28,6 +28,7 @@ namespace OneLastTime.Player
         {
             if (isDead) return;
             isDead = true;
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Death);
 
             StartCoroutine(DeathRoutine());
         }

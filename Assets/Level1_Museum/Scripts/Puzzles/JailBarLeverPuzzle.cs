@@ -83,7 +83,7 @@ namespace OneLastTime.Interaction
                 HidePrompt(false);
             }
 
-            if (playerInRange && Input.GetKeyDown(interactKey))
+            if (playerInRange && OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Interact))
             {
                 StartCoroutine(PerformPuzzleSequence());
             }
@@ -177,6 +177,7 @@ namespace OneLastTime.Interaction
                 yield break;
             }
 
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.RaccoonChirp);
             // take over pet
             petFollower.enabled = false;
             var petRb = petFollower.GetComponent<Rigidbody2D>();
@@ -280,6 +281,7 @@ namespace OneLastTime.Interaction
             {
                 leverRenderer.sprite = pulledLeverSprite;
             }
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Lever);
 
             // enable lower trench camera angle after lever changes
             if (camFollow != null)
@@ -324,7 +326,7 @@ namespace OneLastTime.Interaction
 
         IEnumerator SlideDoorAndShake(CameraFollow camFollow)
         {
-
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.FloorSlide);
             if (camFollow != null)
             {
                 camFollow.StartCoroutine(camFollow.Shake(doorMoveDuration, shakeMagnitude));

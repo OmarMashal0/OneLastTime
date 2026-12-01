@@ -61,6 +61,7 @@ namespace OneLastTime.Systems
             if (currentCheckpoint != null) currentCheckpoint.SetActivated(false);
             currentCheckpoint = checkpoint;
             currentCheckpoint.SetActivated(true);
+            AudioManager.Play(Sfx.Checkpoint);
         }
 
         public void RespawnPlayer()

@@ -7,7 +7,7 @@ namespace OneLastTime.UI
     {
         [Header("Title Settings")]
         [TextArea(2, 3)]
-        [SerializeField] private string titleText = "Level 1 | The Return of The Greatest Samurai";
+        [SerializeField] private string titleText = "Level 1 | The Return of the Greatest Samurai";
         [SerializeField] private bool triggerOnce = true;
 
         private bool hasTriggered;

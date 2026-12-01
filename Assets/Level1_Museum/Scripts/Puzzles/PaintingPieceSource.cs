@@ -123,7 +123,7 @@ namespace OneLastTime.Interaction
                 HidePrompt(false);
             }
 
-            if (playerInRange && Input.GetKeyDown(interactKey))
+            if (playerInRange && OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Interact))
             {
                 StartCoroutine(InteractSequence());
             }
@@ -169,11 +169,11 @@ namespace OneLastTime.Interaction
                 }
                 else if (PuzzleInventoryHUD.HasPiece)
                 {
-                    yield return StartCoroutine(ShowQuickSubtitle("This fragment came from another painting."));
+                    yield return StartCoroutine(ShowQuickSubtitle("This piece doesn't belong here."));
                 }
                 else
                 {
-                    yield return StartCoroutine(ShowQuickSubtitle("I've already taken this painting's fragment."));
+                    yield return StartCoroutine(ShowQuickSubtitle("I already took the piece from this one."));
                 }
 
                 isInteracting = false;
@@ -183,7 +183,7 @@ namespace OneLastTime.Interaction
             // player can only hold one piece at a time
             if (PuzzleInventoryHUD.HasPiece)
             {
-                yield return StartCoroutine(ShowQuickSubtitle("I should put back the fragment I'm carrying first."));
+                yield return StartCoroutine(ShowQuickSubtitle("My hands are full. I should return the other piece first."));
                 isInteracting = false;
                 yield break;
             }
@@ -216,6 +216,7 @@ namespace OneLastTime.Interaction
 
             yield return new WaitForSeconds(zoomDuration * 0.5f);
 
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.PiecePickup);
             // play forward animation 0 -> last frame
             if (spriteRenderer != null && animationFrames != null && animationFrames.Length > 0)
             {
@@ -242,19 +243,9 @@ namespace OneLastTime.Interaction
                 PuzzleInventoryHUD.Instance?.SetHoldingPiece(true, pieceType);
             }
 
-            string message = "I found the " + pieceName + " fragment.";
-            if (overlay != null)
-            {
-                overlay.ShowDirectSubtitle(message);
-            }
-
-            yield return ConfrontationOverlay.WaitForAdvance(2.0f + 0.4f, interactKey);
-
-            if (overlay != null)
-            {
-                yield return overlay.FadeOutSubtitle(0.3f);
-                StartCoroutine(overlay.FadeVignette(0f, zoomDuration));
-            }
+            // no line here: the inventory HUD already shows the piece
+            yield return new WaitForSeconds(0.4f);
+            if (overlay != null) StartCoroutine(overlay.FadeVignette(0f, zoomDuration));
 
             if (camFollow != null)
             {
@@ -288,6 +279,7 @@ namespace OneLastTime.Interaction
 
             yield return new WaitForSeconds(zoomDuration * 0.5f);
 
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.PiecePlace);
             // play reverse animation from last frame back to 0
             if (spriteRenderer != null && animationFrames != null && animationFrames.Length > 0)
             {
@@ -310,18 +302,8 @@ namespace OneLastTime.Interaction
                 hud.SetHoldingPiece(false, PuzzlePieceType.None);
             }
 
-            if (overlay != null)
-            {
-                overlay.ShowDirectSubtitle("The fragment's back where it belongs.");
-            }
-
-            yield return ConfrontationOverlay.WaitForAdvance(2.0f + 0.4f, interactKey);
-
-            if (overlay != null)
-            {
-                yield return overlay.FadeOutSubtitle(0.3f);
-                StartCoroutine(overlay.FadeVignette(0f, zoomDuration));
-            }
+            yield return new WaitForSeconds(0.3f);
+            if (overlay != null) StartCoroutine(overlay.FadeVignette(0f, zoomDuration));
 
             if (camFollow != null)
             {
@@ -369,7 +351,7 @@ namespace OneLastTime.Interaction
             if (overlay != null)
             {
                 overlay.ShowDirectSubtitle(text);
-                yield return ConfrontationOverlay.WaitForAdvance(2.0f + 0.4f, interactKey);
+                yield return ConfrontationOverlay.WaitForAdvance(2.0f + 0.4f, OneLastTime.GameInput.Interact);
                 yield return overlay.FadeOutSubtitle(0.3f);
             }
         }

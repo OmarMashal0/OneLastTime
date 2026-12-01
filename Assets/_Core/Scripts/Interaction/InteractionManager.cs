@@ -144,7 +144,7 @@ namespace OneLastTime.Interaction
             }
 
             // trigger interaction when key pressed
-            if (Input.GetKeyDown(interactKey))
+            if (OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Interact))
             {
                 if (currentFocusedTarget != null && currentFocusedTarget.CanInteract())
                 {

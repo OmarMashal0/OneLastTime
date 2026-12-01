@@ -26,11 +26,11 @@ namespace OneLastTime.Interaction
         [TextArea(2, 3)]
         [SerializeField] private string[] dialogueSteps = new string[]
         {
-            "\"One...",
-            "\"One more...",
-            "\"One more whisper...",
-            "\"One more whisper... and it's your...",
-            "\"One more whisper... and it's your <color=#FF2A2A><size=115%><b>LAST.</b></size></color>\""
+            "\"One..",
+            "\"One.. more..",
+            "\"One.. more.. word...",
+            "\"One.. more.. word... one more word about my family...",
+            "\"One.. more.. word... one more word about my family... <color=#FF2A2A><size=125%><b>LAST.</b></size></color>\""
         };
         [SerializeField] private float[] stepPauses = new float[] { 0.35f, 0.35f, 0.65f, 0.45f, 1.6f };
 
@@ -102,7 +102,7 @@ namespace OneLastTime.Interaction
 
             if (!isPlayerInZone || hasTriggered) return;
 
-            if (Input.GetKeyDown(interactKey))
+            if (OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Interact))
             {
                 StartConfrontation();
             }
@@ -212,11 +212,11 @@ namespace OneLastTime.Interaction
             // type out dialogue line
             string[] steps = (dialogueSteps != null && dialogueSteps.Length > 0) ? dialogueSteps : new string[]
             {
-                "\"One...",
-                "\"One more...",
-                "\"One more whisper...",
-                "\"One more whisper... and it's your...",
-                "\"One more whisper... and it's your <color=#FF2A2A><size=115%><b>LAST.</b></size></color>\""
+                "\"One..",
+                "\"One.. more..",
+                "\"One.. more.. word...",
+                "\"One.. more.. word... one more word about my family...",
+                "\"One.. more.. word... one more word about my family... <color=#FF2A2A><size=125%><b>LAST.</b></size></color>\""
             };
             float[] pauses = (stepPauses != null && stepPauses.Length > 0) ? stepPauses : new float[] { 0.35f, 0.35f, 0.65f, 0.45f, 1.6f };
 
