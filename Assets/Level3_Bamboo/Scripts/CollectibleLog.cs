@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Level3Bamboo
 {
     // A log Ryu can collect with E. LogCollection finds the nearest one and calls MarkCollected().
-    // locked = true while a puzzle still hides it (the chime box, the Swamp Thing cage).
+    // locked = true while a puzzle still hides it (the chime box, the seesaw).
     public class CollectibleLog : MonoBehaviour
     {
         public string logId;

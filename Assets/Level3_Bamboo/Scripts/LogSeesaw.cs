@@ -3,7 +3,8 @@ using UnityEngine;
 namespace Level3Bamboo
 {
     // Rock and seesaw puzzle: Ryu pushes the rock to the right onto the low end of a tilting board.
-    // The rock's weight tips the board, lifting the far end into a step Ryu can climb to reach Log 2.
+    // The rock's weight tips the board, lifting the far end. Once it has tipped, the board itself becomes
+    // solid: Ryu can jump on it, stand on it and run up it to reach Log 2.
     public class LogSeesaw : MonoBehaviour
     {
         public BambooPlayerController player;
@@ -15,7 +16,8 @@ namespace Level3Bamboo
         public Rigidbody2D rockBody;
         public Transform plank;
         public Transform loadedRock;
-        public Collider2D raisedStep;
+        [Tooltip("BoxCollider2D on the board (plank), sized to the log in the picture. Off until the board has tipped.")]
+        public Collider2D plankSurface;
         public float pushSpeed = 2.7f;
         public float tiltDegrees = 15f;
         public float settleSeconds = 0.45f;
@@ -33,8 +35,7 @@ namespace Level3Bamboo
             // The rock has a Kinematic, interpolated Rigidbody2D (set up in the Inspector) and is moved with
             // MovePosition. A collider moved through its Transform has no velocity, so Ryu's contact used to
             // stop him every physics step and the push stuttered.
-            raisedStep.enabled = false;
-            raisedStep.GetComponent<SpriteRenderer>().enabled = false;
+            plankSurface.enabled = false;
         }
 
         void FixedUpdate()
@@ -70,8 +71,7 @@ namespace Level3Bamboo
             rockBody.MovePosition(Vector3.Lerp(loadedFrom, loadedRock.position, blend));
             if (tilt >= 1f)
             {
-                raisedStep.enabled = true;
-                raisedStep.GetComponent<SpriteRenderer>().enabled = true;
+                plankSurface.enabled = true;   // the collider is on the board, so it is already tilted with it
                 log.locked = false;
             }
         }

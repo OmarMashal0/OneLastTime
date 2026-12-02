@@ -8,8 +8,9 @@ namespace Level3Bamboo
     // just before the cracked ground.
     // The cave resets (bear asleep at home, torch back on its bracket, cracked ground whole again,
     // introduction ready) when Ryu dies, and when he climbs out of the escape shaft.
-    // The cave log is "pending" from the moment Ryu picks it up until he climbs out of the shaft. If he dies
-    // while it is pending, it goes back to its spot behind the bear and the counter drops by one.
+    // The cave holds two logs behind the bear family. Each one is "pending" from the moment Ryu picks it up
+    // until he climbs out of the shaft. If he dies, every pending cave log goes back to its spot and the
+    // counter drops by one for each of them (only for those). Logs he already carried out stay collected.
     // Every other log is left alone.
     // (The team's PlayerMovement already walks slowly with Left Shift everywhere; the cave only lowers that speed.)
     public class CaveZone : MonoBehaviour
@@ -17,8 +18,8 @@ namespace Level3Bamboo
         public BambooPlayerController player;
         public PlayerMovement movement;
         public CameraFollow2D cameraFollow;
-        [Tooltip("The cave's log. The instruction hides once it has been collected.")]
-        public CollectibleLog log;
+        [Tooltip("The cave's logs. The instruction hides once all of them have been collected.")]
+        public CollectibleLog[] logs;
         public LogCollection logCollection;
         public GameObject instruction;
         [Tooltip("Ryu's feet are placed here when he dies in the cave (above ground, before the cracked ground).")]
@@ -43,13 +44,15 @@ namespace Level3Bamboo
 
         public bool PlayerInside { get; private set; }
 
-        private bool logPending;   // the cave log is collected but Ryu has not reached the surface with it yet
-        private bool logCarriedOut; // he reached the surface with it: never return it again
+        private bool[] pending;     // per cave log: collected, but Ryu has not reached the surface with it yet
+        private bool[] carriedOut;  // per cave log: he reached the surface with it, never return it again
         private float normalSneakSpeed;
         private float normalCameraBottom;
 
         void Start()
         {
+            pending = new bool[logs.Length];
+            carriedOut = new bool[logs.Length];
             normalSneakSpeed = movement.sneakSpeed;
             normalCameraBottom = cameraFollow.groundBottomY;
             instruction.SetActive(false);
@@ -79,8 +82,12 @@ namespace Level3Bamboo
             if (escapeShaft.PlayerInside)
             {
                 player.SetCheckpoint(surfaceReturn.position);
-                logCarriedOut = logPending || logCarriedOut;   // safe on the surface: kept for the rest of the run
-                logPending = false;
+                for (int i = 0; i < logs.Length; i++)
+                {
+                    if (pending[i])
+                        carriedOut[i] = true;   // safe on the surface: kept for the rest of the run
+                    pending[i] = false;
+                }
             }
             ResetCave();
         }
@@ -90,10 +97,11 @@ namespace Level3Bamboo
         private void OnRespawned()
         {
             PlayerInside = false;
-            if (logPending)
+            for (int i = 0; i < logs.Length; i++)
             {
-                logCollection.Uncollect(log);
-                logPending = false;
+                if (pending[i])
+                    logCollection.Uncollect(logs[i]);   // back to its spot, counter -1 (only once per log)
+                pending[i] = false;
             }
             ResetCave();
             movement.sneakSpeed = normalSneakSpeed;
@@ -102,7 +110,7 @@ namespace Level3Bamboo
             cameraFollow.ResetPositionImmediate();
         }
 
-        // The one reset for another try (the cave log is handled in OnRespawned).
+        // The one reset for another try (the cave logs are handled in OnRespawned).
         public void ResetCave()
         {
             introduction.ResetIntro();
@@ -119,10 +127,17 @@ namespace Level3Bamboo
             cameraFollow.groundBottomY = Mathf.MoveTowards(cameraFollow.groundBottomY, bottom, cameraLimitSpeed * Time.deltaTime);
 
             // Picked up in the cave (and not yet carried out): remember it, so a death can return it.
-            if (PlayerInside && !log.gameObject.activeSelf && !player.IsDead && !logCarriedOut)
-                logPending = true;
+            bool anyLogLeft = false;
+            for (int i = 0; i < logs.Length; i++)
+            {
+                bool collected = !logs[i].gameObject.activeSelf;
+                if (PlayerInside && collected && !player.IsDead && !carriedOut[i])
+                    pending[i] = true;
+                if (!collected)
+                    anyLogLeft = true;
+            }
 
-            instruction.SetActive(PlayerInside && log.gameObject.activeSelf && Time.timeScale > 0f);
+            instruction.SetActive(PlayerInside && anyLogLeft && Time.timeScale > 0f);
             foreach (GameObject plant in surfaceForeground)
                 plant.SetActive(!PlayerInside);
         }

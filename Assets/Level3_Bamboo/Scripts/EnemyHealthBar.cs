@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 
 namespace Level3Bamboo
@@ -7,7 +6,6 @@ namespace Level3Bamboo
     public class EnemyHealthBar : MonoBehaviour
     {
         public SpriteRenderer fill;
-        public TMP_Text enemyName;
 
         public void SetHealth(int health, int maximum)
         {

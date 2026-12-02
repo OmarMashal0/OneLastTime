@@ -183,58 +183,67 @@ namespace Level3Bamboo
             artwork.SetPropertyBlock(crystalProperties);
         }
 
+        // Gloom Eyes only (Badawy never moves). One step per phase: wait out the warning,
+        // dash in a straight line, or drift (toward Ryu if he is seen, otherwise bob at home).
         private void MoveEnemy(Vector2 target, Vector2 center)
         {
+            if (phase == Phase.Warning)
+                FinishWarning(target - center);
+            else if (phase == Phase.Charge)
+                MoveCharge(target, center);
+            else if (phase == Phase.Idle)
+                MoveIdle(target, center);
+        }
+
+        // When the warning timer runs out, lock the dash direction toward Ryu and start the charge.
+        private void FinishWarning(Vector2 offset)
+        {
+            if (timer > 0f)
+                return;
+            chargeDirection = offset.normalized;
+            if (chargeDirection == Vector2.zero)
+                chargeDirection = Vector2.right;
+            chargeHit = false;
+            chargeRemaining = attackDistance;
+            phase = Phase.Charge;
+            Face(chargeDirection.x);
+            Play("Action");
+        }
+
+        // Dash along chargeDirection until attackDistance is used up or a wall stops it. Hurts Ryu once per dash.
+        private void MoveCharge(Vector2 target, Vector2 center)
+        {
+            float distance = Mathf.Min(chargeRemaining, attackSpeed * Time.deltaTime);
+            float allowed = Sweep(center, chargeDirection, distance);
+            MoveBy(chargeDirection * allowed);
+            chargeRemaining -= allowed;
+            // This collider also receives katana hits, so only the charge evaluates player damage.
+            Bounds swept = new Bounds(center, damageCollider.bounds.size);
+            swept.Encapsulate(new Bounds(center + chargeDirection * allowed, swept.size));
+            if (!chargeHit && swept.Intersects(playerCollider.bounds) && !Blocked(center, target))
+            {
+                chargeHit = true;
+                player.TakeDamage(contactDamage);
+            }
+            if (allowed < distance || chargeRemaining <= 0.001f)
+                Recover();
+        }
+
+        // Ryu seen and close: warn. Ryu seen: float toward him. Otherwise bob gently at the home spot.
+        private void MoveIdle(Vector2 target, Vector2 center)
+        {
             Vector2 offset = target - center;
-            bool canDetect = Mathf.Abs(target.x - home.x) <= pursuitLimit && offset.magnitude <= detectionRange
+            bool canSeeRyu = Mathf.Abs(target.x - home.x) <= pursuitLimit && offset.magnitude <= detectionRange
                 && !Blocked(center, target);
 
-            if (phase == Phase.Warning)
-            {
-                if (timer <= 0f)
-                {
-                    chargeDirection = offset.normalized;
-                    if (chargeDirection == Vector2.zero)
-                        chargeDirection = Vector2.right;
-                    chargeHit = false;
-                    chargeRemaining = attackDistance;
-                    phase = Phase.Charge;
-                    Face(chargeDirection.x);
-                    Play("Action");
-                }
-                return;
-            }
-
-            if (phase == Phase.Charge)
-            {
-                float distance = Mathf.Min(chargeRemaining, attackSpeed * Time.deltaTime);
-                float allowed = Sweep(center, chargeDirection, distance);
-                MoveBy(chargeDirection * allowed);
-                chargeRemaining -= allowed;
-                // This collider also receives katana hits, so only the charge evaluates player damage.
-                Bounds swept = new Bounds(center, damageCollider.bounds.size);
-                swept.Encapsulate(new Bounds(center + chargeDirection * allowed, swept.size));
-                if (!chargeHit && swept.Intersects(playerCollider.bounds) && !Blocked(center, target))
-                {
-                    chargeHit = true;
-                    player.TakeDamage(contactDamage);
-                }
-                if (allowed < distance || chargeRemaining <= 0.001f)
-                    Recover();
-                return;
-            }
-
-            if (phase != Phase.Idle)
-                return;
-
-            if (canDetect && offset.magnitude <= 2.1f)
+            if (canSeeRyu && offset.magnitude <= 2.1f)
             {
                 Face(offset.x);
                 Warn();
                 return;
             }
 
-            Vector2 desired = canDetect ? target + Vector2.up * 0.45f : (Vector2)home + Vector2.up * Mathf.Sin(Time.time * 2.3f + home.x) * 0.22f;
+            Vector2 desired = canSeeRyu ? target + Vector2.up * 0.45f : (Vector2)home + Vector2.up * Mathf.Sin(Time.time * 2.3f + home.x) * 0.22f;
             Vector2 delta = desired - center;
             float amount = Mathf.Min(delta.magnitude, moveSpeed * Time.deltaTime);
             if (amount > 0.002f)

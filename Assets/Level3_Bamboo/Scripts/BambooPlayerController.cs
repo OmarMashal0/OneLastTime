@@ -1,4 +1,6 @@
+using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Level3Bamboo
 {
@@ -52,10 +54,19 @@ namespace Level3Bamboo
         public float damageInvulnerability = 0.9f;
 
         [Header("Death & Respawn")]
+        [Tooltip("Seconds from death to respawn (the death animation plays, then the screen fades to black).")]
         [SerializeField] private float respawnDelay = 2.5f;
         [SerializeField] private float fallDeathY = -12f;
         [SerializeField] private KeyCode testDeathKey = KeyCode.K;
         public float respawnInvulnerability = 1.5f;
+
+        [Header("Death fade")]
+        [Tooltip("One full-screen black UI Image on its own top canvas. Faded to black on death, back in after respawn.")]
+        public Image fadeOverlay;
+        public float fadeSeconds = 0.5f;
+        [Tooltip("On in the river scene: the scene starts black and fades in (the forest exit faded it out).")]
+        public bool fadeInOnStart;
+        public float sceneFadeSeconds = 1f;
 
         [Header("Vitals")]
         public int maxHealth = 100;
@@ -101,7 +112,7 @@ namespace Level3Bamboo
         private bool useSecondSwing;
         private bool testAttackQueued;
         private int lastSwingSound = -1;
-        private float respawnTimer;
+        private Coroutine deathSequence;
         private float protectedUntil;
         private float hurtFlashUntil;
         private float hurtPoseUntil;
@@ -125,6 +136,11 @@ namespace Level3Bamboo
             feetOffset = Mathf.Max(0f, transform.position.y - body.bounds.min.y);
             spawnFeetPosition = transform.position + Vector3.down * feetOffset;
             UpdateGroundCheck();
+            if (fadeInOnStart)
+            {
+                SetFade(1f);
+                StartCoroutine(SceneFadeIn());
+            }
         }
 
         // Update is called once per frame
@@ -138,9 +154,6 @@ namespace Level3Bamboo
 
             if (IsDead)
             {
-                respawnTimer -= Time.deltaTime;
-                if (respawnTimer <= 0f)
-                    Respawn();
                 UpdateMovementLock();
                 return;
             }
@@ -326,7 +339,6 @@ namespace Level3Bamboo
             Health = 0;
             IsAttacking = false;
             swingLocksFeet = false;
-            respawnTimer = respawnDelay;
             hurtPoseUntil = 0f;
             rb.velocity = new Vector2(0f, rb.velocity.y);
             UpdateMovementLock();
@@ -334,6 +346,60 @@ namespace Level3Bamboo
             animator.ResetTrigger(RespawnHash);
             animator.SetFloat(MoveSpeedHash, 0f);
             animator.SetTrigger(DieHash);
+            deathSequence = StartCoroutine(DeathSequence());
+        }
+
+        // Death -> death animation -> fade to black -> respawn at the checkpoint while the screen is black
+        // (every encounter resets on the Respawned event) -> fade back in -> controls back.
+        // Time.deltaTime and WaitForSeconds stop while the game is paused, so the fade pauses too.
+        private IEnumerator DeathSequence()
+        {
+            yield return new WaitForSeconds(Mathf.Max(0f, respawnDelay - fadeSeconds));
+            yield return Fade(0f, 1f, fadeSeconds);
+            if (IsDead)              // the editor test tool may already have called Respawn()
+                Respawn();
+            LockControls(true);      // stay still until the screen is clear again
+            yield return Fade(1f, 0f, fadeSeconds);
+            LockControls(false);
+            deathSequence = null;
+        }
+
+        private IEnumerator Fade(float from, float to, float seconds)
+        {
+            for (float time = 0f; time < seconds; time += Mathf.Min(Time.deltaTime, 0.05f))   // a slow loading frame must not skip the fade
+            {
+                SetFade(Mathf.Lerp(from, to, time / seconds));
+                yield return null;
+            }
+            SetFade(to);
+        }
+
+        // Arriving from the forest: start black (before the first frame is drawn) and fade in,
+        // with Ryu standing still until the screen is clear.
+        private IEnumerator SceneFadeIn()
+        {
+            LockControls(true);
+            yield return Fade(1f, 0f, sceneFadeSeconds);
+            LockControls(false);
+        }
+
+        // 0 = clear, 1 = black. Also used by BambooRiverExit to fade out before loading the river.
+        public void SetFade(float alpha)
+        {
+            if (fadeOverlay == null)
+                return;
+            fadeOverlay.color = new Color(0f, 0f, 0f, alpha);
+            fadeOverlay.enabled = alpha > 0f;
+        }
+
+        // If Ryu is switched off mid-fade (scene change), never leave the screen black.
+        private void OnDisable()
+        {
+            if (deathSequence == null)
+                return;
+            StopCoroutine(deathSequence);
+            deathSequence = null;
+            SetFade(0f);
         }
 
         public void Respawn()
@@ -342,7 +408,6 @@ namespace Level3Bamboo
             ControlsLocked = false;
             IsAttacking = false;
             swingLocksFeet = false;
-            respawnTimer = 0f;
             Health = maxHealth;
             protectedUntil = Time.time + respawnInvulnerability;
             hurtFlashUntil = 0f;

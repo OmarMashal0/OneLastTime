@@ -17,9 +17,6 @@ namespace Level3Bamboo
         public CanvasGroup visibility;
         public TMP_Text titleLabel;
         public TMP_Text instructionLabel;
-        public TMP_FontAsset swampFont;
-        public Material swampHeaderMaterial;
-        public Material swampBodyMaterial;
         public Image checkbox;
         public Image objectiveIcon;
         public Sprite emptyBox;
@@ -42,20 +39,15 @@ namespace Level3Bamboo
         [Tooltip("Used for the progress line when the scroll is opened by a click.")]
         public LogCollection logs;
         [Tooltip("Shown in the tab when no log site is active.")]
-        public string defaultTitle = "FIND THE SIX LOGS";
+        public string defaultTitle = "FIND THE FIVE LOGS";
         [TextArea] public string defaultInstruction = "Follow the trail. Each challenge hides one log.";
         public Sprite defaultIcon;
-        public float swampTitleSize = 42f;
-        public float swampBodySize = 38f;
 
         private Coroutine sequence;
         private Coroutine leafBurst;
         private bool opened;
         private bool expanded;   // true while the instruction is showing
         private string currentInstruction;
-        private TMP_FontAsset titleFont, instructionFont;
-        private Material titleMaterial, instructionMaterial;
-        private float titleSize, instructionSize;
         private RectTransform root;
         private Vector2 homePosition;
         private readonly Vector3[] titleCorners = new Vector3[4];
@@ -65,12 +57,6 @@ namespace Level3Bamboo
         {
             root = (RectTransform)transform;
             homePosition = root.anchoredPosition;
-            titleFont = titleLabel.font;
-            instructionFont = instructionLabel.font;
-            titleMaterial = titleLabel.fontSharedMaterial;
-            instructionMaterial = instructionLabel.fontSharedMaterial;
-            titleSize = titleLabel.fontSize;
-            instructionSize = instructionLabel.fontSize;
             tabButton.onClick.AddListener(ToggleOpen);
             Hide();
         }
@@ -145,18 +131,18 @@ namespace Level3Bamboo
             return Mathf.Min(targetY, bottom - 14f);
         }
 
-        public void Present(string title, string instruction, Sprite icon, bool swampStyle = false)
+        public void Present(string title, string instruction, Sprite icon)
         {
             CancelSequence();
-            SetContent(title, instruction, icon, false, swampStyle);
+            SetContent(title, instruction, icon, false);
             sequence = StartCoroutine(TypeInstruction());
         }
 
-        public void RestoreReminder(string title, string instruction, Sprite icon, bool showInstruction = false, bool swampStyle = false)
+        public void RestoreReminder(string title, string instruction, Sprite icon, bool showInstruction = false)
         {
             CancelSequence();
             CancelLeaves();
-            SetContent(title, instruction, icon, false, swampStyle);
+            SetContent(title, instruction, icon, false);
             instructionLabel.maxVisibleCharacters = showInstruction ? int.MaxValue : 0;
             float height = reminderHeight;
             if (showInstruction)
@@ -169,7 +155,7 @@ namespace Level3Bamboo
         public void Complete(Sprite icon)
         {
             CancelSequence();
-            SetContent("LOGS SECURED", "All six logs collected. Head to the river.", icon, true);
+            SetContent("LOGS SECURED", "All five logs collected. Head to the river.", icon, true);
             instructionLabel.maxVisibleCharacters = int.MaxValue;
             sequence = StartCoroutine(Finish());
         }
@@ -200,21 +186,24 @@ namespace Level3Bamboo
             expanded = false;
         }
 
-        private void SetContent(string title, string instruction, Sprite icon, bool done, bool swampStyle = false)
+        private void SetContent(string title, string instruction, Sprite icon, bool done)
         {
-            bool useSwampFont = swampStyle && swampFont != null;
-            titleLabel.font = useSwampFont ? swampFont : titleFont;
-            titleLabel.fontSharedMaterial = useSwampFont ? swampHeaderMaterial : titleMaterial;
-            titleLabel.fontSize = useSwampFont ? swampTitleSize : titleSize;
-            instructionLabel.font = useSwampFont ? swampFont : instructionFont;
-            instructionLabel.fontSharedMaterial = useSwampFont ? swampBodyMaterial : instructionMaterial;
-            instructionLabel.fontSize = useSwampFont ? swampBodySize : instructionSize;
             currentInstruction = instruction;
             titleLabel.text = title;
             instructionLabel.text = instruction;
             checkbox.sprite = done ? checkedBox : emptyBox;
             objectiveIcon.sprite = icon;
             objectiveIcon.enabled = icon != null;
+        }
+
+        // A short stop after punctuation, like a person pausing while writing.
+        private static float PauseAfter(char c)
+        {
+            if (c == '.' || c == '!' || c == '?')
+                return 0.17f;
+            if (c == ',' || c == ':' || c == ';')
+                return 0.09f;
+            return 0f;
         }
 
         private IEnumerator TypeInstruction()
@@ -232,7 +221,9 @@ namespace Level3Bamboo
             opened = true;
             expanded = true;
 
-            // TMP lays out the entire sentence before revealing individual letters.
+            // Typewriter (Lab 9 idea): reveal one more letter whenever the clock passes nextLetter.
+            // A clock is used instead of WaitForSeconds so fast typing can show several letters in one frame.
+            // The pen tick plays after every 2nd, then 3rd, then 2nd... letter, so it does not sound mechanical.
             float clock = 0f;
             float nextLetter = 0f;
             int visible = 0;
@@ -253,10 +244,7 @@ namespace Level3Bamboo
                         sinceTick = 0;
                         tickAfter = 5 - tickAfter;
                     }
-                    if (c == '.' || c == '!' || c == '?')
-                        nextLetter += 0.17f;
-                    else if (c == ',' || c == ':' || c == ';')
-                        nextLetter += 0.09f;
+                    nextLetter += PauseAfter(c);
                 }
                 if (tickNow && writingTick != null)
                     audioSource.PlayOneShot(writingTick, 0.32f);
@@ -284,7 +272,7 @@ namespace Level3Bamboo
             yield return AnimatePose(openHeight, 0f, 1f, 0.62f, 0f, 0.30f);
 
             // Afterwards the tab comes back with the next goal.
-            SetContent("HEAD TO THE RIVER", "All six logs are collected. Follow the trail to the river.", objectiveIcon.sprite, true);
+            SetContent("HEAD TO THE RIVER", "All five logs are collected. Follow the trail to the river.", objectiveIcon.sprite, true);
             ShowTab();
             sequence = null;
         }

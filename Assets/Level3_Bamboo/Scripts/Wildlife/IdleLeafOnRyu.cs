@@ -11,7 +11,6 @@ namespace Level3Bamboo
         public BambooPlayerController player;
         [Tooltip("No leaf falls while one of these fights is going on.")]
         public BadawyEncounter badawyFight;
-        public SwampThing swampThing;
         public SpriteRenderer leaf;
         [Tooltip("Idle animation frames where the head position below is valid.")]
         public Sprite[] idleFrames;
@@ -156,9 +155,7 @@ namespace Level3Bamboo
 
         private bool InCombat()
         {
-            bool swampFighting = swampThing != null && swampThing.CurrentState != SwampThing.State.Dormant
-                && swampThing.CurrentState != SwampThing.State.Dead;
-            return (badawyFight != null && badawyFight.Active) || swampFighting;
+            return badawyFight != null && badawyFight.Active;
         }
 
         private bool UnderCanopy(float x)

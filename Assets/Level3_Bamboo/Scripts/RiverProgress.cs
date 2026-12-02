@@ -7,7 +7,7 @@ namespace Level3Bamboo.River
     // The handoff exists only between the two Level 3 scenes.
     public static class RiverProgress
     {
-        public const int RequiredLogs = 6;
+        public const int RequiredLogs = 5;
         private const string RiverScene = "L3_B_RiverCrossing";
         private static HashSet<string> carriedLogs;
         private static int health;

@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace Level3Bamboo
 {
-    // The bamboo trail's weather: light snow at the entrance, and a dark rainy night around Swamp Thing.
+    // The bamboo trail's weather: light snow at the entrance, and a dark rainy night around the Badawy
+    // clearing (so the hallucination after his defeat happens in the rain).
     //
     // The zones are marked by empty child objects (select them in the Hierarchy to see where they are):
     //   Snow Full Until -> Snow Gone            entrance snow fades out
@@ -223,8 +224,7 @@ namespace Level3Bamboo
                 Collider2D surface = hit.collider;
                 if (surface.isTrigger || surface.attachedRigidbody != null && surface.attachedRigidbody.bodyType == RigidbodyType2D.Dynamic)
                     continue;
-                if (surface.GetComponentInParent<BambooPlayerController>() != null || surface.GetComponentInParent<ForestEnemy>() != null
-                    || surface.GetComponentInParent<SwampThing>() != null)
+                if (surface.GetComponentInParent<BambooPlayerController>() != null || surface.GetComponentInParent<ForestEnemy>() != null)
                     return;
 
                 var splashPoint = new ParticleSystem.EmitParams { position = hit.point, applyShapeToPosition = false };

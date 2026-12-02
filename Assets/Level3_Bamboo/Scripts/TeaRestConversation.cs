@@ -13,6 +13,8 @@ namespace Level3Bamboo
     // 4. The four lines play one at a time: a cloud bubble above the speaker, text typed letter by letter,
     //    the speaker's Animator plays a talking state while the listener stays in Idle.
     // 5. Everything glides back, the camera follows Ryu again and he can walk on.
+    // The Skip button (or Space) ends only the line being shown and moves on to the next one;
+    // after the last line the talk closes the normal way.
     //
     // If Ryu dies, or this object is disabled or unloaded, RestoreNow() puts everything back at once.
     // The pause button sets Time.timeScale to 0, which freezes this coroutine until the game resumes.
@@ -74,6 +76,7 @@ namespace Level3Bamboo
 
         private bool played;
         private bool running;
+        private bool skipLine;   // set by Skip(): the current line ends now
 
         // True while the conversation has the camera (the level title waits for it).
         public bool Running => running;
@@ -109,11 +112,11 @@ namespace Level3Bamboo
             RestoreNow();
         }
 
-        // Called by the Skip button: end the talk now with the normal finish
-        // (camera, zoom, lighting, music, drone and Ryu's controls all go back).
+        // Called by the Skip button and by Space: finish the current line and go to the next one.
         public void Skip()
         {
-            RestoreNow();
+            if (running)
+                skipLine = true;
         }
 
         private void OnTriggerEnter2D(Collider2D other)
@@ -198,13 +201,14 @@ namespace Level3Bamboo
             listener.Play("Idle");
 
             // Type the line letter by letter (Lab 9 style). Time.deltaTime is 0 while paused.
+            skipLine = false;   // a press from before this line does not count
             text.text = line.text;
             text.maxVisibleCharacters = 0;
             cloud.SetActive(true);
             PlayDialogueSound(lineClip, 0.45f);
             float shown = 0f;
             int nextTick = lettersPerTick;
-            while (shown < line.text.Length)
+            while (shown < line.text.Length && !skipLine)
             {
                 shown += Time.deltaTime * lettersPerSecond;
                 text.maxVisibleCharacters = (int)shown;
@@ -217,7 +221,11 @@ namespace Level3Bamboo
             }
             text.maxVisibleCharacters = line.text.Length;
 
-            yield return new WaitForSeconds(readSeconds + readSecondsPerLetter * line.text.Length);
+            // Reading time; Skip ends it early. Time.time stops while the game is paused.
+            float readUntil = Time.time + readSeconds + readSecondsPerLetter * line.text.Length;
+            while (Time.time < readUntil && !skipLine)
+                yield return null;
+            skipLine = false;
             cloud.SetActive(false);
             speaker.Play("Idle");
             yield return new WaitForSeconds(0.4f);

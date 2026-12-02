@@ -6,13 +6,18 @@ using UnityEngine.UI;
 
 namespace Level3Bamboo
 {
-    public class SwampHallucination : MonoBehaviour
+    // The boy's voice calling "Dad… where are you?" (Japanese, with an English subtitle).
+    // It plays once per level run, right after the whole Badawy fight is won (Badawy and every Gloom Eye),
+    // as soon as Badawy's death animation has finished and Ryu is standing safely on the ground.
+    // The rain zone covers the clearing, so it always happens in the rain. It cannot be skipped.
+    // Ryu's sanity drops to sanityAfterEvent; the camera, music and controls are restored at the end.
+    public class BadawyHallucination : MonoBehaviour
     {
         // References from Unity Inspector
         [Header("Story")]
         public BambooPlayerController player;
-        public SwampCageEncounter swampSite;
-        public SwampDialogue dialogue;
+        [Tooltip("The hallucination starts once this fight is completed.")]
+        public BadawyEncounter badawy;
         public LogCollection logs;
 
         [Header("Voice and music")]
@@ -76,12 +81,12 @@ namespace Level3Bamboo
 
         private void OnEnable()
         {
-            logs.LogCollected += OnLogCollected;
+            badawy.ObjectiveChanged += OnBadawyChanged;
         }
 
         private void OnDisable()
         {
-            logs.LogCollected -= OnLogCollected;
+            badawy.ObjectiveChanged -= OnBadawyChanged;
             RestoreNow();
         }
 
@@ -112,16 +117,11 @@ namespace Level3Bamboo
                 RestoreNow();
         }
 
-        // Start after Swamp Thing is defeated
-        // and both logs are collected
-        private void OnLogCollected(
-            CollectibleLog log, int count, int total)
+        // The Badawy fight reports every change; the first time it is completed, the hallucination starts.
+        // "played" stays true after a checkpoint respawn, so it never plays twice in one run.
+        private void OnBadawyChanged()
         {
-            bool finishedSwamp = swampSite.Defeated
-                && !swampSite.log.gameObject.activeSelf
-                && !swampSite.deathReward.gameObject.activeSelf;
-
-            if (played || !finishedSwamp) return;
+            if (played || !badawy.Completed) return;
 
             played = true;
             StartCoroutine(PlaySequence());
@@ -130,9 +130,10 @@ namespace Level3Bamboo
         // Main hallucination sequence
         private IEnumerator PlaySequence()
         {
-            // 1. Wait until Ryu is ready
-            while (logs.BusyWithLog ||
-                   dialogue.IsShowing ||
+            // 1. Wait until Badawy's death animation is over (he switches himself off)
+            //    and Ryu is alive, on the ground and not picking up a log
+            while (badawy.badawy.gameObject.activeSelf ||
+                   logs.BusyWithLog ||
                    player.IsDead ||
                    !player.IsGrounded)
             {

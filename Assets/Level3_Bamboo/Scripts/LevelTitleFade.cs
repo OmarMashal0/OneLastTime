@@ -27,8 +27,8 @@ public class LevelTitleFade : MonoBehaviour
     public CanvasGroup titleGroup;
     public TitleDissolve[] lettering;
     public RectTransform titlePanel;
-    public RectTransform bambooLeft;
-    public RectTransform bambooRight;
+    public UnityEngine.UI.Image bambooLeft;
+    public UnityEngine.UI.Image bambooRight;
     [Tooltip("Holds the leaves and flecks. Alpha 0 until the title starts to fade out.")]
     public CanvasGroup titleParticles;
     public RectTransform[] driftingPieces;
@@ -97,8 +97,9 @@ public class LevelTitleFade : MonoBehaviour
             SetBlur(visible * blurStrength);
             // The leaves and flecks only show once the title starts to fade (the group fades them out too).
             titleParticles.alpha = Mathf.Clamp01(fadeOut * 5f) * (1f - fadeOut);
-            bambooLeft.GetComponent<UnityEngine.UI.Image>().CrossFadeAlpha(1f - fadeOut, 0f, false);
-            bambooRight.GetComponent<UnityEngine.UI.Image>().CrossFadeAlpha(1f - fadeOut, 0f, false);
+            // The bamboo fades out with the title (SetAlpha changes only the drawn transparency).
+            bambooLeft.canvasRenderer.SetAlpha(1f - fadeOut);
+            bambooRight.canvasRenderer.SetAlpha(1f - fadeOut);
             Sway(time);
             Drift(time, fadeOut);
 
@@ -115,8 +116,8 @@ public class LevelTitleFade : MonoBehaviour
     // Gentle bamboo sway: a small rotation around the bottom of each stalk.
     private void Sway(float time)
     {
-        bambooLeft.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(time * 1.4f) * 2f);
-        bambooRight.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(time * 1.4f + 1.3f) * -2f);
+        bambooLeft.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(time * 1.4f) * 2f);
+        bambooRight.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(time * 1.4f + 1.3f) * -2f);
     }
 
     // During the fade-out the leaves and flecks float up and to the right, turning slowly.

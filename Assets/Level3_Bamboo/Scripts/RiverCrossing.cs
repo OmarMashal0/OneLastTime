@@ -6,12 +6,15 @@ using UnityEngine.UI;
 namespace Level3Bamboo.River
 {
     // The river puzzle. Ryu arrives with the logs from the bamboo trail (RiverProgress). At the log cradle he
-    // presses E: if he has all 6, the logs drop into the river. Falling below the water line kills him; on
+    // presses E: if he has all 5, the logs drop into the river. Falling below the water line kills him; on
     // respawn the logs are rebuilt. Reaching the far bank saves the far checkpoint and shows "River crossed".
     public class RiverCrossing : MonoBehaviour
     {
         public BambooPlayerController player;
         public Collider2D PlayerCollider;
+        [Tooltip("Ryu's Rigidbody2D and the team's PlayerMovement: used to let him jump off a log that breaks under him.")]
+        public Rigidbody2D playerBody;
+        public PlayerMovement movement;
         public FloatingRiverLog[] logs;
         public Transform placement;
         public Transform nearCheckpoint;
@@ -21,10 +24,9 @@ namespace Level3Bamboo.River
         public AudioSource ambience;
         private bool audioPaused;
         public AudioClip placeClip;      // wooden thump when the logs land in place
-        public AudioClip[] crackClips;   // a log starts to crack (clips take turns)
         public AudioClip breakClip;
         public AudioClip[] splashClips;  // water splashes (clips take turns)
-        public AudioClip notReadyClip;   // E at the cradle without all six logs
+        public AudioClip notReadyClip;   // E at the cradle without all five logs
         private int nextClip;
         private float splashQuietUntil;  // stops two splashes playing on top of each other
         public GameObject ripplePrefab;
@@ -53,6 +55,8 @@ namespace Level3Bamboo.River
         private bool complete;
         private bool nearSaved;
         private float messageUntil;
+        private float logBrokeAt = -10f;    // when a log last broke under Ryu
+        private float jumpPressedAt = -10f; // when the jump key was last pressed
         private Coroutine deployment;
         private int questStage = -1;   // 0 = place the logs, 1 = cross, 2 = crossed (-1 = nothing shown yet)
 
@@ -74,51 +78,97 @@ namespace Level3Bamboo.River
         private void Update()
         {
             bool paused = Time.timeScale <= 0f;
-            if (audioPaused != paused)
-            {
-                audioPaused = paused;
-                if (paused)
-                {
-                    sound.Pause();
-                    ambience.Pause();
-                }
-                else
-                {
-                    sound.UnPause();
-                    ambience.UnPause();
-                }
-            }
+            PauseSounds(paused);
             if (paused)
                 return;
-            UpdateQuest();
-            ambience.volume = 0.22f * Mathf.SmoothStep(0f, 1f,
-                Mathf.InverseLerp(-3f, leftLip, player.transform.position.x));
 
+            UpdateQuest();
             float x = player.transform.position.x;
-            var feet = PlayerCollider.bounds.min;
+            // The river sound grows louder as Ryu walks toward the water.
+            ambience.volume = 0.22f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-3f, leftLip, x));
+            CheckFallInWater(x);
+            SaveCheckpoints(x);
+
+            if (feedback.gameObject.activeSelf && Time.time >= messageUntil)
+                feedback.gameObject.SetActive(false);
+            UpdatePlacePrompt();
+            JumpOffBrokenLog();
+        }
+
+        // A log breaks the instant Ryu lands on it, so PlayerMovement may never see it as ground and would
+        // refuse the jump. This gives the same short window PlayerMovement uses on normal ground:
+        // jump pressed up to jumpBufferTime before the log broke, or up to coyoteTime after it, = jump off it.
+        private void JumpOffBrokenLog()
+        {
+            if (Input.GetButtonDown("Jump") || Input.GetKeyDown(KeyCode.Space))
+                jumpPressedAt = Time.time;
+
+            bool logJustBroke = Time.time - logBrokeAt <= movement.coyoteTime;
+            bool jumpJustPressed = Time.time - jumpPressedAt <= movement.jumpBufferTime;
+            if (!logJustBroke || !jumpJustPressed || player.IsDead || player.ControlsLocked)
+                return;
+
+            playerBody.velocity = new Vector2(playerBody.velocity.x, movement.jumpVelocity);
+            logBrokeAt = -10f;      // one jump per broken log
+            jumpPressedAt = -10f;
+        }
+
+        // Pause and resume both river audio sources together with the game.
+        private void PauseSounds(bool paused)
+        {
+            if (audioPaused == paused)
+                return;
+            audioPaused = paused;
+            if (paused)
+            {
+                sound.Pause();
+                ambience.Pause();
+            }
+            else
+            {
+                sound.UnPause();
+                ambience.UnPause();
+            }
+        }
+
+        // Lab 5 "deadly drop": Ryu's feet below the water line between the two banks = splash and death.
+        private void CheckFallInWater(float x)
+        {
+            Vector3 feet = PlayerCollider.bounds.min;
             if (!player.IsDead && x > leftLip && x < rightLip && feet.y < waterHeight)
             {
                 Splash(new Vector3(x, waterHeight, 0f));
                 player.TriggerDeath();
             }
+        }
 
-            if (!nearSaved && !player.IsDead && player.IsGrounded && x >= nearCheckpoint.position.x && x < leftLip)
+        // Near bank: saved once when Ryu first stands there. Far bank: saved (and the crossing completed)
+        // the first time he stands on it after the logs were placed.
+        private void SaveCheckpoints(float x)
+        {
+            if (player.IsDead || !player.IsGrounded)
+                return;
+
+            if (!nearSaved && x >= nearCheckpoint.position.x && x < leftLip)
             {
                 nearSaved = true;
                 player.SetCheckpoint(nearCheckpoint.position);
             }
 
-            if (deployed && !complete && !player.IsDead && player.IsGrounded && x >= farCheckpoint.position.x)
+            if (deployed && !complete && x >= farCheckpoint.position.x)
             {
                 complete = true;
                 player.SetCheckpoint(farCheckpoint.position);
             }
+        }
 
-            if (feedback.gameObject.activeSelf && Time.time >= messageUntil)
-                feedback.gameObject.SetActive(false);
-
+        // The "E" prompt at the log cradle: shown while Ryu is in range and the logs are not placed yet.
+        // While the logs are being placed it stays as it is (Deploy hides it a moment later).
+        private void UpdatePlacePrompt()
+        {
             bool inRange = !player.IsDead && Vector2.Distance(player.transform.position, placement.position) <= interactionRange;
-            prompt.SetActive(inRange && !deploying && !deployed || deploying && prompt.activeSelf);
+            if (!deploying)
+                prompt.SetActive(inRange && !deployed);
             if (!inRange || deploying || deployed)
                 return;
 
@@ -141,7 +191,7 @@ namespace Level3Bamboo.River
 
             questStage = stage;
             if (stage == 0)
-                quest.Present("PLACE THE LOGS", "Place the six logs to cross the river.", questIcon);
+                quest.Present("PLACE THE LOGS", "Place the five logs to cross the river.", questIcon);
             else if (stage == 1)
                 quest.Present("CROSS THE RIVER", "Cross the river before the logs break.", questIcon);
             else
@@ -152,7 +202,7 @@ namespace Level3Bamboo.River
         {
             if (Collected != RiverProgress.RequiredLogs)
             {
-                ShowMessage("Collect all 6 logs first.", 2.4f);
+                ShowMessage("Collect all 5 logs first.", 2.4f);
                 if (notReadyClip != null)
                     sound.PlayOneShot(notReadyClip, 0.35f);
                 return;
@@ -190,7 +240,7 @@ namespace Level3Bamboo.River
                 logs[i].ResetLog(true);
                 Splash(logs[i].transform.position, false);
             }
-            // One wooden thump for the placement (not six splashes at once).
+            // One wooden thump for the placement (not five splashes at once).
             if (placeClip != null)
                 sound.PlayOneShot(placeClip, 0.7f);
             deployed = true;
@@ -212,19 +262,15 @@ namespace Level3Bamboo.River
             foreach (Transform effect in effectsRoot)
                 Destroy(effect.gameObject);
             sound.Stop();
+            logBrokeAt = -10f;
             foreach (FloatingRiverLog log in logs)
                 log.ResetLog(deployed);
         }
 
-        public void PlayCrack()
-        {
-            AudioClip crack = Next(crackClips);
-            if (crack != null)
-                sound.PlayOneShot(crack, 0.55f);
-        }
-
+        // Called once by a log the moment it breaks: break sound + water splash.
         public void PlayBreak(Vector3 position)
         {
+            logBrokeAt = Time.time;
             if (breakClip != null)
                 sound.PlayOneShot(breakClip, 0.75f);
             Splash(position);
@@ -245,7 +291,7 @@ namespace Level3Bamboo.River
             }
         }
 
-        // Picks the clips of an array in turn, so repeated cracks and splashes do not sound identical.
+        // Picks the clips of an array in turn, so repeated splashes do not sound identical.
         private AudioClip Next(AudioClip[] clips)
         {
             if (clips == null || clips.Length == 0)

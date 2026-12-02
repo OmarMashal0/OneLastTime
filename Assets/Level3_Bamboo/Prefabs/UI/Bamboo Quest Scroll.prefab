@@ -1191,9 +1191,6 @@ MonoBehaviour:
   visibility: {fileID: 2429449631866951125}
   titleLabel: {fileID: 4551707532765405188}
   instructionLabel: {fileID: 3208440679450584236}
-  swampFont: {fileID: 0}
-  swampHeaderMaterial: {fileID: 0}
-  swampBodyMaterial: {fileID: 0}
   checkbox: {fileID: 5278777604829105334}
   objectiveIcon: {fileID: 4382004965726957008}
   emptyBox: {fileID: 6145461177499626782, guid: 502b29596780d764189c1b21c59b8b0d, type: 3}
@@ -1220,8 +1217,6 @@ MonoBehaviour:
   defaultTitle: FIND THE SIX LOGS
   defaultInstruction: Follow the trail. Each challenge hides one log.
   defaultIcon: {fileID: 7761478876365885240, guid: 502b29596780d764189c1b21c59b8b0d, type: 3}
-  swampTitleSize: 42
-  swampBodySize: 38
 --- !u!1 &7214166759540843541
 GameObject:
   m_ObjectHideFlags: 0
