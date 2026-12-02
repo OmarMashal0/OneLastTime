@@ -1,0 +1,17 @@
+using UnityEngine;
+
+public interface IDamageable
+{
+    void TakeDamage(DamageInfo info);
+}
+
+public struct DamageInfo
+{
+    public float amount;
+    public Vector2 sourcePosition;
+    public int attackID;
+    public bool staggers;
+
+    static int nextID;
+    public static int NewAttackID() => ++nextID;
+}
