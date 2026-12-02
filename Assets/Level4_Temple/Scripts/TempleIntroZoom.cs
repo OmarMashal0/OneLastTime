@@ -12,7 +12,8 @@ public class TempleIntroZoom : MonoBehaviour
     private CameraFollow follow;
     private Vector3 gameplayOffset;
     private float progress;
-    private bool outside;
+    private enum Phase { Waiting, Overview, Returning, Finished }
+    private Phase phase;
 
     void Awake()
     {
@@ -23,9 +24,8 @@ public class TempleIntroZoom : MonoBehaviour
 
     void OnEnable()
     {
-        if (!player || !torii || !firstPillar) return;
+        if (phase == Phase.Finished || !player || !torii || !firstPillar) return;
         CheckPosition(player);
-        progress = outside ? 1f : 0f;
         ApplyZoom();
     }
 
@@ -33,17 +33,26 @@ public class TempleIntroZoom : MonoBehaviour
     {
         if (!body || body != player || !torii || !firstPillar) return;
         float x = body.position.x;
-        outside = x >= torii.transform.position.x && x < firstPillar.transform.position.x;
+        bool inside = x >= torii.transform.position.x && x < firstPillar.transform.position.x;
+        if (phase == Phase.Waiting && inside) phase = Phase.Overview;
+        else if (phase == Phase.Overview && !inside) phase = Phase.Returning;
     }
 
     void Update()
     {
-        if (!player || !torii || !firstPillar) return;
+        if (phase == Phase.Finished || !player || !torii || !firstPillar) return;
         // A dash or checkpoint teleport can cross an entire trigger between physics steps.
         CheckPosition(player);
-        float duration = outside ? torii.duration : firstPillar.duration;
-        progress = Mathf.MoveTowards(progress, outside ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, duration));
+        if (phase == Phase.Waiting) return;
+        bool overview = phase == Phase.Overview;
+        float duration = overview ? torii.duration : firstPillar.duration;
+        progress = Mathf.MoveTowards(progress, overview ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, duration));
         ApplyZoom();
+        if (phase == Phase.Returning && progress == 0f)
+        {
+            phase = Phase.Finished;
+            enabled = false;
+        }
     }
 
     void ApplyZoom()
