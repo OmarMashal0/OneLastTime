@@ -4,10 +4,10 @@ using UnityEngine;
 
 public class EnemyState
 {
-    protected Enemy enemy;
+    protected Reina enemy;
     protected EnemyStateMachine enemyStateMachine;
 
-    public EnemyState(Enemy enemy, EnemyStateMachine enemyStateMachine)
+    public EnemyState(Reina enemy, EnemyStateMachine enemyStateMachine)
     {
         this.enemy = enemy;
         this.enemyStateMachine = enemyStateMachine;
@@ -23,3 +23,4 @@ public class EnemyState
 
     public virtual void AnimationTriggerEvent(Enemy.AnimationTriggerType TriggerType) { }
 }
+

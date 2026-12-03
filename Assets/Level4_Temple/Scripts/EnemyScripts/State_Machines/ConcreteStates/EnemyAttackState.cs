@@ -1,35 +1,53 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class EnemyAttackState : EnemyState
 {
-    public EnemyAttackState(Enemy enemy, EnemyStateMachine enemyStateMachine) : base(enemy, enemyStateMachine)
-    {
-    }
+    public EnemyAttackState(Reina enemy, EnemyStateMachine machine) : base(enemy, machine) { }
 
-    public override void AnimationTriggerEvent(Enemy.AnimationTriggerType triggerType)
-    {
-        base.AnimationTriggerEvent(triggerType);
-    }
+    float elapsed;
+    bool swinging;
+    bool recovering;
+    float swingLength;
 
     public override void EnterState()
     {
-        base.EnterState();
-    }
-
-    public override void ExitState()
-    {
-        base.ExitState();
-    }
-
-    public override void FrameUpdate()
-    {
-        base.FrameUpdate();
+        elapsed = 0f;
+        swinging = false;
+        recovering = false;
+        swingLength = enemy.PrepareAttack();
     }
 
     public override void PhysicsUpdate()
     {
-        base.PhysicsUpdate();
+        elapsed += Time.fixedDeltaTime;
+        if (recovering)
+        {
+            if (elapsed >= enemy.Recovery)
+                enemyStateMachine.ChangeState(enemy.ChaseState);
+            return;
+        }
+        if (!swinging)
+        {
+            if (elapsed < enemy.WindUp)
+                return;
+            enemy.ReleaseAttack();
+            swinging = true;
+            elapsed = 0f;
+        }
+        if (elapsed < swingLength * 0.5f)
+            enemy.CheckHit();
+        else
+            enemy.CloseHitbox();
+        if (elapsed >= swingLength)
+        {
+            enemy.PlayPose("idle_reina");
+            recovering = true;
+            elapsed = 0f;
+        }
+    }
+
+    public override void ExitState()
+    {
+        enemy.CloseHitbox();
     }
 }
