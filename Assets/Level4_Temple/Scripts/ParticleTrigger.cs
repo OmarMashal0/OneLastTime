@@ -1,6 +1,3 @@
-using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class CeilingDust : MonoBehaviour
@@ -15,5 +12,4 @@ public class CeilingDust : MonoBehaviour
             GetComponent<Collider2D>().enabled = false;
         }
     }
-
 }

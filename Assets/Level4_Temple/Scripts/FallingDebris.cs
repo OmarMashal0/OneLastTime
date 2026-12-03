@@ -32,7 +32,7 @@ public class FallingDebris : MonoBehaviour
         }
     };
     const float WarningDustGravity = 2f;
-    [SerializeField, Min(1)] private float landingDustScale = 2.5f;
+    [SerializeField] private float landingDustScale = 2.5f;
 
     [Header("Feedback")]
     [SerializeField] private UnityEvent OnWarning = new UnityEvent(), OnImpact = new UnityEvent(), OnLanded = new UnityEvent(), OnHitPlayer = new UnityEvent();
@@ -48,9 +48,11 @@ public class FallingDebris : MonoBehaviour
     private Vector2 start, platformStart;
     private float angle, platformAngle, startingGravity, platformGravity;
     private Vector3 visualStart, platformVisualStart;
-    void Awake()
+
+    void Start()
     {
-        if (!platform) return;
+        if (platform == null)
+            return;
         body = solid.attachedRigidbody;
         support = platform.attachedRigidbody;
         start = body.position;
@@ -61,55 +63,69 @@ public class FallingDebris : MonoBehaviour
         platformAngle = support.rotation;
         visualStart = visual.transform.localPosition;
         platformVisualStart = platformVisual.transform.localPosition;
-        var player = GameObject.FindGameObjectWithTag("Player");
-        playerParts = player ? player.GetComponentsInChildren<Collider2D>(true) : new Collider2D[0];
-        if (dustPrefab)
-        {
-            dust = Instantiate(dustPrefab);
-            dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = dust.main;
-            main.playOnAwake = false;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            var renderer = dust.GetComponent<ParticleSystemRenderer>();
-            var props = new MaterialPropertyBlock();
-            props.SetTexture("_MainTex", renderer.sharedMaterial.mainTexture);
-            renderer.sharedMaterial = unlitDust;
-            renderer.SetPropertyBlock(props);
-            renderer.sortingLayerName = "Foreground";
-            renderer.sortingOrder = 100;
-            dust.transform.rotation = Quaternion.identity;
-
-            view = Camera.main;
-            curtain = Instantiate(dust);
-            curtain.GetComponent<ParticleSystemRenderer>().SetPropertyBlock(props);
-            curtain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var curtainMain = curtain.main;
-            curtainMain.maxParticles = 32;
-            var noise = curtain.noise;
-            noise.enabled = false;
-            var fade = curtain.colorOverLifetime;
-            fade.enabled = true;
-            fade.color = warningDustColor;
-            var force = curtain.forceOverLifetime;
-            force.enabled = true;
-            force.space = ParticleSystemSimulationSpace.World;
-            force.x = 0f;
-            force.y = -WarningDustGravity;
-            force.z = 0f;
-            var emission = curtain.emission;
-            emission.enabled = false;
-        }
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        playerParts = new Collider2D[0];
+        if (player != null)
+            playerParts = player.GetComponentsInChildren<Collider2D>(true);
+        if (dustPrefab != null)
+            SetUpDust();
         ResetState();
     }
+
+    void SetUpDust()
+    {
+        dust = Instantiate(dustPrefab);
+        dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        ParticleSystem.MainModule main = dust.main;
+        main.playOnAwake = false;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        ParticleSystemRenderer renderer = dust.GetComponent<ParticleSystemRenderer>();
+        MaterialPropertyBlock props = new MaterialPropertyBlock();
+        props.SetTexture("_MainTex", renderer.sharedMaterial.mainTexture);
+        renderer.sharedMaterial = unlitDust;
+        renderer.SetPropertyBlock(props);
+        renderer.sortingLayerName = "Foreground";
+        renderer.sortingOrder = 100;
+        dust.transform.rotation = Quaternion.identity;
+
+        SetUpWarningDust(props);
+    }
+
+    void SetUpWarningDust(MaterialPropertyBlock props)
+    {
+        view = Camera.main;
+        curtain = Instantiate(dust);
+        curtain.GetComponent<ParticleSystemRenderer>().SetPropertyBlock(props);
+        curtain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        ParticleSystem.MainModule curtainMain = curtain.main;
+        curtainMain.maxParticles = 32;
+        ParticleSystem.NoiseModule noise = curtain.noise;
+        noise.enabled = false;
+        ParticleSystem.ColorOverLifetimeModule fade = curtain.colorOverLifetime;
+        fade.enabled = true;
+        fade.color = warningDustColor;
+        ParticleSystem.ForceOverLifetimeModule force = curtain.forceOverLifetime;
+        force.enabled = true;
+        force.space = ParticleSystemSimulationSpace.World;
+        force.x = 0f;
+        force.y = -WarningDustGravity;
+        force.z = 0f;
+        ParticleSystem.EmissionModule emission = curtain.emission;
+        emission.enabled = false;
+    }
+
     void OnDestroy()
     {
-        if (dust) Destroy(dust.gameObject);
-        if (curtain) Destroy(curtain.gameObject);
+        if (dust != null)
+            Destroy(dust.gameObject);
+        if (curtain != null)
+            Destroy(curtain.gameObject);
     }
 
     public void ResetState()
     {
-        if (!body) return;
+        if (body == null)
+            return;
         body.gravityScale = startingGravity;
         support.gravityScale = platformGravity;
         Restore(body, start, angle);
@@ -118,34 +134,56 @@ public class FallingDebris : MonoBehaviour
         platformVisual.transform.localPosition = platformVisualStart;
         warningZone.enabled = true;
         hitbox.enabled = false;
-        foreach (var part in playerParts)
-            if (part && part.isActiveAndEnabled) Physics2D.IgnoreCollision(solid, part);
-        if (dust) dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        if (curtain) curtain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        foreach (Collider2D part in playerParts)
+        {
+            if (part != null && part.isActiveAndEnabled)
+                Physics2D.IgnoreCollision(solid, part);
+        }
+        if (dust != null)
+            dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (curtain != null)
+            curtain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         phase = Phase.Ready;
         hitPlayer = false;
         downwardSpeed = 0;
     }
-    static void Restore(Rigidbody2D rb, Vector2 p, float a)
+
+    static void Restore(Rigidbody2D rb, Vector2 position, float rotation)
     {
         rb.bodyType = RigidbodyType2D.Kinematic;
         rb.velocity = Vector2.zero;
         rb.angularVelocity = 0;
-        rb.position = p;
-        rb.rotation = a;
+        rb.position = position;
+        rb.rotation = rotation;
     }
+
     bool PlayerPart(Collider2D other)
     {
-        return other.CompareTag("Player") || (other.attachedRigidbody && other.attachedRigidbody.CompareTag("Player"));
+        if (other.tag == "Player")
+            return true;
+        Rigidbody2D otherBody = other.attachedRigidbody;
+        return otherBody != null && otherBody.tag == "Player";
     }
-    void OnTriggerEnter2D(Collider2D other) { HandlePlayer(other); }
-    void OnTriggerStay2D(Collider2D other) { HandlePlayer(other); }
+
+    void OnTriggerEnter2D(Collider2D other)
+    {
+        HandlePlayer(other);
+    }
+
+    void OnTriggerStay2D(Collider2D other)
+    {
+        HandlePlayer(other);
+    }
+
     // The offset warning box and the close-fitting damage trigger share this body.
     void HandlePlayer(Collider2D other)
     {
-        if (!platform || !PlayerPart(other)) return;
-        if (phase == Phase.Ready && warningZone.IsTouching(other))
+        if (platform == null || !PlayerPart(other))
+            return;
+        if (phase == Phase.Ready)
         {
+            if (!warningZone.IsTouching(other))
+                return;
             warningZone.enabled = false;
             phase = Phase.Warning;
             dustTimer = 0;
@@ -153,44 +191,64 @@ public class FallingDebris : MonoBehaviour
             WarningDust(warningPuffsPerTick);
             OnWarning.Invoke();
         }
-        else if (phase == Phase.Falling && !hitPlayer && downwardSpeed >= killSpeed && hitbox.IsTouching(other))
+        else if (phase == Phase.Falling)
         {
+            if (hitPlayer || downwardSpeed < killSpeed)
+                return;
+            if (!hitbox.IsTouching(other))
+                return;
             hitPlayer = true;
             Debug.Log("Falling debris hit the player. Wire OnHitPlayer to the death handler.", this);
             OnHitPlayer.Invoke();
         }
     }
+
     void FixedUpdate()
     {
-        if (!platform) return;
+        UpdateDebrisPhase();
+    }
+
+    void UpdateDebrisPhase()
+    {
+        if (platform == null)
+            return;
 
         switch (phase)
         {
             case Phase.Warning:
-                if (wobble(visual, visualStart, solid))
-                {
-                    hitbox.enabled = true;
-                    Release(body);
-                    phase = Phase.Falling;
-                }
+                WarnBeforeFall();
                 break;
             case Phase.Falling:
                 Limit(body);
                 downwardSpeed = -body.velocity.y;
                 break;
             case Phase.Impact:
-                if (wobble(platformVisual, platformVisualStart, platform))
-                {
-                    Release(support);
-                    phase = Phase.Dropping;
-                }
+                WarnBeforePlatformDrop();
                 break;
             case Phase.Dropping:
                 Limit(body);
                 Limit(support);
-                if (platform.bounds.min.y <= pitBottomY) land();
+                if (platform.bounds.min.y <= pitBottomY)
+                    land();
                 break;
         }
+    }
+
+    void WarnBeforeFall()
+    {
+        if (!wobble(visual, visualStart, solid))
+            return;
+        hitbox.enabled = true;
+        Release(body);
+        phase = Phase.Falling;
+    }
+
+    void WarnBeforePlatformDrop()
+    {
+        if (!wobble(platformVisual, platformVisualStart, platform))
+            return;
+        Release(support);
+        phase = Phase.Dropping;
     }
 
     bool wobble(SpriteRenderer sprite, Vector3 rest, Collider2D surface)
@@ -209,8 +267,10 @@ public class FallingDebris : MonoBehaviour
         dustTimer -= Time.fixedDeltaTime;
         if (dustTimer <= 0)
         {
-            if (phase == Phase.Warning) WarningDust(warningPuffsPerTick);
-            else Puff(surface.bounds.center, 1);
+            if (phase == Phase.Warning)
+                WarningDust(warningPuffsPerTick);
+            else
+                Puff(surface.bounds.center, 1);
             dustTimer = .1f;
         }
         return false;
@@ -223,7 +283,8 @@ public class FallingDebris : MonoBehaviour
         Restore(body, body.position + offset, angle);
         phase = Phase.Landed;
         Puff(new Vector2(support.position.x, pitBottomY), Mathf.RoundToInt(5 * solid.bounds.size.x), landingDustScale);
-        if (shake) shake.Play(false);
+        if (shake != null)
+            shake.Play(false);
         OnLanded.Invoke();
     }
 
@@ -232,32 +293,42 @@ public class FallingDebris : MonoBehaviour
         rb.bodyType = RigidbodyType2D.Dynamic;
         rb.gravityScale = gravityScale;
     }
+
     void Limit(Rigidbody2D rb)
     {
-        float cap = Mathf.Max(.1f,maxFallSpeed - Mathf.Abs(Physics2D.gravity.y)*gravityScale*Time.fixedDeltaTime);
-        if (rb.velocity.y < -cap) rb.velocity = Vector2.down * cap;
+        // Gravity adds speed during the next physics step. Leave room for it here.
+        float gravityStep = Mathf.Abs(Physics2D.gravity.y) * gravityScale * Time.fixedDeltaTime;
+        float cap = Mathf.Max(.1f, maxFallSpeed - gravityStep);
+        if (rb.velocity.y < -cap)
+            rb.velocity = Vector2.down * cap;
     }
+
     void OnCollisionEnter2D(Collision2D collision)
     {
-        if (phase != Phase.Falling || collision.collider != platform) return;
+        if (phase != Phase.Falling || collision.collider != platform)
+            return;
         phase = Phase.Impact;
         hitbox.enabled = false;
         dustTimer = 0;
         timer = platformDelay;
         Puff(collision.GetContact(0).point, 10, landingDustScale);
-        if (shake) shake.Play(true);
+        if (shake != null)
+            shake.Play(true);
         OnImpact.Invoke();
     }
+
     void WarningDust(int count)
     {
-        if (!curtain || !view) return;
+        if (curtain == null || view == null)
+            return;
         Bounds target = platform.bounds;
         Bounds hazard = visual.bounds;
         float radius = .325f; // Preserve the original fall path as the visual size changes.
         float top = view.ViewportToWorldPoint(new Vector3(.5f, 1f, platform.transform.position.z - view.transform.position.z)).y;
         float y = Mathf.Min(top - radius, hazard.min.y);
         float distance = y - (target.max.y + radius);
-        if (distance <= 0) return;
+        if (distance <= 0)
+            return;
 
         // The leading grains reach the landing before release, even at the shortest warning.
         float lifetime = Mathf.Min(.45f, Mathf.Sqrt(distance / WarningDustGravity));
@@ -265,7 +336,7 @@ public class FallingDebris : MonoBehaviour
         float halfWidth = Mathf.Max(0, Mathf.Min(target.extents.x, hazard.extents.x) - radius);
         for (int i = 0; i < count; i++)
         {
-            var grain = new ParticleSystem.EmitParams();
+            ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();
             grain.position = new Vector3(target.center.x + Random.Range(-halfWidth, halfWidth), y, platform.transform.position.z);
             grain.velocity = Vector3.down * speed;
             grain.startLifetime = lifetime;
@@ -277,17 +348,18 @@ public class FallingDebris : MonoBehaviour
 
     void Puff(Vector2 at, int count, float sizeScale = 1f)
     {
-        if (!dust) return;
-        for (int i=0; i<count; i++)
+        if (dust == null)
+            return;
+        for (int i = 0; i < count; i++)
         {
-            var e = new ParticleSystem.EmitParams();
-            e.position = at + Vector2.right * Random.Range(-.35f,.35f);
-            e.velocity = new Vector2(Random.Range(-.4f,.4f), Random.Range(-1.1f,-.2f));
+            ParticleSystem.EmitParams puff = new ParticleSystem.EmitParams();
+            puff.position = at + Vector2.right * Random.Range(-.35f, .35f);
+            puff.velocity = new Vector2(Random.Range(-.4f, .4f), Random.Range(-1.1f, -.2f));
 
-            e.startSize = Random.Range(.12f,.38f) * sizeScale;
-            e.startLifetime = Random.Range(.35f,.75f);
-            e.startColor = new Color(1,1,1,.55f);
-            dust.Emit(e,1);
+            puff.startSize = Random.Range(.12f, .38f) * sizeScale;
+            puff.startLifetime = Random.Range(.35f, .75f);
+            puff.startColor = new Color(1, 1, 1, .55f);
+            dust.Emit(puff, 1);
         }
     }
 }

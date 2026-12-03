@@ -5,30 +5,30 @@ public class EnemyCombat : MonoBehaviour, IDamageable
 {
     enum State { Idle, Chase, WindUp, Attack, Recovery, Stagger, Dead }
     [Header("Scene references")]
-    [SerializeField, Tooltip("Ryu's physics body.")] Rigidbody2D player;
-    [SerializeField, Tooltip("Front strike trigger.")] BoxCollider2D hitbox;
-    [SerializeField, Tooltip("Body damage trigger.")] BoxCollider2D hurtbox;
-    [SerializeField, Tooltip("Solid terrain for sight and ledge checks.")] LayerMask ground;
+    [SerializeField] Rigidbody2D player;
+    [SerializeField] BoxCollider2D hitbox;
+    [SerializeField] BoxCollider2D hurtbox;
+    [SerializeField] LayerMask ground;
     [Header("Movement and reach (world units)")]
-    [SerializeField, Tooltip("Start chasing within this distance.")] float detectionRange = 14;
-    [SerializeField, Tooltip("Stop chasing beyond this distance.")] float loseInterestRange = 20;
-    [SerializeField, Tooltip("Start a swing within this distance.")] float attackRange = 4.5f;
-    [SerializeField, Tooltip("Horizontal chase speed.")] float speed = 3;
-    [SerializeField, Tooltip("Idle chest center minus pivot, in local units (one pixel at 15 PPU).")] float chestOffset = 1f / 15f;
+    [SerializeField] float detectionRange = 14;
+    [SerializeField] float loseInterestRange = 20;
+    [SerializeField] float attackRange = 4.5f;
+    [SerializeField] float speed = 3;
+    [SerializeField] float chestOffset = 1f / 15f;
     [Header("Attack timing (seconds)")]
-    [SerializeField, Min(.4f), Tooltip("Anticipation time.")] float windUp = .5f;
-    [SerializeField, Min(.02f), Tooltip("Time the strike can deal damage.")] float active = .15f;
-    [SerializeField, Min(.02f), Tooltip("Vulnerable follow-through.")] float recovery = .5f;
-    [SerializeField, Tooltip("Delay after recovery.")] float cooldown = 1;
+    [SerializeField] float windUp = .5f;
+    [SerializeField] float active = .15f;
+    [SerializeField] float recovery = .5f;
+    [SerializeField] float cooldown = 1;
     [Header("Damage and reactions")]
-    [SerializeField, Tooltip("Health at spawn.")] float maxHealth = 3;
-    [SerializeField, Tooltip("Damage per axe strike.")] float damage = 10;
-    [SerializeField, Tooltip("Horizontal hit recoil speed.")] float knockback = 2;
-    [SerializeField, Tooltip("Normal hits can interrupt anticipation.")] bool hitInterruptsWindUp;
-    [SerializeField, Tooltip("Hurt flash and normal parry duration.")] float flinch = .15f;
-    [SerializeField, Tooltip("Perfect parry or heavy-hit stun duration.")] float stun = .8f;
-    [SerializeField, Min(1), Tooltip("Incoming damage multiplier while staggered.")] float staggerDamageMultiplier = 1;
-    [SerializeField, Tooltip("Protection from repeated heavy-hit stuns.")] float immunity = 1;
+    [SerializeField] float maxHealth = 3;
+    [SerializeField] float damage = 10;
+    [SerializeField] float knockback = 2;
+    [SerializeField] bool hitInterruptsWindUp;
+    [SerializeField] float flinch = .15f;
+    [SerializeField] float stun = .8f;
+    [SerializeField] float staggerDamageMultiplier = 1;
+    [SerializeField] float immunity = 1;
     [Header("Feedback")]
     public UnityEvent OnHurt, OnStaggered, OnDied, OnWindUpStarted, OnAttackHit;
     public UnityEvent<float> OnHitPlayer;
@@ -52,15 +52,18 @@ public class EnemyCombat : MonoBehaviour, IDamageable
     float staggerTime;
     int attackID, lastIncoming;
     bool struck, ready;
-    public bool IsHurtbox(Collider2D shape) => shape == hurtbox;
+    public bool IsHurtbox(Collider2D shape)
+    {
+        return shape == hurtbox;
+    }
 
-    void Awake()
+    void Start()
     {
         body = GetComponent<Rigidbody2D>();
         solid = GetComponent<BoxCollider2D>();
         anim = GetComponent<Animator>();
         sprite = GetComponent<SpriteRenderer>();
-        if (!player || !solid || !body || !anim || !sprite || !hitbox || !hurtbox)
+        if (player == null || !solid || !body || !anim || !sprite || !hitbox || !hurtbox)
         {
             Debug.LogWarning("EnemyCombat needs its body, animator, sprite, player and two trigger boxes.", this);
             enabled = false;
@@ -78,7 +81,8 @@ public class EnemyCombat : MonoBehaviour, IDamageable
 
     public void ResetState()
     {
-        if (!ready) return;
+        if (!ready)
+            return;
         transform.SetPositionAndRotation(spawn, rotation);
         transform.localScale = scale;
         body.simulated = true;
@@ -89,12 +93,15 @@ public class EnemyCombat : MonoBehaviour, IDamageable
         hurtbox.enabled = true;
         foreach (Collider2D shape in playerShapes)
         {
-            if (shape && !shape.isTrigger && shape.enabled)
+            if (shape != null && !shape.isTrigger && shape.enabled)
                 Physics2D.IgnoreCollision(solid, shape);
         }
         sprite.color = tint;
         health = maxHealth;
-        nextAttack = immuneUntil = flashUntil = recoil = 0;
+        nextAttack = 0;
+        immuneUntil = 0;
+        flashUntil = 0;
+        recoil = 0;
         lastIncoming = 0;
         struck = false;
         anim.Rebind();
@@ -157,10 +164,17 @@ public class EnemyCombat : MonoBehaviour, IDamageable
 
     void FixedUpdate()
     {
-        if (state == State.Dead) return;
-        if (!player || !player.gameObject.activeInHierarchy)
+        UpdateCombat();
+    }
+
+    void UpdateCombat()
+    {
+        if (state == State.Dead)
+            return;
+        if (player == null || !player.gameObject.activeInHierarchy)
         {
-            if (state != State.Idle) ChangeState(State.Idle);
+            if (state != State.Idle)
+                ChangeState(State.Idle);
             sprite.color = tint;
             body.velocity = new Vector2(0, body.velocity.y);
             return;
@@ -177,32 +191,57 @@ public class EnemyCombat : MonoBehaviour, IDamageable
                 UpdateChase(delta.magnitude, direction);
                 break;
             case State.WindUp:
-                float duration = Mathf.Max(.4f, windUp);
-                if (elapsed < duration / 2) Face(direction);
-                AttackPose(Mathf.Lerp(0, .7f, elapsed / duration));
-                if (elapsed >= duration) ChangeState(State.Attack);
+                UpdateWindUp(direction);
                 break;
             case State.Attack:
-                AttackPose(Mathf.Lerp(StrikeStart, StrikeEnd, elapsed / active));
-                CheckStrike();
-                if (state == State.Attack && elapsed >= active) ChangeState(State.Recovery);
+                UpdateAttack();
                 break;
             case State.Recovery:
-                body.velocity = new Vector2(0, body.velocity.y);
-                AttackPose(Mathf.Lerp(StrikeEnd, 1.84f, elapsed / recovery));
-                if (elapsed >= recovery)
-                {
-                    nextAttack = Time.time + cooldown;
-                    ChangeState(State.Chase);
-                }
+                UpdateRecovery();
                 break;
             case State.Stagger:
-                body.velocity = new Vector2(0, body.velocity.y);
-                HurtPose(Mathf.Min(elapsed, LastHurtPose));
-                if (elapsed >= staggerTime) ChangeState(State.Chase);
+                UpdateStagger();
                 break;
         }
-        if (flashing && state != State.WindUp && state != State.Dead) body.velocity = new Vector2(recoil, body.velocity.y);
+        if (flashing && state != State.WindUp && state != State.Dead)
+            body.velocity = new Vector2(recoil, body.velocity.y);
+    }
+
+    void UpdateWindUp(float direction)
+    {
+        float duration = Mathf.Max(.4f, windUp);
+        if (elapsed < duration / 2)
+            Face(direction);
+        AttackPose(Mathf.Lerp(0, .7f, elapsed / duration));
+        if (elapsed >= duration)
+            ChangeState(State.Attack);
+    }
+
+    void UpdateAttack()
+    {
+        AttackPose(Mathf.Lerp(StrikeStart, StrikeEnd, elapsed / active));
+        CheckStrike();
+        if (state == State.Attack && elapsed >= active)
+            ChangeState(State.Recovery);
+    }
+
+    void UpdateRecovery()
+    {
+        body.velocity = new Vector2(0, body.velocity.y);
+        AttackPose(Mathf.Lerp(StrikeEnd, 1.84f, elapsed / recovery));
+        if (elapsed >= recovery)
+        {
+            nextAttack = Time.time + cooldown;
+            ChangeState(State.Chase);
+        }
+    }
+
+    void UpdateStagger()
+    {
+        body.velocity = new Vector2(0, body.velocity.y);
+        HurtPose(Mathf.Min(elapsed, LastHurtPose));
+        if (elapsed >= staggerTime)
+            ChangeState(State.Chase);
     }
 
     void UpdateChase(float distance, float direction)
@@ -210,7 +249,8 @@ public class EnemyCombat : MonoBehaviour, IDamageable
         float range = state == State.Idle ? detectionRange : loseInterestRange;
         if (distance > range || Physics2D.Linecast(hurtbox.bounds.center, player.worldCenterOfMass, ground))
         {
-            if (state != State.Idle) ChangeState(State.Idle);
+            if (state != State.Idle)
+                ChangeState(State.Idle);
             body.velocity = new Vector2(0, body.velocity.y);
             return;
         }
@@ -234,17 +274,20 @@ public class EnemyCombat : MonoBehaviour, IDamageable
 
     void Face(float direction)
     {
-        if (Mathf.Sign(transform.localScale.x) == direction) return;
+        if (Mathf.Sign(transform.localScale.x) == direction)
+            return;
         body.position += Vector2.right * (2 * chestOffset * transform.lossyScale.x);
         transform.localScale = new Vector3(Mathf.Abs(scale.x) * direction, scale.y, scale.z);
     }
 
     void CheckStrike()
     {
-        if (struck) return;
+        if (struck)
+            return;
         foreach (Collider2D shape in playerShapes)
         {
-            if (!shape || shape.isTrigger || !shape.enabled || !hitbox.IsTouching(shape)) continue;
+            if (shape == null || shape.isTrigger || !shape.enabled || !hitbox.IsTouching(shape))
+                continue;
             struck = true;
             if (playerHealth != null)
             {
@@ -266,16 +309,22 @@ public class EnemyCombat : MonoBehaviour, IDamageable
 
     public void TakeDamage(DamageInfo info)
     {
-        if (!ready || state == State.Dead || info.amount <= 0) return;
-        if (info.attackID != 0 && lastIncoming == info.attackID) return;
+        if (!ready || state == State.Dead || info.amount <= 0)
+            return;
+        if (info.attackID != 0 && lastIncoming == info.attackID)
+            return;
         lastIncoming = info.attackID;
-        health -= info.amount * (state == State.Stagger ? staggerDamageMultiplier : 1);
+        float damageTaken = info.amount;
+        if (state == State.Stagger)
+            damageTaken *= staggerDamageMultiplier;
+        health -= damageTaken;
         if (health <= 0)
         {
             ChangeState(State.Dead);
             anim.Update(0);
             sprite.color = tint;
-            solid.enabled = hurtbox.enabled = false;
+            solid.enabled = false;
+            hurtbox.enabled = false;
             body.simulated = false;
             OnDied?.Invoke();
             return;
@@ -283,13 +332,16 @@ public class EnemyCombat : MonoBehaviour, IDamageable
         recoil = Mathf.Sign(body.position.x - info.sourcePosition.x) * knockback;
         flashUntil = Time.time + flinch;
         OnHurt?.Invoke();
-        if (info.staggers && Time.time >= immuneUntil && state != State.Stagger) Stun(stun);
-        else if (state == State.WindUp && hitInterruptsWindUp) Stun(flinch);
+        if (info.staggers && Time.time >= immuneUntil && state != State.Stagger)
+            Stun(stun);
+        else if (state == State.WindUp && hitInterruptsWindUp)
+            Stun(flinch);
     }
 
     public void OnParried(bool perfect)
     {
-        if (!ready || (state != State.Attack && state != State.WindUp)) return;
+        if (!ready || (state != State.Attack && state != State.WindUp))
+            return;
         struck = true;
         if (perfect)
         {

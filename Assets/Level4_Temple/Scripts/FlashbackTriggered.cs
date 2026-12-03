@@ -1,16 +1,11 @@
 using System.Collections;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using UnityEngine;
 
 public class FlashbackTriggered : MonoBehaviour
 {
-    [SerializeField]
-    private GameObject FlashbackEnv;
-    [SerializeField]
-    private GameObject currentBackground;
-    [SerializeField]
-    private float flashbackDuration = 6f;
+    [SerializeField] private GameObject FlashbackEnv;
+    [SerializeField] private GameObject currentBackground;
+    [SerializeField] private float flashbackDuration = 6f;
 
     private bool hasTriggered = false;
 

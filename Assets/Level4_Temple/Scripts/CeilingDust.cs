@@ -1,6 +1,3 @@
-using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class ParticleTrigger : MonoBehaviour
@@ -15,5 +12,4 @@ public class ParticleTrigger : MonoBehaviour
             GetComponent<Collider2D>().enabled = false;
         }
     }
-
 }
