@@ -344,7 +344,7 @@ MonoBehaviour:
   - {x: 1.4289857, y: 0.15642627, z: 0}
   m_ShapePathHash: 1455525455
   m_Mesh: {fileID: 0}
-  m_InstanceId: 230960
+  m_InstanceId: 63412
 --- !u!1 &1678493336
 GameObject:
   m_ObjectHideFlags: 0
@@ -524,7 +524,7 @@ GameObject:
   - component: {fileID: 2101166431}
   - component: {fileID: 2101166432}
   m_Layer: 0
-  m_Name: Plaster bay 9 (2)
+  m_Name: Door_edge
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -537,13 +537,13 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2101166430}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 53.899994, y: 4.89, z: 0}
   m_LocalScale: {x: 1.521308, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 8512789438377965778}
-  m_RootOrder: 56
+  m_Father: {fileID: 8755698414088199852}
+  m_RootOrder: 5
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &2101166432
 SpriteRenderer:
@@ -739,7 +739,7 @@ MonoBehaviour:
   - {x: 1.4373006, y: 0.18817626, z: 0}
   m_ShapePathHash: -528981176
   m_Mesh: {fileID: 0}
-  m_InstanceId: 230990
+  m_InstanceId: 63442
 --- !u!1 &25921352653090922
 GameObject:
   m_ObjectHideFlags: 0
@@ -7598,6 +7598,7 @@ Transform:
   - {fileID: 1305664796}
   - {fileID: 2117353290}
   - {fileID: 1678493337}
+  - {fileID: 2101166431}
   m_Father: {fileID: 2096209690243075330}
   m_RootOrder: 24
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -13909,7 +13910,6 @@ Transform:
   - {fileID: 8596481039084087257}
   - {fileID: 2206618772602320799}
   - {fileID: 1561456724514574595}
-  - {fileID: 2101166431}
   m_Father: {fileID: 8586418826464726556}
   m_RootOrder: 1
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
