@@ -18,6 +18,8 @@ namespace Level3Bamboo
     //
     // If Ryu dies, or this object is disabled or unloaded, RestoreNow() puts everything back at once.
     // The pause button sets Time.timeScale to 0, which freezes this coroutine until the game resumes.
+    // Voice acting: voiceClips[i] is the Japanese recording of lines[i], played on dialogueSound.
+    // The line stays up until both its reading time and its recording have finished.
     public class TeaRestConversation : MonoBehaviour
     {
         [System.Serializable]
@@ -73,6 +75,9 @@ namespace Level3Bamboo
         public AudioClip lineClip;      // a new line starts
         public AudioClip tickClip;      // a soft typing tick
         [Min(1)] public int lettersPerTick = 4;   // one tick every few letters, not every letter
+        [Tooltip("Japanese voice recording for each line, same order as Lines. No typing ticks while a voice plays.")]
+        public AudioClip[] voiceClips;
+        [Range(0f, 1f)] public float voiceVolume = 1f;
 
         private bool played;
         private bool running;
@@ -101,7 +106,8 @@ namespace Level3Bamboo
                 return;
 
             // The drone pauses with the game; the music is never paused by the pause button.
-            if (Time.timeScale <= 0f) drone.Pause(); else drone.UnPause();
+            if (Time.timeScale <= 0f) { drone.Pause(); dialogueSound.Pause(); }
+            else { drone.UnPause(); dialogueSound.UnPause(); }
 
             if (player.IsDead)
                 RestoreNow();
@@ -163,8 +169,8 @@ namespace Level3Bamboo
             PlayDialogueSound(openClip, 0.5f);
             yield return Blend(savedCameraPosition, focus, savedCameraSize, conversationZoom, 0f, 1f);
 
-            foreach (Line line in lines)
-                yield return Say(line);
+            for (int i = 0; i < lines.Length; i++)
+                yield return Say(lines[i], i < voiceClips.Length ? voiceClips[i] : null);
 
             yield return Blend(focus, savedCameraPosition, conversationZoom, savedCameraSize, 1f, 0f);
             RestoreNow();
@@ -190,7 +196,7 @@ namespace Level3Bamboo
             }
         }
 
-        private IEnumerator Say(Line line)
+        private IEnumerator Say(Line line, AudioClip voice)
         {
             Animator speaker = line.womanSpeaks ? woman : traveller;
             Animator listener = line.womanSpeaks ? traveller : woman;
@@ -206,13 +212,15 @@ namespace Level3Bamboo
             text.maxVisibleCharacters = 0;
             cloud.SetActive(true);
             PlayDialogueSound(lineClip, 0.45f);
+            PlayDialogueSound(voice, voiceVolume);
+            float voiceEnds = Time.time + (voice != null ? voice.length : 0f);
             float shown = 0f;
             int nextTick = lettersPerTick;
             while (shown < line.text.Length && !skipLine)
             {
                 shown += Time.deltaTime * lettersPerSecond;
                 text.maxVisibleCharacters = (int)shown;
-                if (shown >= nextTick)
+                if (shown >= nextTick && voice == null)
                 {
                     PlayDialogueSound(tickClip, 0.12f);
                     nextTick += lettersPerTick;
@@ -222,10 +230,12 @@ namespace Level3Bamboo
             text.maxVisibleCharacters = line.text.Length;
 
             // Reading time; Skip ends it early. Time.time stops while the game is paused.
-            float readUntil = Time.time + readSeconds + readSecondsPerLetter * line.text.Length;
+            // A voiced line also waits for its recording.
+            float readUntil = Mathf.Max(Time.time + readSeconds + readSecondsPerLetter * line.text.Length, voiceEnds + 0.3f);
             while (Time.time < readUntil && !skipLine)
                 yield return null;
             skipLine = false;
+            dialogueSound.Stop();   // a skipped line's recording stops here
             cloud.SetActive(false);
             speaker.Play("Idle");
             yield return new WaitForSeconds(0.4f);
@@ -272,6 +282,7 @@ namespace Level3Bamboo
                     lantern.conversationGlow = false;
             if (cinematicLook != null) cinematicLook.alpha = 0f;
             if (drone != null) drone.Stop();
+            if (dialogueSound != null) dialogueSound.Stop();   // death, scene exit or interruption
             if (follow != null) follow.enabled = true;
             if (player != null) player.LockControls(false);
         }

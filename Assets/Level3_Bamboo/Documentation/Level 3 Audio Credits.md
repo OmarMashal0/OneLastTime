@@ -59,3 +59,15 @@ Generated with ElevenLabs text to speech (model eleven_v4) using the ElevenLabs 
 "chinyaku – Cute Japanese Voice Actress" (an adult voice actress who also voices boyish characters).
 No real child's voice was cloned. Use follows the ElevenLabs terms of service for the account that generated it;
 credit line if required: "Voice generated with ElevenLabs."
+
+## Tea rest conversation voices (Assets/Level3_Bamboo/Audio/Tea Rest Voices/)
+Japanese voice acting for the four existing tea rest lines (English subtitles unchanged). Generated once on 2 Dec 2026 with ElevenLabs text to speech, model eleven_v4, stored locally; nothing is called during gameplay.
+| Clip | Speaker | ElevenLabs library voice | Line |
+|---|---|---|---|
+| Tea Voice 1 Woman.wav | Woman | "Kyon - Calm Japanese Narration" | 気の毒に……子供たちを捜しているんだね。 |
+| Tea Voice 2 Man.wav | Man | "PiropiroRX - Anime attractive male" (replaced the first JUN takes on 2 Dec 2026) | あの男のせいで、今も親を捜している子供たちだっている。 |
+| Tea Voice 3 Woman.wav | Woman | "Kyon - Calm Japanese Narration" | しっ……聞こえるよ。 |
+| Tea Voice 4 Man.wav | Man | "PiropiroRX - Anime attractive male" (replaced the first JUN takes on 2 Dec 2026) | 聞いたほうがいいのかもしれないな。 |
+
+Processing: trimmed to ~0.12 s lead / 0.25 s tail, speech loudness matched (about -20 dBFS RMS), mono, Vorbis 0.6, Decompress On Load.
+Terms: generated on an ElevenLabs Free plan, which allows non-commercial use only and requires attribution: "Voice generated with ElevenLabs." A paid plan is needed before any commercial release.

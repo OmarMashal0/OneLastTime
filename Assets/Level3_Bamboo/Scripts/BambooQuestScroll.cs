@@ -57,6 +57,8 @@ namespace Level3Bamboo
         {
             root = (RectTransform)transform;
             homePosition = root.anchoredPosition;
+            titleLabel.horizontalAlignment = HorizontalAlignmentOptions.Center;
+            instructionLabel.horizontalAlignment = HorizontalAlignmentOptions.Center;
             tabButton.onClick.AddListener(ToggleOpen);
             Hide();
         }
@@ -67,13 +69,19 @@ namespace Level3Bamboo
                 tabButton.onClick.RemoveListener(ToggleOpen);
         }
 
-        // Called by the tab button. Paused game = no clicks (the scroll is frozen with everything else).
+        private void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.Tab))
+                ToggleOpen();
+        }
+
+        // Called by the tab button or the Tab key. Paused game = no clicks (the scroll is frozen with everything else).
         public void ToggleOpen()
         {
             if (Time.timeScale <= 0f)
                 return;
 
-            bool wasOpen = expanded || sequence != null;
+            bool wasOpen = expanded;
             CancelSequence();
             if (wasOpen)
                 Collapse();
@@ -135,6 +143,7 @@ namespace Level3Bamboo
         {
             CancelSequence();
             SetContent(title, instruction, icon, false);
+            expanded = true;
             sequence = StartCoroutine(TypeInstruction());
         }
 
@@ -157,6 +166,7 @@ namespace Level3Bamboo
             CancelSequence();
             SetContent("LOGS SECURED", "All five logs collected. Head to the river.", icon, true);
             instructionLabel.maxVisibleCharacters = int.MaxValue;
+            expanded = true;
             sequence = StartCoroutine(Finish());
         }
 
