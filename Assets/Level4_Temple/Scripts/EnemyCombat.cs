@@ -52,6 +52,8 @@ public class EnemyCombat : MonoBehaviour, IDamageable
     float staggerTime;
     int attackID, lastIncoming;
     bool struck, ready;
+    public bool IsDead => state == State.Dead;
+
     public bool IsHurtbox(Collider2D shape)
     {
         return shape == hurtbox;
