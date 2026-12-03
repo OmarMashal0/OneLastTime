@@ -5,7 +5,12 @@ public class Reina : Enemy, IDamageable
 {
     [Header("Duel")]
     [SerializeField] float health = 12f;
-    [SerializeField] float walkSpeed = 3f;
+    [SerializeField, Tooltip("Matches Ryu's moveSpeed on the player prefab.")] float walkSpeed = 10f;
+    [SerializeField] BoxCollider2D arenaEntry;
+    [SerializeField] float firstAttackDelay = 0.3f;
+    [SerializeField] float attackCooldown = 0.35f;
+    public UnityEvent OnFightStarted;
+    public UnityEvent OnFightReset;
     [SerializeField] float reach = 3f;
     [SerializeField] float damage = 10f;
     [SerializeField] float windUp = 0.6f;
@@ -16,7 +21,12 @@ public class Reina : Enemy, IDamageable
     public UnityEvent<float> OnHitPlayer;
 
     public float WindUp => Mathf.Max(0.4f, windUp);
-    public float Recovery => recovery;
+    public bool InCombatStance => anim.GetCurrentAnimatorStateInfo(0).IsName("unsheathed_idle_reina");
+    public float Recovery => Mathf.Max(0.4f, recovery);
+    float nextAttack;
+    Vector2 previousPlayerPosition;
+    bool drawing;
+    string movementPose;
     Animator anim;
     SpriteRenderer sprite;
     BoxCollider2D solid, strike, hurtbox;
@@ -39,9 +49,9 @@ public class Reina : Enemy, IDamageable
         sprite = GetComponent<SpriteRenderer>();
         solid = GetComponent<BoxCollider2D>();
         PlayerMovement movement = FindObjectOfType<PlayerMovement>();
-        if (!movement || !RB || !anim || !sprite || !solid || !movement.TryGetComponent(out player))
+        if (!movement || !RB || !anim || !sprite || !solid || !arenaEntry || !movement.TryGetComponent(out player))
         {
-            Debug.LogWarning("Reina needs her animator, sprite, body, collider and Ryu's movement and body.", this);
+            Debug.LogWarning("Reina needs her animator, sprite, body, collider, arena entry and Ryu's movement and body.", this);
             enabled = false;
             return;
         }
@@ -50,7 +60,7 @@ public class Reina : Enemy, IDamageable
         spawn = RB.position;
         initialScale = transform.localScale;
         tint = sprite.color;
-        PlayPose("idle_reina");
+        PlayPose("cautionIdle_reina");
         anim.Update(0f);
         // Keep the collider bottom at the boots when the sprite changes pose.
         solid.offset = new Vector2(0f, sprite.sprite.bounds.min.y + solid.size.y * 0.5f);
@@ -86,8 +96,13 @@ public class Reina : Enemy, IDamageable
         IsFacingRight = initialScale.x < 0;
         RB.simulated = true;
         RB.position = spawn;
+        RB.angularVelocity = 0;
         RB.velocity = Vector2.zero;
-        solid.enabled = hurtbox.enabled = true;
+        solid.enabled = true;
+        hurtbox.enabled = false;
+        drawing = false;
+        nextAttack = 0;
+        previousPlayerPosition = player.position;
         foreach (Collider2D shape in playerShapes)
             if (!shape.isTrigger)
                 Physics2D.IgnoreCollision(solid, shape);
@@ -97,6 +112,8 @@ public class Reina : Enemy, IDamageable
         lastHit = 0;
         sprite.color = tint;
         StateMachine.Initialize(IdleState);
+        anim.Update(0f);
+        OnFightReset?.Invoke();
     }
 
     void FixedUpdate()
@@ -114,25 +131,81 @@ public class Reina : Enemy, IDamageable
             StateMachine.CurrentEnemyState.PhysicsUpdate();
     }
 
-    public bool PlayerInArena()
+    public void CheckEntry()
     {
-        return player.position.x >= Left && player.position.x <= Right &&
-               Mathf.Abs(player.position.y - spawn.y) < 8f;
+        if (drawing)
+        {
+            if (InCombatStance)
+            {
+                hurtbox.enabled = true;
+                nextAttack = Time.time + firstAttackDelay;
+                staggerUntil = nextAttack;
+                StateMachine.ChangeState(ChaseState);
+                OnFightStarted?.Invoke();
+            }
+            return;
+        }
+
+        Vector2 position = player.position;
+        bool entered = arenaEntry.OverlapPoint(position);
+        if (!entered && previousPlayerPosition != position)
+            entered = CrossedEntry(position);
+        previousPlayerPosition = position;
+        if (!entered || player.tag != "Player")
+            return;
+        FacePlayer();
+        drawing = true;
+        PlayPose("unsheath_reina");
     }
 
-    public bool InReach()
+    bool CrossedEntry(Vector2 position)
     {
-        return Mathf.Abs(player.position.x - RB.position.x) <= reach;
+        Vector2 delta = position - previousPlayerPosition;
+        Ray path = new Ray(new Vector3(previousPlayerPosition.x, previousPlayerPosition.y, arenaEntry.bounds.center.z), delta);
+        float distance;
+        return arenaEntry.bounds.IntersectRay(path, out distance) && distance <= delta.magnitude;
     }
 
-    public void Approach()
+    public void FacePlayer()
     {
-        float speed = Mathf.Sign(player.position.x - RB.position.x) * walkSpeed;
-        float nextX = RB.position.x + speed * Time.fixedDeltaTime;
-        Vector2 foot = new Vector2(nextX + Mathf.Sign(speed) * solid.bounds.extents.x, solid.bounds.min.y + 0.2f);
+        CheckForLeftOrRightFacing(Vector2.right * (player.position.x - RB.position.x));
+    }
+
+    public void DecideMovement()
+    {
+        FacePlayer();
+        float distance = Mathf.Abs(player.position.x - RB.position.x);
+        if (distance <= reach && Time.time >= nextAttack)
+        {
+            StateMachine.ChangeState(AttackState);
+            return;
+        }
+        float step = 0;
+        if (distance > reach)
+            step = Mathf.Min(distance - reach, walkSpeed * Time.fixedDeltaTime);
+        else if (distance < reach - 0.65f)
+            step = -Mathf.Min(reach - 0.65f - distance, walkSpeed * 0.4f * Time.fixedDeltaTime);
+        MoveInArena(step * Mathf.Sign(player.position.x - RB.position.x));
+    }
+
+    void MoveInArena(float step)
+    {
+        float nextX = RB.position.x + step;
+        Vector2 foot = new Vector2(nextX + Mathf.Sign(step) * solid.bounds.extents.x, solid.bounds.min.y + 0.2f);
         if (nextX < Left || nextX > Right || !Physics2D.Raycast(foot, Vector2.down, 0.8f, LayerMask.GetMask("ground")))
-            speed = 0;
-        MoveEnemy(new Vector2(speed, RB.velocity.y));
+            step = 0;
+        float speed = step / Time.fixedDeltaTime;
+        RB.velocity = new Vector2(speed, RB.velocity.y);
+        string pose = step == 0 ? "unsheathed_idle_reina" : "unsheathed_run_reina";
+        if (movementPose != pose)
+            PlayPose(pose);
+        if (step != 0)
+            anim.speed = Mathf.Abs(speed) / 9.86f;
+    }
+
+    public void FinishRecovery()
+    {
+        nextAttack = Time.time + attackCooldown;
     }
 
     public void StopWalking()
@@ -144,6 +217,7 @@ public class Reina : Enemy, IDamageable
     {
         anim.speed = 1;
         anim.Play(state, 0, 0);
+        movementPose = state;
     }
 
     public float PrepareAttack()
@@ -152,6 +226,7 @@ public class Reina : Enemy, IDamageable
         CheckForLeftOrRightFacing(Vector2.right * (player.position.x - RB.position.x));
         string pose = pierceNext ? "pierece_reina" : "slash_reina";
         pierceNext = !pierceNext;
+        movementPose = pose;
         anim.Play(pose, 0, 0.15f);
         anim.Update(0);
         anim.speed = 0;
@@ -193,7 +268,7 @@ public class Reina : Enemy, IDamageable
 
     public void TakeDamage(DamageInfo info)
     {
-        if (!ready || CurrentHealth <= 0 || info.amount <= 0 || (info.attackID != 0 && info.attackID == lastHit))
+        if (!ready || !hurtbox.enabled || CurrentHealth <= 0 || info.amount <= 0 || (info.attackID != 0 && info.attackID == lastHit))
             return;
         lastHit = info.attackID;
         Damage(info.amount);
@@ -201,7 +276,7 @@ public class Reina : Enemy, IDamageable
 
     public override void Damage(float amount)
     {
-        if (!ready || CurrentHealth <= 0 || amount <= 0)
+        if (!ready || !hurtbox.enabled || CurrentHealth <= 0 || amount <= 0)
             return;
         sprite.color = Color.Lerp(tint, Color.red, 0.5f);
         flashUntil = Time.time + 0.15f;
@@ -212,7 +287,12 @@ public class Reina : Enemy, IDamageable
     {
         if (!ready || !strike.enabled || CurrentHealth <= 0)
             return;
-        StateMachine.ChangeState(IdleState);
+        StateMachine.ChangeState(ChaseState);
+        anim.Play("block_reina", 0, 0.5f);
+        anim.Update(0f);
+        anim.speed = 0;
+        movementPose = "block_reina";
+        FinishRecovery();
         if (perfect && Time.time >= immuneUntil)
         {
             staggerUntil = Time.time + 0.65f;
@@ -225,7 +305,7 @@ public class Reina : Enemy, IDamageable
 
     public override void Die()
     {
-        if (!ready || !solid.enabled)
+        if (!ready || !hurtbox.enabled)
             return;
         CurrentHealth = 0;
         StopWalking();
@@ -233,7 +313,8 @@ public class Reina : Enemy, IDamageable
         solid.enabled = hurtbox.enabled = false;
         RB.simulated = false;
         sprite.color = tint;
-        PlayPose("idle_reina");
+        anim.speed = 1;
+        anim.Play("block_reina", 0, 0.999f);
         anim.Update(0);
         anim.speed = 0;
         OnDefeated?.Invoke();

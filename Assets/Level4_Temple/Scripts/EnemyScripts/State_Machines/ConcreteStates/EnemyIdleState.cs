@@ -5,12 +5,11 @@ public class EnemyIdleState : EnemyState
     public override void EnterState()
     {
         enemy.StopWalking();
-        enemy.PlayPose("idle_reina");
+        enemy.PlayPose("cautionIdle_reina");
     }
 
     public override void PhysicsUpdate()
     {
-        if (enemy.PlayerInArena())
-            enemyStateMachine.ChangeState(enemy.ChaseState);
+        enemy.CheckEntry();
     }
 }

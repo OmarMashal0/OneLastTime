@@ -22,8 +22,12 @@ public class EnemyAttackState : EnemyState
         elapsed += Time.fixedDeltaTime;
         if (recovering)
         {
+            enemy.FacePlayer();
             if (elapsed >= enemy.Recovery)
+            {
+                enemy.FinishRecovery();
                 enemyStateMachine.ChangeState(enemy.ChaseState);
+            }
             return;
         }
         if (!swinging)
@@ -38,9 +42,8 @@ public class EnemyAttackState : EnemyState
             enemy.CheckHit();
         else
             enemy.CloseHitbox();
-        if (elapsed >= swingLength)
+        if (enemy.InCombatStance)
         {
-            enemy.PlayPose("idle_reina");
             recovering = true;
             elapsed = 0f;
         }
