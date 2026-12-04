@@ -40,11 +40,11 @@ Material:
     m_Floats:
     - _BUILTIN_QueueControl: 0
     - _BUILTIN_QueueOffset: 0
-    - _FogSize: 0.7
+    - _FogSize: 25
     - _WorldSpace: 1
     m_Colors:
     - _FogColor: {r: 0.9811321, g: 0.8654326, b: 0.974788, a: 0.1176471}
-    - _FogSpeed: {r: 0.12, g: 0, b: 0, a: 0}
+    - _FogSpeed: {r: 1.67, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
 --- !u!114 &4553424493664343468
 MonoBehaviour:

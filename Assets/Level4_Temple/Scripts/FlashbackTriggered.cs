@@ -11,8 +11,12 @@ public class FlashbackTriggered : MonoBehaviour
     public UnityEvent OnFlashbackStarted, OnFlashbackEnded;
 
     [SerializeField] string endThought = "These enemies... can't really hurt me, can they?";
+    [SerializeField, Tooltip("Seconds after the flashback clears before Ryu's thought appears.")]
+    float endThoughtDelay = 1.1f;
     [SerializeField] TempleSubtitles subtitles;
     bool sawVision;
+    bool thoughtPending;
+    float thoughtAt;
 
     enum Phase { Armed, Warning, Playing, Fading, Done }
     Phase phase;
@@ -55,7 +59,14 @@ public class FlashbackTriggered : MonoBehaviour
         else if (phase == Phase.Fading && flashbackEffects.Weight <= 0f)
         {
             Finish();
-            if (sawVision && player.isActiveAndEnabled && subtitles && !subtitles.Showing)
+            // Ryu catches his breath before the thought lands, instead of talking over the swap back.
+            thoughtPending = sawVision;
+            thoughtAt = Time.time + Mathf.Max(0f, endThoughtDelay);
+        }
+        else if (thoughtPending && Time.time >= thoughtAt)
+        {
+            thoughtPending = false;
+            if (player && player.isActiveAndEnabled && subtitles && !subtitles.Showing)
                 subtitles.Show(this, endThought, 3f);
         }
         previous = position;
@@ -131,6 +142,7 @@ public class FlashbackTriggered : MonoBehaviour
         if (subtitles)
             subtitles.Hide(this);
         sawVision = false;
+        thoughtPending = false;
         phase = Phase.Armed;
         previous = player ? player.transform.position : Vector2.zero;
     }

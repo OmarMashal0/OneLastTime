@@ -202,7 +202,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 64
   ghostDamage: 2
-  opacity: 0.65
+  opacity: 0.777
   windUp: 0.1
   active: 0.15
   recovery: 0.2
@@ -222,9 +222,11 @@ MonoBehaviour:
   reversalStrikePose: 0.5
   reversalEndPose: 0.9
   allowControlReversal: 1
-  controlReversalChance: 0.35
+  controlReversalChance: 0.921
   hallucinations: {fileID: 0}
   invertControls: 1
+  reversalWarningPose: 0.35
+  warnBeforeControlsReturn: 1
   invertedControlTime: 3
   hallucinationDelay: 0.6
   hallucinationFadeIn: 1.5

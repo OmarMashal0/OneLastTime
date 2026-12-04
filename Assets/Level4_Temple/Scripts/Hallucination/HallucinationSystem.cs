@@ -68,9 +68,22 @@ public class HallucinationSystem : MonoBehaviour
     [SerializeField] float slowInterval = 10f, fastInterval = 5f;
     [SerializeField] bool avoidReversal = true;
     [SerializeField] float ghostSanityLoss = 5f, parryGain = 3f, checkpointGain = 15f;
+
+    [Header("Control reversal warning")]
+    [SerializeField, Tooltip("WarningSign prefab. Shown above Ryu while a ghost prepares its control reversal.")]
+    GameObject warningPrefab;
+    [SerializeField, Min(.1f), Tooltip("Seconds the sign stays up. The ghost holds its wind-up for exactly this long, so the reversal lands as the sign disappears.")]
+    float warningDuration = .9f;
+    [SerializeField, Tooltip("Nudge for the sign, measured up from the top of Ryu's body.")]
+    Vector2 warningOffset = new Vector2(0f, .45f);
+    [SerializeField, Tooltip("Draw order for the sign, so it stays in front of the room art.")]
+    int warningSortingOrder = 100;
+
     public UnityEvent OnAuditoryStarted, OnAuditoryStopped, OnVisualStarted, OnVisualStopped;
     public UnityEvent OnFakeEnemySpawned, OnFakeEnemyHit, OnFakeEnemyDied, OnGhostHit;
     readonly List<FakeEnemy> ghosts = new List<FakeEnemy>();
+    GameObject warningSign;
+    float warningHideAt;
     PlayerMovement player;
     Collider2D[] playerShapes;
     float nextSpawn, checkpointSanity, originalWeight;
@@ -135,6 +148,7 @@ public class HallucinationSystem : MonoBehaviour
     void Update()
     {
         RemoveFinishedGhosts();
+        StepWarning();
         // SELF-PEACE POWER UP? -> TURN OFF SYSTEM
         if (poweredDown)
         {
@@ -297,6 +311,73 @@ public class HallucinationSystem : MonoBehaviour
         OnGhostHit?.Invoke();
     }
 
+    // The ghost calls this the moment it starts winding up the control reversal gesture. The
+    // sign stays up for warningDuration and FakeEnemy holds its wind-up for that same length,
+    // so the swap lands exactly when the sign disappears. Returns false when nothing was shown.
+    public float WarningDuration => Mathf.Max(.1f, warningDuration);
+
+    public bool ReversalWarningShowing => warningSign != null;
+
+    public bool BeginReversalWarning()
+    {
+        if (poweredDown || !warningPrefab)
+            return false;
+
+        if (!warningSign)
+        {
+            warningSign = Instantiate(warningPrefab);
+            warningSign.name = warningPrefab.name + " (Control Reversal)";
+            foreach (SpriteRenderer shape in warningSign.GetComponentsInChildren<SpriteRenderer>())
+                shape.sortingOrder = warningSortingOrder;
+        }
+        else
+        {
+            // Already up: replay it from the first frame instead of stacking a second sign.
+            foreach (Animator animator in warningSign.GetComponentsInChildren<Animator>())
+                animator.Play(0, 0, 0f);
+        }
+        warningHideAt = Time.time + WarningDuration;
+        StepWarning();
+        return true;
+    }
+
+    public void EndReversalWarning()
+    {
+        if (!warningSign)
+        {
+            warningSign = null;
+            return;
+        }
+        Destroy(warningSign);
+        warningSign = null;
+    }
+
+    void StepWarning()
+    {
+        if (!warningSign)
+            return;
+        if (poweredDown || Time.time >= warningHideAt)
+        {
+            EndReversalWarning();
+            return;
+        }
+        if (!player)
+        {
+            EndReversalWarning();
+            return;
+        }
+
+        // Sit just above Ryu's highest collider so the sign reads over his head.
+        Vector2 feet = player.transform.position;
+        float top = feet.y;
+        foreach (Collider2D shape in playerShapes)
+            if (shape && shape.enabled && !shape.isTrigger)
+                top = Mathf.Max(top, shape.bounds.max.y);
+        if (top <= feet.y + .01f)
+            top = feet.y + 2.4f;
+        warningSign.transform.position = new Vector3(feet.x, top, 0f) + (Vector3)warningOffset;
+    }
+
     void RemoveFinishedGhosts()
     {
         for (int i = ghosts.Count - 1; i >= 0; i--)
@@ -392,6 +473,7 @@ public class HallucinationSystem : MonoBehaviour
         FlashbackTriggered flashback = FindObjectOfType<FlashbackTriggered>();
         if (flashback) flashback.ResetState();
         ControlReversalZone.ResetAllZones();
+        EndReversalWarning();
         ClearGhosts(true);
         CancelSurge();
         poweredDown = false;
