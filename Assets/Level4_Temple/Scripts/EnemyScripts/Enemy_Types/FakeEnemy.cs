@@ -267,7 +267,7 @@ public class FakeEnemy : Enemy, IDamageable
         float gap = GapToPlayer();
         if (gap <= attackRange && Time.time >= nextAttack)
         {
-            StateMachine.ChangeState(AttackState);
+            TryStartAttack();
             return;
         }
 
@@ -278,6 +278,12 @@ public class FakeEnemy : Enemy, IDamageable
         if (moved != 0f || gap <= attackRange)
             stuckSince = Time.time;
         else if (Time.time - stuckSince >= stuckLimit)
+            TryStartAttack();
+    }
+
+    void TryStartAttack()
+    {
+        if (!hallucinations || hallucinations.CanStartWindUp())
             StateMachine.ChangeState(AttackState);
     }
 
@@ -375,7 +381,7 @@ public class FakeEnemy : Enemy, IDamageable
         {
             // The ghost gestures first. The sign joins it partway through, and the controls only
             // swap once the gesture is over and the sign has been read.
-            reversalWindUp = Mathf.Max(.05f, reversalStrikePose * attackClipLength);
+            reversalWindUp = Mathf.Max(.4f, reversalStrikePose * attackClipLength);
             reversalWarningAt = Time.time + reversalWarningPose * reversalWindUp;
             return SwingWindow();
         }

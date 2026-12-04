@@ -14,6 +14,12 @@ public class FlashbackTriggered : MonoBehaviour
     [SerializeField, Tooltip("Seconds after the flashback clears before Ryu's thought appears.")]
     float endThoughtDelay = 1.1f;
     [SerializeField] TempleSubtitles subtitles;
+    [Header("Scene C ghost swarm")]
+    [SerializeField, Tooltip("Ground positions available to ghosts during this flashback.")] Transform[] spawnMarkers;
+    [SerializeField, Tooltip("Most ghosts alive together during this flashback.")] int flashbackMaxAlive = 3;
+    [SerializeField, Tooltip("Shortest time between replacement ghosts.")] float flashbackSpawnIntervalMin = 3f;
+    [SerializeField, Tooltip("Longest time between replacement ghosts.")] float flashbackSpawnIntervalMax = 4f;
+
     bool sawVision;
     bool thoughtPending;
     float thoughtAt;
@@ -108,6 +114,8 @@ public class FlashbackTriggered : MonoBehaviour
         sawVision = true;
         FlashbackEnv.SetActive(true);
         currentBackground.SetActive(false);
+        if (spawnMarkers != null && spawnMarkers.Length > 0)
+            system.BeginSwarm(spawnMarkers, flashbackMaxAlive, flashbackDuration, flashbackSpawnIntervalMin, flashbackSpawnIntervalMax);
         system.TriggerScriptedEvent();
         flashbackEffects.SetStrength(system.Intensity);
         phase = Phase.Playing;

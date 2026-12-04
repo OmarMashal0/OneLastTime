@@ -13,7 +13,7 @@ public class ArrivalThought : MonoBehaviour
 
     IEnumerator Start()
     {
-        yield return new WaitForSecondsRealtime(Mathf.Max(0f, delay));
+        yield return new WaitForSeconds(Mathf.Max(0f, delay));
         if (subtitles && !subtitles.Showing)
             subtitles.Show(this, thought, duration);
     }

@@ -19,8 +19,13 @@ public class TempleSubtitles : MonoBehaviour
 
     void Awake()
     {
-        if (caption)
-            StartCoroutine(WarmUp());
+        if (!caption)
+        {
+            Debug.LogWarning("Assign the subtitle caption on the Canvas.", this);
+            enabled = false;
+            return;
+        }
+        StartCoroutine(WarmUp());
     }
 
     // Draws the caption once, invisibly, while the scene is still loading. The
@@ -64,6 +69,8 @@ public class TempleSubtitles : MonoBehaviour
 
     public float Show(Object source, string line, float seconds, AudioClip clip = null)
     {
+        if (!caption)
+            return 0f;
         EndWarmUp();
         if (Showing)
             Hide(speaker);
@@ -102,7 +109,7 @@ public class TempleSubtitles : MonoBehaviour
 
     public void Hide(Object source)
     {
-        if (source != speaker)
+        if (!caption || source != speaker)
             return;
         if (voice)
             voice.Stop();

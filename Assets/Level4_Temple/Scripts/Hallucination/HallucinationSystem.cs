@@ -82,12 +82,15 @@ public class HallucinationSystem : MonoBehaviour
     public UnityEvent OnAuditoryStarted, OnAuditoryStopped, OnVisualStarted, OnVisualStopped;
     public UnityEvent OnFakeEnemySpawned, OnFakeEnemyHit, OnFakeEnemyDied, OnGhostHit;
     readonly List<FakeEnemy> ghosts = new List<FakeEnemy>();
+    Transform[] swarmMarkers;
+    int swarmCap, nextSide, groundMask, swarmSpawnCount;
+    float rampDuration, swarmStart, swarmMin, swarmMax, nextWindUp;
     GameObject warningSign;
     float warningHideAt;
     PlayerMovement player;
     Collider2D[] playerShapes;
     float nextSpawn, checkpointSanity, originalWeight;
-    bool savedCheckpoint;
+    bool savedCheckpoint, playerWasActive;
     float originalPriority;
     bool originalGlobal;
 
@@ -119,9 +122,13 @@ public class HallucinationSystem : MonoBehaviour
             originalGlobal = effectsVolume.isGlobal;
         }
         EnsureVolume();
+        groundMask = LayerMask.GetMask("ground");
         player = FindObjectOfType<PlayerMovement>();
         if (player)
+        {
+            playerWasActive = player.isActiveAndEnabled;
             playerShapes = player.GetComponentsInChildren<Collider2D>();
+        }
         EnsureAuditorySource();
 
         if (selfPeaceOnReinaDefeat)
@@ -147,6 +154,12 @@ public class HallucinationSystem : MonoBehaviour
 
     void Update()
     {
+        if (player)
+        {
+            if (playerWasActive && !player.isActiveAndEnabled)
+                ResetState();
+            playerWasActive = player.isActiveAndEnabled;
+        }
         RemoveFinishedGhosts();
         StepWarning();
         // SELF-PEACE POWER UP? -> TURN OFF SYSTEM
@@ -395,6 +408,8 @@ public class HallucinationSystem : MonoBehaviour
         if (!ghostPrefab || !player || !player.isActiveAndEnabled || Time.time < nextSpawn)
             return;
         int cap = Intensity < 0.5f ? 1 : Mathf.Clamp(maxAlive, 1, 3);
+        if (swarmMarkers != null)
+            cap = Mathf.Min(swarmCap, 1 + Mathf.FloorToInt((Time.time - swarmStart) * (swarmCap - 1) / rampDuration));
         if (ghosts.Count >= cap || (avoidReversal && (ControlReversalZone.Busy || player.controlsInverted)))
             return;
         if (avoidReversal)
@@ -402,7 +417,10 @@ public class HallucinationSystem : MonoBehaviour
                 if (ghost && ghost.ReversalPending)
                     return;
         nextSpawn = Time.time + 0.25f;
-        TrySpawn();
+        if (swarmMarkers == null)
+            TrySpawn();
+        else
+            TrySwarmSpawn();
     }
 
     void TrySpawn()
@@ -414,28 +432,90 @@ public class HallucinationSystem : MonoBehaviour
             float offset = Random.Range(minimumDistance, nearbyRange);
             Vector2 position = origin + Vector2.right * side * offset;
             side = -side;
-            RaycastHit2D floor = Physics2D.Raycast(position + Vector2.up, Vector2.down, 9f, LayerMask.GetMask("ground"));
-            if (!floor.collider || floor.collider.isTrigger || floor.normal.y < .7f)
-                continue;
-            position.y = floor.point.y + .04f;
-            if (!SpotClear(position))
-                continue;
-            FakeEnemy ghost = Instantiate(ghostPrefab, position, Quaternion.identity, transform);
-            ghosts.Add(ghost);
-            ghost.OnGhostHit.AddListener(GhostHitPlayer);
-            ghost.OnFakeEnemyHit.AddListener(ReportGhostHit);
-            ghost.OnFakeEnemyDied.AddListener(ReportGhostDeath);
-            OnFakeEnemySpawned?.Invoke();
-            nextSpawn = Time.time + Mathf.Lerp(slowInterval, fastInterval, Intensity);
-            return;
+            if (SpawnAt(position))
+            {
+                nextSpawn = Time.time + Mathf.Lerp(slowInterval, fastInterval, Intensity);
+                return;
+            }
         }
+    }
+
+    public void BeginSwarm(Transform[] markers, int cap, float duration, float shortest, float longest)
+    {
+        swarmMarkers = markers;
+        swarmCap = Mathf.Clamp(cap, 1, 4);
+        swarmStart = nextSpawn = nextWindUp = Time.time;
+        rampDuration = Mathf.Max(.1f, duration / 3f);
+        swarmMin = Mathf.Max(1.5f, shortest);
+        swarmMax = Mathf.Max(swarmMin, longest);
+        nextSide = Random.value < .5f ? -1 : 1;
+        swarmSpawnCount = 0;
+    }
+
+    public bool CanStartWindUp()
+    {
+        if (swarmMarkers == null)
+            return true;
+        if (Time.time < nextWindUp)
+            return false;
+        nextWindUp = Time.time + .5f;
+        return true;
+    }
+
+    void TrySwarmSpawn()
+    {
+        foreach (FakeEnemy ghost in ghosts)
+            if (ghost && Vector2.Distance(ghost.transform.position, player.transform.position) < 2f)
+                return;
+
+        if (!SpawnOnSide(nextSide) && !SpawnOnSide(-nextSide))
+            return;
+        swarmSpawnCount++;
+        if (swarmSpawnCount < swarmCap)
+            nextSpawn = swarmStart + rampDuration * swarmSpawnCount / (swarmCap - 1);
+        else
+            nextSpawn = Time.time + Random.Range(swarmMin, swarmMax);
+    }
+
+    bool SpawnOnSide(int side)
+    {
+        int start = Random.Range(0, swarmMarkers.Length);
+        for (int i = 0; i < swarmMarkers.Length; i++)
+        {
+            Transform marker = swarmMarkers[(start + i) % swarmMarkers.Length];
+            if (!marker || (marker.position.x - player.transform.position.x) * side < minimumDistance)
+                continue;
+            if (SpawnAt(marker.position))
+            {
+                nextSide = -side;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool SpawnAt(Vector2 position)
+    {
+        RaycastHit2D floor = Physics2D.Raycast(position + Vector2.up, Vector2.down, 9f, groundMask);
+        if (!floor.collider || floor.collider.isTrigger || floor.normal.y < .7f)
+            return false;
+        position.y = floor.point.y + .04f;
+        if (!SpotClear(position))
+            return false;
+        FakeEnemy ghost = Instantiate(ghostPrefab, position, Quaternion.identity, transform);
+        ghosts.Add(ghost);
+        ghost.OnGhostHit.AddListener(GhostHitPlayer);
+        ghost.OnFakeEnemyHit.AddListener(ReportGhostHit);
+        ghost.OnFakeEnemyDied.AddListener(ReportGhostDeath);
+        OnFakeEnemySpawned?.Invoke();
+        return true;
     }
 
     bool SpotClear(Vector2 position)
     {
         // The prefab's body is 1.8 wide and 3.5 tall, with its pivot at the feet.
         Vector2 center = position + Vector2.up * 1.81f;
-        if (Physics2D.OverlapBox(center, new Vector2(1.85f, 3.5f), 0f, LayerMask.GetMask("ground")))
+        if (Physics2D.OverlapBox(center, new Vector2(1.85f, 3.5f), 0f, groundMask))
             return false;
         Bounds body = new Bounds(center, new Vector3(1.85f, 3.5f, 1f));
         foreach (Collider2D shape in playerShapes)
@@ -448,7 +528,12 @@ public class HallucinationSystem : MonoBehaviour
     }
 
     void ReportGhostHit() { OnFakeEnemyHit?.Invoke(); }
-    void ReportGhostDeath() { OnFakeEnemyDied?.Invoke(); }
+    void ReportGhostDeath()
+    {
+        if (swarmMarkers != null)
+            nextSpawn = Mathf.Max(nextSpawn, Time.time + 1.5f);
+        OnFakeEnemyDied?.Invoke();
+    }
 
     void ClearGhosts(bool immediately)
     {
@@ -470,6 +555,7 @@ public class HallucinationSystem : MonoBehaviour
 
     public void ResetState()
     {
+        swarmMarkers = null;
         FlashbackTriggered flashback = FindObjectOfType<FlashbackTriggered>();
         if (flashback) flashback.ResetState();
         ControlReversalZone.ResetAllZones();
@@ -487,6 +573,7 @@ public class HallucinationSystem : MonoBehaviour
 
     public void EndFlashback(float priorSanity)
     {
+        swarmMarkers = null;
         CancelSurge();
         ClearGhosts(false);
         SetSanity(priorSanity);
