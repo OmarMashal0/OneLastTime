@@ -14,6 +14,10 @@ public class FakeEnemy : Enemy, IDamageable
     [SerializeField] float ghostDamage = 2f;
     [SerializeField] int minHealthLeft = 1;
 
+    [Header("Ghost look")]
+    [SerializeField, Range(0f, 1f), Tooltip("How solid the vision looks. 1 is the original sprite; lower lets the room show through it.")]
+    float opacity = .45f;
+
     [Header("Attack timing (seconds)")]
     [SerializeField] float windUp = .5f;
     [SerializeField] float active = .15f;
@@ -46,6 +50,18 @@ public class FakeEnemy : Enemy, IDamageable
     [SerializeField, Range(0f, 1f), Tooltip("Chance that the next attack is the control reversal instead of a sword swing.")]
     float controlReversalChance = .35f;
 
+    [Header("Control reversal hallucination")]
+    [SerializeField, Tooltip("Found in the scene when left empty.")] HallucinationSystem hallucinations;
+    [SerializeField] bool invertControls = true;
+    [SerializeField, Tooltip("Seconds Ryu's left and right stay swapped after the gesture.")]
+    float invertedControlTime = 3f;
+    [SerializeField, Tooltip("Seconds after the gesture before the hallucination starts to fade in.")]
+    float hallucinationDelay = .6f;
+    [SerializeField] float hallucinationFadeIn = 1.5f;
+    [SerializeField] float hallucinationHold = 3f;
+    [SerializeField] float hallucinationFadeOut = 2f;
+    [SerializeField, Range(0f, 1f)] float hallucinationIntensity = .75f;
+
     [Header("Events")]
     public UnityEvent<int> OnGhostHit;
     public UnityEvent OnDissolved;
@@ -59,14 +75,18 @@ public class FakeEnemy : Enemy, IDamageable
     enum AttackKind { Sword, ControlReversal }
 
     Animator anim;
+    SpriteRenderer sprite;
     Rigidbody2D player;
+    PlayerMovement playerMovement;
     Collider2D[] playerShapes;
     Vector2 spawn;
     Vector3 spawnScale;
     string movementPose;
     bool ready, awake, struck, attacking;
+    bool controlsInvertedByGhost;
     AttackKind attackKind;
     float attackClipLength = 1f;
+    float invertedUntil;
     float wakeAt, dissolveAt, nextAttack, stuckSince;
     int lastHit;
 
@@ -80,6 +100,7 @@ public class FakeEnemy : Enemy, IDamageable
     {
         RB = GetComponent<Rigidbody2D>();
         anim = GetComponent<Animator>();
+        sprite = GetComponent<SpriteRenderer>();
         PlayerMovement movement = FindObjectOfType<PlayerMovement>();
         if (!RB || !anim || !hitbox || !hurtbox || !movement || !movement.TryGetComponent(out player))
         {
@@ -87,6 +108,9 @@ public class FakeEnemy : Enemy, IDamageable
             enabled = false;
             return;
         }
+        playerMovement = movement;
+        if (!hallucinations)
+            hallucinations = FindObjectOfType<HallucinationSystem>();
         playerShapes = player.GetComponentsInChildren<Collider2D>();
         spawn = RB.position;
         spawnScale = transform.localScale;
@@ -107,6 +131,8 @@ public class FakeEnemy : Enemy, IDamageable
     {
         if (!ready)
             return;
+
+        StepControlReversal();
 
         // Vanishes a moment after the hit that dissolved it.
         if (CurrentHealth <= 0)
@@ -163,6 +189,17 @@ public class FakeEnemy : Enemy, IDamageable
         anim.speed = 1f;
         StateMachine.Initialize(IdleState);
         anim.Update(0f);
+        ApplyOpacity();
+    }
+
+    // The ghost is a vision, so it keeps the ghost look instead of the solid enemy sprite.
+    void ApplyOpacity()
+    {
+        if (!sprite)
+            return;
+        Color colour = sprite.color;
+        colour.a = opacity;
+        sprite.color = colour;
     }
 
     public override void CheckEntry()
@@ -292,6 +329,7 @@ public class FakeEnemy : Enemy, IDamageable
             // The reversal is a gesture, not a strike: no sword hitbox and no ghost damage.
             PlayAttackSegment(reversalStrikePose, reversalEndPose);
             OnControlReversalAttack?.Invoke();
+            BeginReversalEffect();
             return;
         }
 
@@ -340,6 +378,43 @@ public class FakeEnemy : Enemy, IDamageable
         nextAttack = Time.time + attackCooldown;
     }
 
+    // The gesture swaps Ryu's controls and starts the hallucination surge after its delay.
+    void BeginReversalEffect()
+    {
+        if (hallucinations)
+            hallucinations.Surge(hallucinationIntensity, hallucinationDelay, hallucinationFadeIn, hallucinationHold, hallucinationFadeOut);
+
+        if (invertControls && playerMovement)
+        {
+            playerMovement.controlsInverted = true;
+            controlsInvertedByGhost = true;
+            invertedUntil = Time.time + Mathf.Max(.1f, invertedControlTime);
+        }
+    }
+
+    void StepControlReversal()
+    {
+        if (controlsInvertedByGhost && Time.time >= invertedUntil)
+            RestoreControls();
+    }
+
+    void RestoreControls()
+    {
+        if (!controlsInvertedByGhost)
+            return;
+        controlsInvertedByGhost = false;
+        if (playerMovement)
+            playerMovement.controlsInverted = false;
+    }
+
+    // Drops the hallucination and the control swap without waiting for their timers.
+    void EndReversalEffect()
+    {
+        if (hallucinations)
+            hallucinations.EndSurge(hallucinationFadeOut);
+        RestoreControls();
+    }
+
     AttackKind ChooseAttack()
     {
         if (!allowControlReversal || controlReversalChance <= 0f)
@@ -355,6 +430,7 @@ public class FakeEnemy : Enemy, IDamageable
 
         attacking = false;
         CloseHitbox();
+        EndReversalEffect();
         anim.speed = 1f;
         movementPose = "";
         StateMachine.ChangeState(IdleState);
@@ -407,6 +483,7 @@ public class FakeEnemy : Enemy, IDamageable
     {
         CurrentHealth = 0f;
         attacking = false;
+        EndReversalEffect();
         anim.speed = 1f;
         StopWalking();
         CloseHitbox();
@@ -442,5 +519,6 @@ public class FakeEnemy : Enemy, IDamageable
     {
         if (hitbox)
             hitbox.enabled = false;
+        EndReversalEffect();
     }
 }
