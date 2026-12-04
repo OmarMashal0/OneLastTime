@@ -42,7 +42,7 @@ public class EnemyAttackState : EnemyState
             enemy.CheckHit();
         else
             enemy.CloseHitbox();
-        if (enemy.InCombatStance)
+        if (enemy.InCombatStance || elapsed >= swingLength)
         {
             recovering = true;
             elapsed = 0f;

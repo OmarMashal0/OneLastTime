@@ -12,6 +12,9 @@ public class Reina : Enemy, IDamageable
     public UnityEvent OnFightStarted;
     public UnityEvent OnFightReset;
     [SerializeField] float reach = 3f;
+    [SerializeField, Tooltip("Attack range as the gap between her collider edge and Ryu's collider edge. Must stay above the stop distance.")] float attackRange = 0.25f;
+    [SerializeField, Tooltip("Gap between the colliders where she stops walking. Must stay below the attack range by about one walk step.")] float stopDistance = 0.05f;
+    [SerializeField, Tooltip("Seconds she may stand out of range without attacking before she attacks anyway.")] float stuckLimit = 2f;
     [SerializeField] float damage = 10f;
     [SerializeField] float windUp = 0.6f;
     [SerializeField] float recovery = 0.8f;
@@ -37,7 +40,7 @@ public class Reina : Enemy, IDamageable
     Vector3 initialScale;
     Color tint;
     bool pierceNext, hit, ready;
-    float staggerUntil, immuneUntil, flashUntil;
+    float staggerUntil, immuneUntil, flashUntil, stuckSince;
     int lastHit, attackID;
     float Left => arenaLeft ? arenaLeft.position.x : spawn.x - 20f;
     float Right => arenaRight ? arenaRight.position.x : spawn.x + 14f;
@@ -102,6 +105,7 @@ public class Reina : Enemy, IDamageable
         hurtbox.enabled = false;
         drawing = false;
         nextAttack = 0;
+        stuckSince = Time.time;
         previousPlayerPosition = player.position;
         foreach (Collider2D shape in playerShapes)
             if (!shape.isTrigger)
@@ -174,21 +178,32 @@ public class Reina : Enemy, IDamageable
     public void DecideMovement()
     {
         FacePlayer();
-        float distance = Mathf.Abs(player.position.x - RB.position.x);
-        if (distance <= reach && Time.time >= nextAttack)
+        float gap = GapToPlayer();
+        if (gap <= attackRange && Time.time >= nextAttack)
         {
             StateMachine.ChangeState(AttackState);
             return;
         }
-        float step = 0;
-        if (distance > reach)
-            step = Mathf.Min(distance - reach, walkSpeed * Time.fixedDeltaTime);
-        else if (distance < reach - 0.65f)
-            step = -Mathf.Min(reach - 0.65f - distance, walkSpeed * 0.4f * Time.fixedDeltaTime);
-        MoveInArena(step * Mathf.Sign(player.position.x - RB.position.x));
+        float step = 0f;
+        if (gap > stopDistance)
+            step = Mathf.Min(gap - stopDistance, walkSpeed * Time.fixedDeltaTime) * Mathf.Sign(player.position.x - RB.position.x);
+        float moved = MoveInArena(step);
+        if (moved != 0f || gap <= attackRange)
+            stuckSince = Time.time;
+        else if (Time.time - stuckSince >= stuckLimit)
+            StateMachine.ChangeState(AttackState);
     }
 
-    void MoveInArena(float step)
+    float GapToPlayer()
+    {
+        float otherHalf = 0f;
+        foreach (Collider2D shape in playerShapes)
+            if (!shape.isTrigger)
+                otherHalf = Mathf.Max(otherHalf, shape.bounds.extents.x);
+        return Mathf.Max(0f, Mathf.Abs(player.position.x - RB.position.x) - solid.bounds.extents.x - otherHalf);
+    }
+
+    float MoveInArena(float step)
     {
         float nextX = RB.position.x + step;
         Vector2 foot = new Vector2(nextX + Mathf.Sign(step) * solid.bounds.extents.x, solid.bounds.min.y + 0.2f);
@@ -201,6 +216,7 @@ public class Reina : Enemy, IDamageable
             PlayPose(pose);
         if (step != 0)
             anim.speed = Mathf.Abs(speed) / 9.86f;
+        return step;
     }
 
     public void FinishRecovery()
@@ -229,10 +245,12 @@ public class Reina : Enemy, IDamageable
         movementPose = pose;
         anim.Play(pose, 0, 0.15f);
         anim.Update(0);
+        // Read the swing length while the clip still runs at speed 1, then freeze on the wind-up frame.
+        float swing = anim.GetCurrentAnimatorStateInfo(0).length * 0.85f;
         anim.speed = 0;
         attackID = DamageInfo.NewAttackID();
         hit = false;
-        return anim.GetCurrentAnimatorStateInfo(0).length * 0.85f;
+        return Mathf.Max(0.4f, swing);
     }
 
     public void ReleaseAttack()
