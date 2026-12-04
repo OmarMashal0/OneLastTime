@@ -30,18 +30,33 @@ public class FakeEnemy : Enemy, IDamageable
     [SerializeField] float roamRange = 8f;
     [SerializeField] bool spriteFacesRight = true;
 
+    [Header("Attack animation (normalised clip time)")]
+    [SerializeField, Range(0f, 1f), Tooltip("Sword attacks: frame held during the wind-up, where the strike starts and where the swing ends.")]
+    float swordWindUpPose = .40f;
+    [SerializeField, Range(0f, 1f)] float swordStrikePose = .62f;
+    [SerializeField, Range(0f, 1f)] float swordEndPose = .97f;
+    [SerializeField, Range(0f, 1f), Tooltip("Control reversal: frame held during the wind-up, where the gesture starts and where it settles.")]
+    float reversalWindUpPose = .25f;
+    [SerializeField, Range(0f, 1f)] float reversalStrikePose = .50f;
+    [SerializeField, Range(0f, 1f)] float reversalEndPose = .90f;
+
+    [Header("Attack choice")]
+    [SerializeField, Tooltip("Lets the ghost pick the control reversal gesture as one of its attacks.")]
+    bool allowControlReversal = true;
+    [SerializeField, Range(0f, 1f), Tooltip("Chance that the next attack is the control reversal instead of a sword swing.")]
+    float controlReversalChance = .35f;
+
     [Header("Events")]
     public UnityEvent<int> OnGhostHit;
     public UnityEvent OnDissolved;
+    public UnityEvent OnControlReversalAttack;
 
     const string IdlePose = "FakeEnemy_idle";
     const string RunPose = "FakeEnemy_run";
     const string AttackPose = "FakeEnemy_attack";
+    const string ReversalPose = "FakeEnemy_ControlReversal";
 
-    // Seconds into the attack clip where the arm is raised, strikes and finishes.
-    const float WindUpPose = .40f;
-    const float StrikePose = .62f;
-    const float EndPose = .97f;
+    enum AttackKind { Sword, ControlReversal }
 
     Animator anim;
     Rigidbody2D player;
@@ -49,9 +64,14 @@ public class FakeEnemy : Enemy, IDamageable
     Vector2 spawn;
     Vector3 spawnScale;
     string movementPose;
-    bool ready, awake, struck;
+    bool ready, awake, struck, attacking;
+    AttackKind attackKind;
+    float attackClipLength = 1f;
     float wakeAt, dissolveAt, nextAttack, stuckSince;
     int lastHit;
+
+    string CurrentAttackPose => attackKind == AttackKind.ControlReversal ? ReversalPose : AttackPose;
+    float CurrentWindUpPose => attackKind == AttackKind.ControlReversal ? reversalWindUpPose : swordWindUpPose;
 
     public override float WindUp => Mathf.Max(.4f, windUp);
     public override float Recovery => recovery;
@@ -105,6 +125,9 @@ public class FakeEnemy : Enemy, IDamageable
 
         if (!player.gameObject.activeInHierarchy)
         {
+            // Ryu died or respawned mid-swing. Release the frozen attack instead of leaving
+            // the Animator parked on a sword frame for the rest of the scene.
+            CancelAttack();
             StopWalking();
             return;
         }
@@ -129,6 +152,7 @@ public class FakeEnemy : Enemy, IDamageable
         hitbox.enabled = false;
         hurtbox.enabled = true;
         struck = false;
+        attacking = false;
         movementPose = "";
         nextAttack = 0f;
         stuckSince = Time.time;
@@ -143,6 +167,9 @@ public class FakeEnemy : Enemy, IDamageable
 
     public override void CheckEntry()
     {
+        // Stay idle while Ryu cannot be chased, so an aborted attack never turns into a walk to a corpse.
+        if (!player.gameObject.activeInHierarchy)
+            return;
         if (Vector2.Distance(player.position, RB.position) <= detectRange)
             StateMachine.ChangeState(ChaseState);
     }
@@ -244,22 +271,59 @@ public class FakeEnemy : Enemy, IDamageable
     {
         StopWalking();
         FacePlayer();
-        movementPose = AttackPose;
-        anim.speed = 1f;
-        anim.Play(AttackPose, 0, WindUpPose);
-        anim.Update(0f);
-        anim.speed = 0f;
         struck = false;
-        return Mathf.Max(.1f, active) * 2f;
+        hitbox.enabled = false;
+        attackKind = ChooseAttack();
+        attacking = true;
+        movementPose = CurrentAttackPose;
+        anim.speed = 1f;
+        anim.Play(CurrentAttackPose, 0, CurrentWindUpPose);
+        anim.Update(0f);
+        attackClipLength = Mathf.Max(.001f, anim.GetCurrentAnimatorStateInfo(0).length);
+        // Hold the raised frame until the gameplay wind-up timer releases the swing.
+        anim.speed = 0f;
+        return SwingWindow();
     }
 
     public override void ReleaseAttack()
     {
-        // Run the rest of the clip at the speed that fills the active window.
-        float remaining = anim.GetCurrentAnimatorStateInfo(0).length * (EndPose - StrikePose);
-        anim.speed = remaining / (Mathf.Max(.1f, active) * 2f);
-        anim.Play(AttackPose, 0, StrikePose);
+        if (attackKind == AttackKind.ControlReversal)
+        {
+            // The reversal is a gesture, not a strike: no sword hitbox and no ghost damage.
+            PlayAttackSegment(reversalStrikePose, reversalEndPose);
+            OnControlReversalAttack?.Invoke();
+            return;
+        }
+
+        PlayAttackSegment(swordStrikePose, swordEndPose);
         hitbox.enabled = true;
+    }
+
+    // Runs the next slice of the attack clip over the gameplay swing window.
+    void PlayAttackSegment(float from, float to)
+    {
+        float length = Mathf.Max(.001f, (to - from) * attackClipLength);
+        anim.speed = length / SwingWindow();
+        anim.Play(CurrentAttackPose, 0, from);
+    }
+
+    float SwingWindow()
+    {
+        return Mathf.Max(.1f, active) * 2f;
+    }
+
+    public override void BeginRecovery()
+    {
+        if (!attacking)
+            return;
+
+        CloseHitbox();
+        // Ease through the clip's closing frames for the whole recovery instead of letting the
+        // clip loop back into the wind-up, which read as the ghost being stuck mid-swing.
+        float from = attackKind == AttackKind.ControlReversal ? reversalEndPose : swordEndPose;
+        float tail = Mathf.Max(.001f, (1f - from) * attackClipLength);
+        anim.speed = tail / Mathf.Max(.05f, Recovery);
+        anim.Play(CurrentAttackPose, 0, from);
     }
 
     public override void CloseHitbox()
@@ -269,7 +333,31 @@ public class FakeEnemy : Enemy, IDamageable
 
     public override void FinishRecovery()
     {
+        attacking = false;
+        anim.speed = 1f;
+        // Clear the cached pose so the next idle or run pose is always played.
+        movementPose = "";
         nextAttack = Time.time + attackCooldown;
+    }
+
+    AttackKind ChooseAttack()
+    {
+        if (!allowControlReversal || controlReversalChance <= 0f)
+            return AttackKind.Sword;
+        return Random.value < controlReversalChance ? AttackKind.ControlReversal : AttackKind.Sword;
+    }
+
+    // Drops an in-flight attack without finishing it: used when Ryu leaves the fight mid-swing.
+    void CancelAttack()
+    {
+        if (!attacking)
+            return;
+
+        attacking = false;
+        CloseHitbox();
+        anim.speed = 1f;
+        movementPose = "";
+        StateMachine.ChangeState(IdleState);
     }
 
     void OnTriggerEnter2D(Collider2D other)
@@ -318,6 +406,8 @@ public class FakeEnemy : Enemy, IDamageable
     public override void Die()
     {
         CurrentHealth = 0f;
+        attacking = false;
+        anim.speed = 1f;
         StopWalking();
         CloseHitbox();
         hurtbox.enabled = false;

@@ -27,6 +27,8 @@ public class Enemy : MonoBehaviour, IDamageable_Rewritten, IEnemyMoveable
     public virtual void DecideMovement() { }
     public virtual float PrepareAttack() => 0f;
     public virtual void ReleaseAttack() { }
+    // Called once when the swing ends and the recovery timer starts.
+    public virtual void BeginRecovery() { }
     public virtual void CloseHitbox() { }
     public virtual void CheckHit() { }
     public virtual void FinishRecovery() { }
