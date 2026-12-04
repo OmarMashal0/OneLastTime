@@ -218,28 +218,11 @@ MonoBehaviour:
   swordWindUpPose: 0.4
   swordStrikePose: 0.62
   swordEndPose: 0.97
-  reversalWindUpPose: 0.25
-  reversalStrikePose: 0.5
-  reversalEndPose: 0.9
-  allowControlReversal: 1
-  controlReversalChance: 0.444
   hallucinations: {fileID: 0}
-  invertControls: 1
-  reversalWarningPose: 0.35
-  warnBeforeControlsReturn: 1
-  invertedControlTime: 3
-  hallucinationDelay: 0.6
-  hallucinationFadeIn: 1.5
-  hallucinationHold: 3
-  hallucinationFadeOut: 2
-  hallucinationIntensity: 0.75
   OnGhostHit:
     m_PersistentCalls:
       m_Calls: []
   OnDissolved:
-    m_PersistentCalls:
-      m_Calls: []
-  OnControlReversalAttack:
     m_PersistentCalls:
       m_Calls: []
   hitsToKill: 3

@@ -35875,5 +35875,33 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7990627290913740038, guid: 04b18cbcb69db3940a7c1ad5584714d2, type: 3}
+      propertyPath: spawnMarkers.Array.size
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 7990627290913740038, guid: 04b18cbcb69db3940a7c1ad5584714d2, type: 3}
+      propertyPath: spawnMarkers.Array.data[0]
+      value:
+      objectReference: {fileID: 1976500101}
+    - target: {fileID: 7990627290913740038, guid: 04b18cbcb69db3940a7c1ad5584714d2, type: 3}
+      propertyPath: spawnMarkers.Array.data[1]
+      value:
+      objectReference: {fileID: 1976500103}
+    - target: {fileID: 7990627290913740038, guid: 04b18cbcb69db3940a7c1ad5584714d2, type: 3}
+      propertyPath: spawnMarkers.Array.data[2]
+      value:
+      objectReference: {fileID: 1976500105}
+    - target: {fileID: 7990627290913740038, guid: 04b18cbcb69db3940a7c1ad5584714d2, type: 3}
+      propertyPath: spawnMarkers.Array.data[3]
+      value:
+      objectReference: {fileID: 1976500107}
+    - target: {fileID: 7990627290913740038, guid: 04b18cbcb69db3940a7c1ad5584714d2, type: 3}
+      propertyPath: spawnMarkers.Array.data[4]
+      value:
+      objectReference: {fileID: 1976500109}
+    - target: {fileID: 7990627290913740038, guid: 04b18cbcb69db3940a7c1ad5584714d2, type: 3}
+      propertyPath: spawnMarkers.Array.data[5]
+      value:
+      objectReference: {fileID: 1976500111}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 04b18cbcb69db3940a7c1ad5584714d2, type: 3}

@@ -38,37 +38,10 @@ public class FakeEnemy : Enemy, IDamageable
     float swordWindUpPose = .40f;
     [SerializeField, Range(0f, 1f)] float swordStrikePose = .62f;
     [SerializeField, Range(0f, 1f)] float swordEndPose = .97f;
-    [SerializeField, Range(0f, 1f), Tooltip("Control reversal: frame held during the wind-up, where the gesture starts and where it settles.")]
-    float reversalWindUpPose = .25f;
-    [SerializeField, Range(0f, 1f)] float reversalStrikePose = .50f;
-    [SerializeField, Range(0f, 1f)] float reversalEndPose = .90f;
-
-    [Header("Attack choice")]
-    [SerializeField, Tooltip("Lets the ghost pick the control reversal gesture as one of its attacks.")]
-    bool allowControlReversal = true;
-    [SerializeField, Range(0f, 1f), Tooltip("Chance that the next attack is the control reversal instead of a sword swing.")]
-    float controlReversalChance = .35f;
-
-    [Header("Control reversal hallucination")]
     [SerializeField, Tooltip("Found in the scene when left empty.")] HallucinationSystem hallucinations;
-    [SerializeField] bool invertControls = true;
-    [SerializeField, Range(0f, 1f), Tooltip("How far into the gesture the warning sign appears, as a fraction of its lead-in. 0 shows it the instant the gesture starts.")]
-    float reversalWarningPose = .35f;
-    [SerializeField, Tooltip("Shows the same sign again just before Ryu's controls come back.")]
-    bool warnBeforeControlsReturn = true;
-    [SerializeField, Tooltip("Seconds Ryu's left and right stay swapped after the gesture.")]
-    float invertedControlTime = 3f;
-    [SerializeField, Tooltip("Seconds after the gesture before the hallucination starts to fade in.")]
-    float hallucinationDelay = .6f;
-    [SerializeField] float hallucinationFadeIn = 1.5f;
-    [SerializeField] float hallucinationHold = 3f;
-    [SerializeField] float hallucinationFadeOut = 2f;
-    [SerializeField, Range(0f, 1f)] float hallucinationIntensity = .75f;
-
     [Header("Events")]
     public UnityEvent<int> OnGhostHit;
     public UnityEvent OnDissolved;
-    public UnityEvent OnControlReversalAttack;
 
     [Header("Appearance and hits")]
     [SerializeField] int hitsToKill = 3;
@@ -78,39 +51,25 @@ public class FakeEnemy : Enemy, IDamageable
     public UnityEvent OnFakeEnemyDied = new UnityEvent();
     Color baseTint;
     float appearedAt, nextHit, flinchUntil, dissolveAlpha;
-    public bool ReversalPending => attacking && attackKind == AttackKind.ControlReversal;
 
     const string IdlePose = "FakeEnemy_idle";
     const string RunPose = "FakeEnemy_run";
     const string AttackPose = "FakeEnemy_attack";
-    const string ReversalPose = "FakeEnemy_ControlReversal";
 
-    enum AttackKind { Sword, ControlReversal }
 
     Animator anim;
     SpriteRenderer sprite;
     Rigidbody2D player;
-    PlayerMovement playerMovement;
     Collider2D[] playerShapes;
     Vector2 spawn;
     Vector3 spawnScale;
     string movementPose;
     bool ready, awake, struck, attacking;
-    bool controlsInvertedByGhost, ownsSurge;
-    AttackKind attackKind;
     float attackClipLength = 1f;
-    float reversalWindUp;   // length of the gesture's animated lead-in, so the swing starts on the strike frame
-    float invertedUntil;
-    float reversalWarningAt, swapAt;
-    bool reversalWarningAsked, swapPending, returnWarned;
     float wakeAt, dissolveAt, nextAttack, stuckSince;
     int lastHit;
 
-    string CurrentAttackPose => attackKind == AttackKind.ControlReversal ? ReversalPose : AttackPose;
-    float CurrentWindUpPose => attackKind == AttackKind.ControlReversal ? reversalWindUpPose : swordWindUpPose;
-
-    // A reversal plays its gesture at natural speed and holds Ryu's attention for that lead-in.
-    public override float WindUp => reversalWindUp > 0f ? reversalWindUp : Mathf.Max(.4f, windUp);
+    public override float WindUp => Mathf.Max(.4f, windUp);
     public override float Recovery => recovery;
 
     void Start()
@@ -125,7 +84,6 @@ public class FakeEnemy : Enemy, IDamageable
             enabled = false;
             return;
         }
-        playerMovement = movement;
         if (!hallucinations)
             hallucinations = FindObjectOfType<HallucinationSystem>();
         playerShapes = player.GetComponentsInChildren<Collider2D>();
@@ -150,7 +108,6 @@ public class FakeEnemy : Enemy, IDamageable
         if (!ready)
             return;
 
-        StepReversal();
         ApplyOpacity();
 
         // Vanishes a moment after the hit that dissolved it.
@@ -194,9 +151,6 @@ public class FakeEnemy : Enemy, IDamageable
         if (!ready)
             return;
 
-        RestoreControls();
-        if (hallucinations)
-            hallucinations.EndReversalWarning();
         gameObject.SetActive(true);
         MaxHealth = Mathf.Max(1, hitsToKill);
         appearedAt = Time.time;
@@ -222,9 +176,6 @@ public class FakeEnemy : Enemy, IDamageable
         stuckSince = Time.time;
         lastHit = 0;
         dissolveAt = 0f;
-        reversalWindUp = 0f;
-        reversalWarningAt = swapAt = 0f;
-        reversalWarningAsked = swapPending = returnWarned = false;
         awake = wakeDelay <= 0f;
         wakeAt = awake ? 0f : Time.time + wakeDelay;
         anim.speed = 1f;
@@ -366,25 +317,12 @@ public class FakeEnemy : Enemy, IDamageable
         FacePlayer();
         struck = false;
         hitbox.enabled = false;
-        reversalWindUp = 0f;
-        reversalWarningAsked = false;
-        attackKind = ChooseAttack();
         attacking = true;
-        movementPose = CurrentAttackPose;
+        movementPose = AttackPose;
         anim.speed = 1f;
-        // The reversal gesture starts from its first frame; a sword swing still waits on its raised pose.
-        anim.Play(CurrentAttackPose, 0, attackKind == AttackKind.ControlReversal ? 0f : CurrentWindUpPose);
+        anim.Play(AttackPose, 0, swordWindUpPose);
         anim.Update(0f);
         attackClipLength = Mathf.Max(.001f, anim.GetCurrentAnimatorStateInfo(0).length);
-
-        if (attackKind == AttackKind.ControlReversal)
-        {
-            // The ghost gestures first. The sign joins it partway through, and the controls only
-            // swap once the gesture is over and the sign has been read.
-            reversalWindUp = Mathf.Max(.4f, reversalStrikePose * attackClipLength);
-            reversalWarningAt = Time.time + reversalWarningPose * reversalWindUp;
-            return SwingWindow();
-        }
 
         // Hold the raised frame until the gameplay wind-up timer releases the swing.
         anim.speed = 0f;
@@ -393,17 +331,6 @@ public class FakeEnemy : Enemy, IDamageable
 
     public override void ReleaseAttack()
     {
-        if (attackKind == AttackKind.ControlReversal)
-        {
-            // The reversal is a gesture, not a strike: no sword hitbox and no ghost damage.
-            PlayAttackSegment(reversalStrikePose, reversalEndPose);
-            OnControlReversalAttack?.Invoke();
-            // The swap waits for the animation to finish and the warning sign to drop.
-            swapAt = Time.time + SwingWindow();
-            swapPending = true;
-            return;
-        }
-
         PlayAttackSegment(swordStrikePose, swordEndPose);
         hitbox.enabled = true;
     }
@@ -413,7 +340,7 @@ public class FakeEnemy : Enemy, IDamageable
     {
         float length = Mathf.Max(.001f, (to - from) * attackClipLength);
         anim.speed = length / SwingWindow();
-        anim.Play(CurrentAttackPose, 0, from);
+        anim.Play(AttackPose, 0, from);
     }
 
     float SwingWindow()
@@ -429,10 +356,10 @@ public class FakeEnemy : Enemy, IDamageable
         CloseHitbox();
         // Ease through the clip's closing frames for the whole recovery instead of letting the
         // clip loop back into the wind-up, which read as the ghost being stuck mid-swing.
-        float from = attackKind == AttackKind.ControlReversal ? reversalEndPose : swordEndPose;
+        float from = swordEndPose;
         float tail = Mathf.Max(.001f, (1f - from) * attackClipLength);
         anim.speed = tail / Mathf.Max(.05f, Recovery);
-        anim.Play(CurrentAttackPose, 0, from);
+        anim.Play(AttackPose, 0, from);
     }
 
     public override void CloseHitbox()
@@ -443,98 +370,10 @@ public class FakeEnemy : Enemy, IDamageable
     public override void FinishRecovery()
     {
         attacking = false;
-        reversalWindUp = 0f;
         anim.speed = 1f;
         // Clear the cached pose so the next idle or run pose is always played.
         movementPose = "";
         nextAttack = Time.time + attackCooldown;
-    }
-
-    // The gesture swaps Ryu's controls and starts the hallucination surge after its delay.
-    void BeginReversalEffect()
-    {
-        ownsSurge = hallucinations && hallucinations.isActiveAndEnabled;
-        if (ownsSurge)
-            hallucinations.Surge(hallucinationIntensity, hallucinationDelay, hallucinationFadeIn, hallucinationHold, hallucinationFadeOut);
-
-        if (invertControls && playerMovement)
-        {
-            if (!controlsInvertedByGhost)
-                ControlReversalZone.GhostReversal(playerMovement, true);
-            controlsInvertedByGhost = true;
-            returnWarned = false;
-            invertedUntil = Time.time + Mathf.Max(.1f, invertedControlTime);
-            // Long enough that the closing warning still fits before the controls come back.
-            if (hallucinations)
-                invertedUntil = Mathf.Max(invertedUntil, Time.time + hallucinations.WarningDuration);
-        }
-    }
-
-    // Runs every frame: raises the sign during the gesture, swaps the controls once the gesture
-    // and the sign are both done, then warns again before handing the controls back.
-    void StepReversal()
-    {
-        if (attacking && attackKind == AttackKind.ControlReversal && !reversalWarningAsked && Time.time >= reversalWarningAt)
-        {
-            reversalWarningAsked = true;
-            RequestWarning();
-        }
-
-        if (swapPending && Time.time >= swapAt && !WarningShowing)
-        {
-            swapPending = false;
-            BeginReversalEffect();
-        }
-
-        if (!controlsInvertedByGhost)
-            return;
-
-        if (warnBeforeControlsReturn && !returnWarned && Time.time >= invertedUntil - WarningDuration && Time.time < invertedUntil)
-        {
-            returnWarned = true;
-            RequestWarning();
-        }
-
-        if (Time.time >= invertedUntil)
-            RestoreControls();
-    }
-
-    float WarningDuration => hallucinations ? hallucinations.WarningDuration : 0f;
-    bool WarningShowing => hallucinations && hallucinations.ReversalWarningShowing;
-
-    void RequestWarning()
-    {
-        if (hallucinations && hallucinations.isActiveAndEnabled)
-            hallucinations.BeginReversalWarning();
-    }
-
-    void RestoreControls()
-    {
-        if (!controlsInvertedByGhost)
-            return;
-        controlsInvertedByGhost = false;
-        if (playerMovement)
-            ControlReversalZone.GhostReversal(playerMovement, false);
-    }
-
-    // Drops the hallucination and the control swap without waiting for their timers.
-    void EndReversalEffect()
-    {
-        if (hallucinations)
-            hallucinations.EndReversalWarning();
-        reversalWindUp = 0f;
-        reversalWarningAsked = swapPending = returnWarned = false;
-        if (ownsSurge && hallucinations && hallucinations.isActiveAndEnabled)
-            hallucinations.EndSurge(hallucinationFadeOut);
-        ownsSurge = false;
-        RestoreControls();
-    }
-
-    AttackKind ChooseAttack()
-    {
-        if (!allowControlReversal || ControlReversalZone.Busy || playerMovement.controlsInverted || controlReversalChance <= 0f)
-            return AttackKind.Sword;
-        return Random.value < controlReversalChance ? AttackKind.ControlReversal : AttackKind.Sword;
     }
 
     // Drops an in-flight attack without finishing it: used when Ryu leaves the fight mid-swing.
@@ -545,7 +384,6 @@ public class FakeEnemy : Enemy, IDamageable
 
         attacking = false;
         CloseHitbox();
-        EndReversalEffect();
         anim.speed = 1f;
         movementPose = "";
         StateMachine.ChangeState(IdleState);
@@ -637,7 +475,6 @@ public class FakeEnemy : Enemy, IDamageable
         dissolveAlpha = sprite.color.a;
         CurrentHealth = 0f;
         attacking = false;
-        EndReversalEffect();
         anim.speed = 1f;
         StopWalking();
         CloseHitbox();
@@ -678,6 +515,5 @@ public class FakeEnemy : Enemy, IDamageable
             hitbox.enabled = false;
         if (hurtbox)
             hurtbox.enabled = false;
-        EndReversalEffect();
     }
 }

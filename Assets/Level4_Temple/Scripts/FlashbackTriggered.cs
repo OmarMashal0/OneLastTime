@@ -30,7 +30,7 @@ public class FlashbackTriggered : MonoBehaviour
     PlayerMovement player;
     HallucinationSystem system;
     Vector2 previous;
-    float until, originalSanity;
+    float until;
     bool oldFlashback, oldBackground, ready;
 
     void Start()
@@ -91,7 +91,6 @@ public class FlashbackTriggered : MonoBehaviour
     void StartWarning()
     {
         phase = Phase.Warning;
-        originalSanity = system.Sanity;
         until = Time.time + warningDuration;
         flashbackEffects.SetStrength(.35f);
         OnFlashbackStarted?.Invoke();
@@ -125,7 +124,7 @@ public class FlashbackTriggered : MonoBehaviour
     void FadeOut()
     {
         if (phase == Phase.Playing)
-            system.EndFlashback(originalSanity);
+            system.EndFlashback();
         phase = Phase.Fading;
         flashbackEffects.Stop();
     }
@@ -143,7 +142,7 @@ public class FlashbackTriggered : MonoBehaviour
         if (!ready)
             return;
         if (phase == Phase.Playing)
-            system.EndFlashback(originalSanity);
+            system.EndFlashback();
         if (phase == Phase.Warning || phase == Phase.Playing || phase == Phase.Fading)
             Finish();
         flashbackEffects.SnapTo(0f);

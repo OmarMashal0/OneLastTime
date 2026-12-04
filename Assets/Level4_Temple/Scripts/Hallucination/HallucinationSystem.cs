@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
@@ -70,9 +69,9 @@ public class HallucinationSystem : MonoBehaviour
     [SerializeField] float ghostSanityLoss = 5f, parryGain = 3f, checkpointGain = 15f;
 
     [Header("Control reversal warning")]
-    [SerializeField, Tooltip("WarningSign prefab. Shown above Ryu while a ghost prepares its control reversal.")]
+    [SerializeField, Tooltip("WarningSign prefab. Shown above Ryu before the zone reverses movement.")]
     GameObject warningPrefab;
-    [SerializeField, Min(.1f), Tooltip("Seconds the sign stays up. The ghost holds its wind-up for exactly this long, so the reversal lands as the sign disappears.")]
+    [SerializeField, Min(.1f), Tooltip("Default warning time when starting reversal without a zone.")]
     float warningDuration = .9f;
     [SerializeField, Tooltip("Nudge for the sign, measured up from the top of Ryu's body.")]
     Vector2 warningOffset = new Vector2(0f, .45f);
@@ -82,6 +81,25 @@ public class HallucinationSystem : MonoBehaviour
     public UnityEvent OnAuditoryStarted, OnAuditoryStopped, OnVisualStarted, OnVisualStopped;
     public UnityEvent OnFakeEnemySpawned, OnFakeEnemyHit, OnFakeEnemyDied, OnGhostHit;
     readonly List<FakeEnemy> ghosts = new List<FakeEnemy>();
+    [SerializeField] Transform[] spawnMarkers;
+    [SerializeField] float ghostHitFloor = 45f;
+    [SerializeField] EnemyCombat[] templeGuards;
+    [SerializeField] float guardSanityLoss = 5f;
+    public UnityEvent OnControlReversalCue = new UnityEvent(), OnControlsReversed = new UnityEvent(), OnControlsRestored = new UnityEvent();
+    int reversalSources;
+    bool warnedMarkers;
+    ControlReversalZone[] zones;
+    public bool IsControlsReversed => player && player.controlsInverted;
+    public int AliveGhosts
+    {
+        get
+        {
+            int alive = 0;
+            foreach (FakeEnemy ghost in ghosts)
+                if (ghost && ghost.CurrentHealth > 0) alive++;
+            return alive;
+        }
+    }
     Transform[] swarmMarkers;
     int swarmCap, nextSide, groundMask, swarmSpawnCount;
     float rampDuration, swarmStart, swarmMin, swarmMax, nextWindUp;
@@ -94,13 +112,11 @@ public class HallucinationSystem : MonoBehaviour
     float originalPriority;
     bool originalGlobal;
 
-    float sanity;
+    [SerializeField, Range(0f, 100f)] float sanity;
     float visualWeight;
     float auditoryWeight;
-    float surgeWeight;
     bool auditoryOn, visualOn, poweredDown;
     VolumeProfile runtimeProfile;
-    Coroutine surge;
 
     public float Sanity => sanity;
     public bool AuditoryActive => auditoryOn;
@@ -121,6 +137,10 @@ public class HallucinationSystem : MonoBehaviour
             originalPriority = effectsVolume.priority;
             originalGlobal = effectsVolume.isGlobal;
         }
+        zones = FindObjectsOfType<ControlReversalZone>();
+        if (templeGuards != null)
+            foreach (EnemyCombat guard in templeGuards)
+                if (guard) guard.OnDied.AddListener(GuardDefeated);
         EnsureVolume();
         groundMask = LayerMask.GetMask("ground");
         player = FindObjectOfType<PlayerMovement>();
@@ -141,6 +161,10 @@ public class HallucinationSystem : MonoBehaviour
 
     void OnDestroy()
     {
+        ClearReversal();
+        if (templeGuards != null)
+            foreach (EnemyCombat guard in templeGuards)
+                if (guard) guard.OnDied.RemoveListener(GuardDefeated);
         if (reina)
             reina.OnDefeated.RemoveListener(OnReinaDefeated);
         if (runtimeProfile)
@@ -162,6 +186,7 @@ public class HallucinationSystem : MonoBehaviour
         }
         RemoveFinishedGhosts();
         StepWarning();
+        sanity = poweredDown ? 100f : Mathf.Clamp(sanity, 0f, 100f);
         // SELF-PEACE POWER UP? -> TURN OFF SYSTEM
         if (poweredDown)
         {
@@ -197,7 +222,7 @@ public class HallucinationSystem : MonoBehaviour
     {
         float step = transitionDuration <= 0f ? 1f : Time.deltaTime / transitionDuration;
 
-        visualWeight = Mathf.MoveTowards(visualWeight, Mathf.Max(visualTarget, surgeWeight), step);
+        visualWeight = Mathf.MoveTowards(visualWeight, visualTarget, step);
         auditoryWeight = Mathf.MoveTowards(auditoryWeight, auditoryTarget, step);
 
         if (effectsVolume)
@@ -292,9 +317,8 @@ public class HallucinationSystem : MonoBehaviour
         if (!on)
             return;
 
+        ClearReversal();
         sanity = 100f;
-        StopSurge();
-        surgeWeight = 0f;
         if (auditoryOn)
             SetAuditory(false);
         if (visualOn)
@@ -314,8 +338,8 @@ public class HallucinationSystem : MonoBehaviour
 
     public void ReduceSanityFromGhostHit()
     {
-        if (sanity > 50f)
-            SetSanity(Mathf.Max(50f, sanity - ghostSanityLoss));
+        if (sanity > ghostHitFloor)
+            SetSanity(Mathf.Max(ghostHitFloor, sanity - ghostSanityLoss));
     }
 
     void GhostHitPlayer(int damage)
@@ -324,12 +348,8 @@ public class HallucinationSystem : MonoBehaviour
         OnGhostHit?.Invoke();
     }
 
-    // The ghost calls this the moment it starts winding up the control reversal gesture. The
-    // sign stays up for warningDuration and FakeEnemy holds its wind-up for that same length,
-    // so the swap lands exactly when the sign disappears. Returns false when nothing was shown.
     public float WarningDuration => Mathf.Max(.1f, warningDuration);
 
-    public bool ReversalWarningShowing => warningSign != null;
 
     public bool BeginReversalWarning()
     {
@@ -410,12 +430,8 @@ public class HallucinationSystem : MonoBehaviour
         int cap = Intensity < 0.5f ? 1 : Mathf.Clamp(maxAlive, 1, 3);
         if (swarmMarkers != null)
             cap = Mathf.Min(swarmCap, 1 + Mathf.FloorToInt((Time.time - swarmStart) * (swarmCap - 1) / rampDuration));
-        if (ghosts.Count >= cap || (avoidReversal && (ControlReversalZone.Busy || player.controlsInverted)))
+        if (ghosts.Count >= cap || (avoidReversal && (reversalSources > 0 || IsControlsReversed)))
             return;
-        if (avoidReversal)
-            foreach (FakeEnemy ghost in ghosts)
-                if (ghost && ghost.ReversalPending)
-                    return;
         nextSpawn = Time.time + 0.25f;
         if (swarmMarkers == null)
             TrySpawn();
@@ -425,19 +441,83 @@ public class HallucinationSystem : MonoBehaviour
 
     void TrySpawn()
     {
-        Vector2 origin = player.transform.position;
-        int side = Random.value < .5f ? -1 : 1;
-        for (int i = 0; i < 8; i++)
+        bool nearby = false;
+        if (spawnMarkers != null && spawnMarkers.Length > 0)
         {
-            float offset = Random.Range(minimumDistance, nearbyRange);
-            Vector2 position = origin + Vector2.right * side * offset;
-            side = -side;
-            if (SpawnAt(position))
+            int start = Random.Range(0, spawnMarkers.Length);
+            for (int i = 0; i < spawnMarkers.Length; i++)
             {
+                Transform point = spawnMarkers[(start + i) % spawnMarkers.Length];
+                if (!point || Vector2.Distance(player.transform.position, point.position) > nearbyRange)
+                    continue;
+                nearby = true;
+                if (Mathf.Abs(point.position.x - player.transform.position.x) < minimumDistance || !SpawnAt(point.position))
+                    continue;
                 nextSpawn = Time.time + Mathf.Lerp(slowInterval, fastInterval, Intensity);
                 return;
             }
         }
+        if (!nearby && !warnedMarkers)
+        {
+            warnedMarkers = true;
+            Debug.LogWarning("No nearby hallucination spawn marker in this area.", this);
+        }
+    }
+
+    void GuardDefeated()
+    {
+        AddSanity(-guardSanityLoss);
+    }
+
+    public void StartControlReversal()
+    {
+        BeginZoneCue(WarningDuration);
+    }
+
+    public void BeginZoneCue(float seconds)
+    {
+        if (poweredDown || !isActiveAndEnabled) return;
+        reversalSources++;
+        if (reversalSources != 1 || IsControlsReversed) return;
+        BeginReversalWarning();
+        warningHideAt = Time.time + Mathf.Max(.01f, seconds);
+        OnControlReversalCue?.Invoke();
+    }
+
+    public void StopControlReversal()
+    {
+        reversalSources = Mathf.Max(0, reversalSources - 1);
+    }
+
+    void LateUpdate()
+    {
+        if (reversalSources == 0)
+        {
+            if (warningSign || IsControlsReversed) RestoreControls();
+            return;
+        }
+        if (!player || !player.isActiveAndEnabled || Time.timeScale == 0 || IsControlsReversed || Time.time < warningHideAt)
+            return;
+        player.controlsInverted = true;
+        TriggerScriptedEvent();
+        OnControlsReversed?.Invoke();
+    }
+
+    void RestoreControls()
+    {
+        EndReversalWarning();
+        if (!IsControlsReversed) return;
+        player.controlsInverted = false;
+        OnControlsRestored?.Invoke();
+    }
+
+    void ClearReversal()
+    {
+        if (zones != null)
+            foreach (ControlReversalZone zone in zones)
+                if (zone) zone.ResetZone();
+        reversalSources = 0;
+        RestoreControls();
     }
 
     public void BeginSwarm(Transform[] markers, int cap, float duration, float shortest, float longest)
@@ -558,10 +638,9 @@ public class HallucinationSystem : MonoBehaviour
         swarmMarkers = null;
         FlashbackTriggered flashback = FindObjectOfType<FlashbackTriggered>();
         if (flashback) flashback.ResetState();
-        ControlReversalZone.ResetAllZones();
+        ClearReversal();
         EndReversalWarning();
         ClearGhosts(true);
-        CancelSurge();
         poweredDown = false;
         sanity = savedCheckpoint ? checkpointSanity : startingSanity;
         if (visualOn) SetVisual(false);
@@ -571,12 +650,12 @@ public class HallucinationSystem : MonoBehaviour
         if (auditorySource) auditorySource.volume = 0f;
     }
 
-    public void EndFlashback(float priorSanity)
+    public void EndFlashback()
     {
         swarmMarkers = null;
-        CancelSurge();
         ClearGhosts(false);
-        SetSanity(priorSanity);
+        TriggerScriptedEvent();
+        nextSpawn = Time.time + fastInterval;
         StepThresholds();
     }
 
@@ -601,75 +680,6 @@ public class HallucinationSystem : MonoBehaviour
         effectsVolume.weight = originalWeight;
         effectsVolume.priority = originalPriority;
         effectsVolume.isGlobal = originalGlobal;
-    }
-
-    // A one-off push used by the ghost's control reversal gesture. The strength is layered
-    // over the sanity-driven look instead of replacing it, so a state change mid-gesture
-    // cannot fight the surge.
-    public void Surge(float intensity, float delay, float fadeIn, float hold, float fadeOut)
-    {
-        if (poweredDown)
-            return;
-
-        StopSurge();
-        surge = StartCoroutine(SurgeRoutine(Mathf.Clamp01(intensity), delay, fadeIn, hold, fadeOut));
-    }
-
-    // The attack ended early, or the ghost vanished: ease the surge back out now.
-    public void EndSurge(float fadeOut)
-    {
-        if (surge == null)
-            return;
-
-        surge = null;
-        StopAllCoroutines();
-        surge = StartCoroutine(FadeSurge(surgeWeight, 0f, fadeOut));
-    }
-
-    public void CancelSurge()
-    {
-        StopSurge();
-        surgeWeight = 0f;
-    }
-
-    void StopSurge()
-    {
-        if (surge != null)
-        {
-            StopAllCoroutines();
-            surge = null;
-        }
-    }
-
-    IEnumerator SurgeRoutine(float intensity, float delay, float fadeIn, float hold, float fadeOut)
-    {
-        surgeWeight = 0f;
-        if (delay > 0f)
-            yield return new WaitForSeconds(delay);
-
-        yield return FadeSurge(0f, intensity, fadeIn);
-
-        if (hold > 0f)
-            yield return new WaitForSeconds(hold);
-
-        yield return FadeSurge(surgeWeight, 0f, fadeOut);
-        surge = null;
-    }
-
-    IEnumerator FadeSurge(float from, float to, float seconds)
-    {
-        if (seconds <= 0f)
-        {
-            surgeWeight = to;
-            yield break;
-        }
-
-        for (float elapsed = 0f; elapsed < seconds; elapsed += Time.deltaTime)
-        {
-            surgeWeight = Mathf.Lerp(from, to, elapsed / seconds);
-            yield return null;
-        }
-        surgeWeight = to;
     }
 
     void EnsureAuditorySource()
@@ -735,3 +745,24 @@ public class HallucinationSystem : MonoBehaviour
         runtimeProfile = profile;
     }
 }
+
+#if UNITY_EDITOR
+[UnityEditor.CustomEditor(typeof(HallucinationSystem))]
+class HallucinationSystemInspector : UnityEditor.Editor
+{
+    public override void OnInspectorGUI()
+    {
+        DrawDefaultInspector();
+        if (!Application.isPlaying) return;
+        HallucinationSystem system = (HallucinationSystem)target;
+        using (new UnityEditor.EditorGUI.DisabledScope(true))
+        {
+            UnityEditor.EditorGUILayout.Toggle("Auditory active", system.AuditoryActive);
+            UnityEditor.EditorGUILayout.Toggle("Visual active", system.VisualActive);
+            UnityEditor.EditorGUILayout.IntField("Living ghosts", system.AliveGhosts);
+        }
+    }
+
+    public override bool RequiresConstantRepaint() => Application.isPlaying;
+}
+#endif

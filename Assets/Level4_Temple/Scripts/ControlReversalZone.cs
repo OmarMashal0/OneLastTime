@@ -1,208 +1,92 @@
 using UnityEngine;
 using UnityEngine.Events;
 
-// Reverses Ryu's left and right while he stands inside this trigger.
-// A cue plays first; leaving the zone, or switching it off, always gives the controls back.
 public class ControlReversalZone : MonoBehaviour
 {
-    [Header("Cue")]
     [SerializeField] Animator cueAnimator;
     [SerializeField] AnimationClip cueClip;
     [SerializeField] float cueDuration = 1.5f;
-    [SerializeField] float maxReverseTime;
-
-    [Header("Events")]
-    public UnityEvent OnCueStarted;
-    public UnityEvent OnReversed;
-    public UnityEvent OnRestored;
-
-    // Shared by every zone, so walking from one zone into the next never flips the controls back for a frame.
-    static int zonesInside;
-    static bool reversalUnlocked;
-    static int ghostOwners, zoneOwners;
-    public static bool Busy => zonesInside > 0 || ghostOwners > 0;
-
-    public static void GhostReversal(PlayerMovement target, bool on)
-    {
-        ghostOwners += on ? 1 : -1;
-        ghostOwners = Mathf.Max(0, ghostOwners);
-        target.controlsInverted = ghostOwners + zoneOwners > 0;
-    }
+    public UnityEvent OnCueStarted, OnReversed, OnRestored;
 
     BoxCollider2D zone;
     PlayerMovement player;
-    bool inside, cuePlaying, reversed;
-    float cueTimer, reverseTimer;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetSharedState()
-    {
-        zonesInside = ghostOwners = zoneOwners = 0;
-        reversalUnlocked = false;
-    }
+    HallucinationSystem system;
+    Vector2 previous;
+    bool inside;
 
     void Start()
     {
         zone = GetComponent<BoxCollider2D>();
         player = FindObjectOfType<PlayerMovement>();
-        if (!zone || !zone.isTrigger || !player)
+        system = FindObjectOfType<HallucinationSystem>();
+        if (!zone || !zone.isTrigger || !player || !system)
         {
-            Debug.LogWarning("ControlReversalZone needs a trigger BoxCollider2D and Ryu's PlayerMovement.", this);
+            Debug.LogWarning("Reversal zone needs a trigger, player and hallucination system.", this);
             enabled = false;
+            return;
         }
+        previous = player.transform.position;
     }
 
     void Update()
     {
-        StepZone();
-    }
-
-    void StepZone()
-    {
-        if (!player)
+        if (!player || !system || !system.isActiveAndEnabled || system.PoweredDown || !player.isActiveAndEnabled)
+        {
+            ResetZone();
             return;
-
-        bool occupied = player.isActiveAndEnabled && zone.OverlapPoint(player.transform.position);
-        if (occupied && !inside)
+        }
+        if (Time.timeScale == 0f)
+            return;
+        Vector2 position = player.transform.position;
+        bool occupied = zone.OverlapPoint(position);
+        if (!inside && (occupied || Crossed(position)))
             EnterZone();
-        if (!occupied && inside)
-            LeaveZone();
-
-        // Timers use scaled time, so they pause with the game and resume with it.
-        if (cuePlaying)
-        {
-            cueTimer += Time.deltaTime;
-            if (cueTimer >= CueLength())
-                BeginReversed();
-        }
-
-        if (!reversed || maxReverseTime <= 0f)
-            return;
-
-        reverseTimer += Time.deltaTime;
-        if (reverseTimer >= maxReverseTime)
-        {
-            RestoreControls();
-            reversalUnlocked = zoneOwners > 0;
-        }
+        if (inside && !occupied)
+            ResetZone();
+        previous = position;
     }
 
-    void LateUpdate()
+    bool Crossed(Vector2 position)
     {
-        if (zonesInside == 0)
-            reversalUnlocked = false;
+        Vector2 travel = position - previous;
+        if (travel == Vector2.zero) return false;
+        Vector3 origin = new Vector3(previous.x, previous.y, zone.bounds.center.z);
+        return zone.bounds.IntersectRay(new Ray(origin, travel), out float distance) && distance <= travel.magnitude;
     }
 
     void EnterZone()
     {
-        if (inside)
-            return;
-
         inside = true;
-        zonesInside++;
-
-        if (reversed)
-            return;
-        if (reversalUnlocked)
-        {
-            BeginReversed();
-            return;
-        }
-        if (!cuePlaying)
-            StartCue();
-    }
-
-    void LeaveZone()
-    {
-        if (!inside)
-            return;
-
-        inside = false;
-        zonesInside = Mathf.Max(0, zonesInside - 1);
-
-        // Left before the cue ended: cancel it, so the controls never reverse.
-        if (!reversed)
-            cuePlaying = false;
-
-        RestoreControls();
-    }
-
-    void StartCue()
-    {
-        cuePlaying = true;
-        cueTimer = 0f;
+        system.BeginZoneCue(cueClip ? cueClip.length : cueDuration);
+        if (system.IsControlsReversed) return;
         if (cueAnimator && cueClip)
+        {
+            cueAnimator.enabled = true;
             cueAnimator.Play(cueClip.name, 0, 0f);
+        }
         OnCueStarted?.Invoke();
+        system.OnControlsReversed.AddListener(NotifyReversed);
     }
 
-    float CueLength()
+    void NotifyReversed()
     {
-        return cueClip ? cueClip.length : cueDuration;
-    }
-
-    void BeginReversed()
-    {
-        if (reversed)
-            return;
-
-        reversed = true;
-        zoneOwners++;
-        reversalUnlocked = true;
-        cuePlaying = false;
-        cueTimer = 0f;
-        reverseTimer = 0f;
-        player.controlsInverted = true;
         OnReversed?.Invoke();
     }
 
-    void RestoreControls()
-    {
-        bool wasReversed = reversed;
-
-        cuePlaying = false;
-        reversed = false;
-        if (wasReversed)
-            zoneOwners--;
-        cueTimer = 0f;
-        reverseTimer = 0f;
-
-        if (player)
-            player.controlsInverted = ghostOwners + zoneOwners > 0;
-
-        if (wasReversed)
-            OnRestored?.Invoke();
-    }
-
-    [ContextMenu("Reset Zone")]
     public void ResetZone()
     {
-        if (inside)
-        {
-            inside = false;
-            zonesInside = Mathf.Max(0, zonesInside - 1);
-        }
-        RestoreControls();
-    }
-
-    // Call this from the respawn code once it exists: it clears every zone and the controls at once.
-    public static void ResetAllZones()
-    {
-        reversalUnlocked = false;
-        ControlReversalZone[] zones = FindObjectsOfType<ControlReversalZone>();
-        for (int i = 0; i < zones.Length; i++)
-            zones[i].ResetZone();
+        if (player) previous = player.transform.position;
+        if (!inside) return;
+        inside = false;
+        if (cueAnimator && cueClip) cueAnimator.enabled = false;
+        if (!system) return;
+        system.OnControlsReversed.RemoveListener(NotifyReversed);
+        if (system.IsControlsReversed) OnRestored?.Invoke();
+        system.StopControlReversal();
     }
 
     void OnDisable()
     {
-        LeaveZone();
-        if (zonesInside == 0)
-            reversalUnlocked = false;
-    }
-
-    void OnDestroy()
-    {
-        LeaveZone();
+        ResetZone();
     }
 }
