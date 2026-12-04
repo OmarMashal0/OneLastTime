@@ -23,16 +23,18 @@ namespace OneLastTime.Interaction
         [SerializeField] private float zoomDuration = 0.5f;
 
         [Header("Dialogue Content")]
-        [TextArea(2, 3)]
-        [SerializeField] private string[] dialogueSteps = new string[]
+        [Tooltip("The spoken line, one entry per word. Each word appears when the voice says it.")]
+        [SerializeField] private string[] lineWords = new string[]
         {
-            "\"One..",
-            "\"One.. more..",
-            "\"One.. more.. word...",
-            "\"One.. more.. word... one more word about my family...",
-            "\"One.. more.. word... one more word about my family... <color=#FF2A2A><size=125%><b>LAST.</b></size></color>\""
+            "One", "more", "word", "about", "my", "family...",
+            "and", "it", "will", "be", "your", "<color=#FF2A2A><size=125%><b>LAST</b></size></color>."
         };
-        [SerializeField] private float[] stepPauses = new float[] { 0.35f, 0.35f, 0.65f, 0.45f, 1.6f };
+        [Tooltip("Second in the voice clip where each word is spoken.")]
+        [SerializeField] private float[] wordTimes = new float[]
+        {
+            0.24f, 0.48f, 0.88f, 1.2f, 1.52f, 2.0f, 2.88f, 3.12f, 3.48f, 3.68f, 4.0f, 4.76f
+        };
+        [SerializeField] private AudioClip lineVoice;
 
         [Header("Replacement")]
         [SerializeField] private GameObject scaredNpcPrefab;
@@ -160,11 +162,9 @@ namespace OneLastTime.Interaction
             }
 
             // hide background speech bubbles
-            var proxBubble = GetComponent<NPCProximityBubble>();
-            if (proxBubble != null)
-            {
-                proxBubble.StopAndDisablePermanently();
-            }
+            // every villager goes quiet the moment Ryu speaks up
+            foreach (var bubble in FindObjectsOfType<NPCProximityBubble>())
+                bubble.StopAndDisablePermanently();
 
             if (speechBubbles != null)
             {
@@ -209,20 +209,10 @@ namespace OneLastTime.Interaction
 
             yield return new WaitForSeconds(0.3f);
 
-            // type out dialogue line
-            string[] steps = (dialogueSteps != null && dialogueSteps.Length > 0) ? dialogueSteps : new string[]
-            {
-                "\"One..",
-                "\"One.. more..",
-                "\"One.. more.. word...",
-                "\"One.. more.. word... one more word about my family...",
-                "\"One.. more.. word... one more word about my family... <color=#FF2A2A><size=125%><b>LAST.</b></size></color>\""
-            };
-            float[] pauses = (stepPauses != null && stepPauses.Length > 0) ? stepPauses : new float[] { 0.35f, 0.35f, 0.65f, 0.45f, 1.6f };
-
+            // the line appears word by word, in time with the voice
             if (overlay != null)
             {
-                yield return overlay.PlayWordByWord(steps, pauses, null);
+                yield return overlay.PlaySyncedLine(lineWords, wordTimes, lineVoice);
             }
             else
             {

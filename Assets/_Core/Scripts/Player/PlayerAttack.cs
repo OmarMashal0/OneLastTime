@@ -184,12 +184,11 @@ namespace OneLastTime.Player
             attacksUnlocked = true;
         }
 
-        internal IEnumerator PlayParrySlash(System.Action<float> approach, System.Action cut)
+        internal IEnumerator PlayParrySlash(System.Action<float> approach, System.Action cut, float step = 0.075f)
         {
             Sprite[] frames = GetGroundAttackFrames(0);
             int frameCount = frames != null ? frames.Length : 0;
             int cutFrame = Mathf.Clamp(GetGroundHitFrame(0), 0, frameCount);
-            const float step = 0.075f;
 
             bool resumeAnimator = anim != null && anim.enabled;
             if (resumeAnimator) anim.enabled = false;

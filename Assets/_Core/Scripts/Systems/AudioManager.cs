@@ -9,7 +9,7 @@ namespace OneLastTime.Systems
         DoorOpen, Lever, GateRise, ButtonPress, DrawerOpen, KeyPickup,
         PiecePickup, PiecePlace, PotteryShatter, BarricadeHit, BarricadeBreak,
         WallHit, WallBreak, GuardAlert,
-        Footstep, GuardWake, Hide, RaccoonChirp, FloorSlide, BarsRaise
+        Footstep, GuardWake, Hide, RaccoonChirp, FloorSlide, BarsRaise, Climb
     }
 
     public class AudioManager : MonoBehaviour
@@ -58,6 +58,28 @@ namespace OneLastTime.Systems
             Instance = this;
             transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
+        }
+
+        // fades the music out and clears the clip, so the next scene's track starts fresh
+        public void StopMusic()
+        {
+            if (musicSource == null) return;
+            if (musicFade != null) StopCoroutine(musicFade);
+            musicFade = StartCoroutine(FadeOutAndStop());
+        }
+
+        private IEnumerator FadeOutAndStop()
+        {
+            float start = musicSource.volume;
+            const float duration = 0.6f;
+            for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+            {
+                musicSource.volume = Mathf.Lerp(start, 0f, t / duration);
+                yield return null;
+            }
+            musicSource.Stop();
+            musicSource.clip = null;
+            musicFade = null;
         }
 
         public void PlayMusic(AudioClip clip)

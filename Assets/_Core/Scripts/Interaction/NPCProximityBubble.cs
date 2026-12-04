@@ -13,7 +13,11 @@ namespace OneLastTime.Interaction
         [SerializeField] private AudioClip[] bubbleVoices;
         [Range(0f, 1f)]
         [SerializeField] private float voiceVolume = 0.9f;
+        [Tooltip("Full volume within this distance, silent beyond Silent Distance.")]
+        [SerializeField] private float fullVolumeDistance = 4f;
+        [SerializeField] private float silentDistance = 12f;
         private AudioSource voiceSource;
+        private Transform player;
 
         [Header("Timing")]
         [SerializeField] private float delayBetweenBubbles = 0.8f;
@@ -96,7 +100,9 @@ namespace OneLastTime.Interaction
                 voiceSource.playOnAwake = false;
                 voiceSource.spatialBlend = 0f;
             }
-            voiceSource.PlayOneShot(bubbleVoices[index], voiceVolume * OneLastTime.UI.GameMenu.VoiceVolume);
+            voiceSource.clip = bubbleVoices[index];
+            voiceSource.volume = voiceVolume * OneLastTime.UI.GameMenu.VoiceVolume;
+            voiceSource.Play();
             return bubbleVoices[index].length;
         }
 
@@ -118,6 +124,7 @@ namespace OneLastTime.Interaction
 
         public void HideAllBubbles()
         {
+            if (voiceSource != null) voiceSource.Stop();
             var overlay = ConfrontationOverlay.Instance;
             if (overlay != null)
             {
@@ -142,6 +149,20 @@ namespace OneLastTime.Interaction
                 overlay.HideAdvanceButton(this);
                 overlay.HideAmbientSubtitle(this);
             }
+        }
+
+        void Update()
+        {
+            if (voiceSource == null || !voiceSource.isPlaying) return;
+            if (player == null)
+            {
+                var movement = FindObjectOfType<PlayerMovement>();
+                if (movement == null) return;
+                player = movement.transform;
+            }
+            float distance = Vector2.Distance(player.position, transform.position);
+            float nearness = 1f - Mathf.InverseLerp(fullVolumeDistance, silentDistance, distance);
+            voiceSource.volume = voiceVolume * OneLastTime.UI.GameMenu.VoiceVolume * nearness * nearness;
         }
 
         bool IsPlayer(Collider2D other)

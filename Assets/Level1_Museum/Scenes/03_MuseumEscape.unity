@@ -1137,9 +1137,8 @@ MonoBehaviour:
   interactionPrompt: {fileID: 202074340}
   promptView: {fileID: 202074344}
   interactDistance: 3.5
-  dialogueText: My katana... locked behind glass. The key must be somewhere in this
-    museum.
-  hasKeyDialogue: The lock gives way. Come back to me, old friend.
+  dialogueText: My katana... behind glass. I need the key.
+  hasKeyDialogue: Come back to me, old friend.
   dialogueDuration: 2.8
   hasInspectedOnce: 0
   katanaRestored: 0
@@ -1148,6 +1147,9 @@ MonoBehaviour:
   bulletCutSound: {fileID: 8300000, guid: 731acc26f03f4f51807ecd16403e9835, type: 3}
   parryWindow: 1.2
   parryCheckpoint: {fileID: 6000000002}
+  parrySlowMotion: 0.12
+  cutFrameTime: 0.17
+  swordRestoredMusic: {fileID: 8300000, guid: b58b13cdc437a5f4daf5bdc5420b5fad, type: 3}
   zoomedOrthoSize: 4.4
   normalOrthoSize: 5
   zoomDuration: 0.4
@@ -3875,12 +3877,10 @@ MonoBehaviour:
   interactionPrompt: {fileID: 865774030}
   promptView: {fileID: 865774034}
   interactDistance: 3.5
-  inspectDialogue: Two pieces are missing... and something is hidden behind this
-    frame.
-  wrongPieceDialogue: No... this piece belongs to a different painting.
-  clanDiscoveryDialogue: This is my clan's crest! The last missing piece... it's
-    the fragment I've kept in my pocket all these years.
-  completedDialogue: There. My clan's crest is whole again.
+  inspectDialogue: Two pieces missing... something's behind this frame.
+  wrongPieceDialogue: No... wrong painting.
+  clanDiscoveryDialogue: My clan's crest... the piece I kept all these years.
+  completedDialogue: The crest is whole again.
   dialogueDuration: 3.2
   zoomedOrthoSize: 3.95
   normalOrthoSize: 5
@@ -6568,8 +6568,8 @@ MonoBehaviour:
   interactionPrompt: {fileID: 0}
   promptView: {fileID: 0}
   interactDistance: 2.8
-  lockedDialogue: Locked tight. The painting above must be the key to opening it.
-  openDialogue: It's empty now. I already took the key.
+  lockedDialogue: Locked. The painting above must open it.
+  openDialogue: Empty. I already took the key.
   dialogueDuration: 2.8
 --- !u!4 &1669439627 stripped
 Transform:
@@ -7695,8 +7695,30 @@ MonoBehaviour:
   wordFinalClimaxClip: {fileID: 8300000, guid: 8ecd8ee351b8f3043aad5cd0e38b4bad, type: 3}
   dialogueCanvas: {fileID: 786116515}
   voiceLines:
-  - text: '"One.. more.. word... one more word about my family... <color=#FF2A2A><size=125%><b>LAST.</b></size></color>"'
-    clip: {fileID: 8300000, guid: 4128ff5f9c3f248409775c7553aba991, type: 3}
+  - text: My katana... behind glass. I need the key.
+    clip: {fileID: 8300000, guid: 99ef6a1c6b1430c45a18a009593f475b, type: 3}
+  - text: Come back to me, old friend.
+    clip: {fileID: 8300000, guid: d8a0c2e5052e47e4fa5e129e39220cd4, type: 3}
+  - text: Two pieces missing... something's behind this frame.
+    clip: {fileID: 8300000, guid: 01add534be61d1744969864ddbfe2469, type: 3}
+  - text: No... wrong painting.
+    clip: {fileID: 8300000, guid: a4dbe8ca206f62544b4a83503742fcdc, type: 3}
+  - text: My clan's crest... the piece I kept all these years.
+    clip: {fileID: 8300000, guid: bf62136f96ac73049ae29a7ddb9bc681, type: 3}
+  - text: The crest is whole again.
+    clip: {fileID: 8300000, guid: cd1db7fc6cc55e54682961b4fe5d0d2c, type: 3}
+  - text: One piece still missing.
+    clip: {fileID: 8300000, guid: f21f620d7f5a68441bb36c5c4d8de693, type: 3}
+  - text: This doesn't belong here.
+    clip: {fileID: 8300000, guid: c5c32b803e414df45b9c63a9a806dbc5, type: 3}
+  - text: Already took this one.
+    clip: {fileID: 8300000, guid: bd544d805afe7844195c17fa481c575b, type: 3}
+  - text: Hands full. Put the other piece back first.
+    clip: {fileID: 8300000, guid: c95f931b4e185f2468ae1b2e4c149c05, type: 3}
+  - text: Locked. The painting above must open it.
+    clip: {fileID: 8300000, guid: ef7aa24c7f057f545b2364b713f44cfa, type: 3}
+  - text: Empty. I already took the key.
+    clip: {fileID: 8300000, guid: 61326b866de67c74895b2d76f220eb55, type: 3}
   voiceVolume: 1
 --- !u!82 &2021690571
 AudioSource:
@@ -14007,13 +14029,16 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: 340ba3c1685f86b46bd698792cffc73c, type: 3}
     - {fileID: 8300000, guid: adcd89aaffaba1844ab7a5c1c7f1883b, type: 3}
-    volume: 0.15473858
+    volume: 0.4
     pitch: 1
   - id: 3
     clips:
-    - {fileID: 8300000, guid: 7a9d6ef6f2822cb43b5f62e36dac2f89, type: 3}
-    - {fileID: 8300000, guid: 1dc8a788fadb7ae419c202f5f88b9f58, type: 3}
-    volume: 0.6
+    - {fileID: 8300000, guid: 41cd848161a6c1442b007836bce70bec, type: 3}
+    - {fileID: 8300000, guid: a04fbe11b0c73fe45aaa77a2b56b1bea, type: 3}
+    - {fileID: 8300000, guid: 8b163ce2b1fd981479b4def499486e36, type: 3}
+    - {fileID: 8300000, guid: 8a82bc8a58a18b34f9a28c5787278201, type: 3}
+    - {fileID: 8300000, guid: ed03ec323fbbf1749bec4076c7e3771d, type: 3}
+    volume: 0.7
     pitch: 1
   - id: 4
     clips:
@@ -14109,7 +14134,7 @@ MonoBehaviour:
   - id: 23
     clips:
     - {fileID: 8300000, guid: 545440c41452a1b42b478377883fb74d, type: 3}
-    volume: 0.2289979
+    volume: 0.6
     pitch: 1
   - id: 24
     clips:
@@ -14125,6 +14150,11 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: 02ade9e13a42a574b8bab689403ce91b, type: 3}
     volume: 0.65854806
+    pitch: 1
+  - id: 27
+    clips:
+    - {fileID: 8300000, guid: 816a4fe23c0f19a488550d025be50740, type: 3}
+    volume: 0.9
     pitch: 1
 --- !u!82 &4900000001
 AudioSource:

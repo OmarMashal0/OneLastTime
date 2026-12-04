@@ -36,6 +36,11 @@ namespace OneLastTime.Interaction
         [SerializeField] private AudioClip bulletCutSound;
         [SerializeField, Range(0.8f, 2f)] private float parryWindow = 1.2f;
         [SerializeField] private Checkpoint parryCheckpoint;
+        [SerializeField, Range(0.05f, 0.5f)] private float parrySlowMotion = 0.12f;
+        [SerializeField, Range(0.05f, 0.4f)] private float cutFrameTime = 0.17f;   // seconds per frame of Ryu's cut (normal attacks use 0.075)
+
+        [Header("Music")]
+        [SerializeField] private AudioClip swordRestoredMusic;
 
         [Header("Camera Settings")]
         [SerializeField] private float zoomedOrthoSize = 4.4f;
@@ -270,6 +275,7 @@ namespace OneLastTime.Interaction
             var overlay = ConfrontationOverlay.Instance;
             if (overlay != null)
             {
+                overlay.DramaticLetterbox = true;
                 StartCoroutine(overlay.FadeVignette(0.6f, zoomDuration));
                 overlay.ShowDirectSubtitle(hasKeyDialogue);
             }
@@ -322,6 +328,8 @@ namespace OneLastTime.Interaction
             }
 
             katanaRestored = true;
+            yield return KatanaReclaimedMoment(camFollow, overlay);
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayMusic(swordRestoredMusic);
 
             if (targetGuard != null) targetGuard.Surrender();
 
@@ -343,6 +351,20 @@ namespace OneLastTime.Interaction
             }
 
             FreezePlayer(false);
+        }
+
+        // the "he has it" beat: a hit-stop, the blade's ring and a heavy shake
+        IEnumerator KatanaReclaimedMoment(CameraFollow camFollow, ConfrontationOverlay overlay)
+        {
+            float scale = Time.timeScale;
+            Time.timeScale = 0f;
+            var shing = Resources.Load<AudioClip>("Audio/menu_confirm");
+            if (overlay != null && overlay.OverlayAudioSource != null && shing != null)
+                overlay.OverlayAudioSource.PlayOneShot(shing, 1f);
+            yield return new WaitForSecondsRealtime(0.14f);
+            Time.timeScale = scale;
+            if (camFollow != null) StartCoroutine(camFollow.Shake(0.55f, 0.38f));
+            yield return new WaitForSecondsRealtime(0.4f);
         }
 
         IEnumerator StageParry(CameraFollow cameraFollow)
@@ -417,8 +439,8 @@ namespace OneLastTime.Interaction
             previousTimeScale = Time.timeScale;
             previousFixedDeltaTime = Time.fixedDeltaTime;
             parrySlowedTime = true;
-            Time.timeScale = previousTimeScale * 0.22f;
-            Time.fixedDeltaTime = previousFixedDeltaTime * 0.22f;
+            Time.timeScale = previousTimeScale * parrySlowMotion;
+            Time.fixedDeltaTime = previousFixedDeltaTime * parrySlowMotion;
 
             try
             {
@@ -462,21 +484,25 @@ namespace OneLastTime.Interaction
                     if (progress >= 0.66f && !slashSoundPlayed)
                     {
                         slashSoundPlayed = true;
-                        if (audioSource != null && bulletCutSound != null) audioSource.PlayOneShot(bulletCutSound, 0.85f);
+                        if (audioSource != null && bulletCutSound != null) StartCoroutine(PlayCutWithEcho(audioSource));
                     }
                 }, () =>
                 {
                     if (!slashSoundPlayed && audioSource != null && bulletCutSound != null)
                     {
-                        audioSource.PlayOneShot(bulletCutSound, 0.85f);
+                        StartCoroutine(PlayCutWithEcho(audioSource));
                     }
                     parrySucceeded = true;
-                    if (overlay != null) overlay.SliceParryPrompt();
+                    if (overlay != null)
+                    {
+                        overlay.SliceParryPrompt();
+                        overlay.DramaticLetterbox = false;   // katana in hand: the bars snap back
+                    }
                     bullet.enabled = false;
                     tracer.enabled = false;
                     attack.MarkWallCut(cutPoint + Vector3.up * 1.15f, 2.2f);
                     fragments = StartCoroutine(ScatterBulletFragments(upper, lower, pixel, cutPoint, direction, angle));
-                });
+                }, cutFrameTime);
 
                 if (fragments != null) yield return fragments;
             }
@@ -486,6 +512,18 @@ namespace OneLastTime.Interaction
                 Destroy(upper);
                 Destroy(lower);
                 Destroy(pixel);
+            }
+        }
+
+        // the cut rings out and comes back off the museum walls a few times, quieter each time
+        IEnumerator PlayCutWithEcho(AudioSource source)
+        {
+            float[] volumes = { 0.9f, 0.6f, 0.42f, 0.3f, 0.2f, 0.13f, 0.08f };
+            for (int i = 0; i < volumes.Length; i++)
+            {
+                if (source == null) yield break;
+                source.PlayOneShot(bulletCutSound, volumes[i]);
+                yield return new WaitForSecondsRealtime(0.28f);
             }
         }
 
@@ -547,7 +585,10 @@ namespace OneLastTime.Interaction
         void EndParry()
         {
             if (ConfrontationOverlay.Instance != null)
+            {
                 ConfrontationOverlay.Instance.ShowParryPrompt(false);
+                ConfrontationOverlay.Instance.DramaticLetterbox = false;
+            }
             if (parrySlowedTime)
             {
                 Time.timeScale = previousTimeScale;

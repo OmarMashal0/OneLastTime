@@ -924,9 +924,13 @@ MonoBehaviour:
   speechBubbles:
   - {fileID: 510427001}
   - {fileID: 17733401}
-  bubbleVoices: []
+  bubbleVoices:
+  - {fileID: 8300000, guid: 924b79ccfe19ee841b080e3872045c83, type: 3}
+  - {fileID: 8300000, guid: a331a009f22391645953eb521e7dd680, type: 3}
   voiceVolume: 0.9
-  delayBetweenBubbles: 1.6
+  fullVolumeDistance: 4
+  silentDistance: 12
+  delayBetweenBubbles: 0.8
   bubbleHoldDuration: 3.5
   stayActiveOnceTriggered: 1
 --- !u!58 &162434452
@@ -966,18 +970,33 @@ MonoBehaviour:
   zoomedOrthoSize: 6
   normalOrthoSize: 7.2
   zoomDuration: 0.5
-  dialogueSteps:
-  - '"One..'
-  - '"One.. more..'
-  - '"One.. more.. word...'
-  - '"One.. more.. word... one more word about my family...'
-  - '"One.. more.. word... one more word about my family... <color=#FF2A2A><size=125%><b>LAST.</b></size></color>"'
-  stepPauses:
-  - 0.45
-  - 0.45
-  - 0.7
-  - 0.9
-  - 1.8
+  lineWords:
+  - One
+  - more
+  - word
+  - about
+  - my
+  - family...
+  - and
+  - it
+  - will
+  - be
+  - your
+  - <color=#FF2A2A><size=125%><b>LAST</b></size></color>.
+  wordTimes:
+  - 0.24
+  - 0.48
+  - 0.88
+  - 1.2
+  - 1.52
+  - 2
+  - 2.88
+  - 3.12
+  - 3.48
+  - 3.68
+  - 4
+  - 4.76
+  lineVoice: {fileID: 8300000, guid: b680b9b84f079d343a4dd548b0ea26d3, type: 3}
   scaredNpcPrefab: {fileID: 8493706448787475705, guid: 5aedab64a6fe9a340b4b317bab18e030, type: 3}
   scaredNpcScale: {x: 0.163, y: 0.163, z: 1}
 --- !u!114 &162434454
@@ -1570,6 +1589,7 @@ GameObject:
   - component: {fileID: 309335028}
   - component: {fileID: 309335027}
   - component: {fileID: 309335029}
+  - component: {fileID: 309335030}
   m_Layer: 6
   m_Name: Shrine
   m_TagString: Untagged
@@ -1683,6 +1703,18 @@ PolygonCollider2D:
       - {x: -0.8803773, y: -1.0424179}
       - {x: 1.8292185, y: -1.1070148}
       - {x: 1.8034972, y: 0.10574871}
+--- !u!114 &309335030
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 309335026}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8452f2726be4ac69c7528bbdb0e71be, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &322322926
 GameObject:
   m_ObjectHideFlags: 0
@@ -8781,9 +8813,7 @@ MonoBehaviour:
   wordAppearClip: {fileID: 8300000, guid: cbeae746ab9bbbb42a2f12184d1440d6, type: 3}
   wordFinalClimaxClip: {fileID: 8300000, guid: 8ecd8ee351b8f3043aad5cd0e38b4bad, type: 3}
   dialogueCanvas: {fileID: 786116515}
-  voiceLines:
-  - text: '"One.. more.. word... one more word about my family... <color=#FF2A2A><size=125%><b>LAST.</b></size></color>"'
-    clip: {fileID: 8300000, guid: 4128ff5f9c3f248409775c7553aba991, type: 3}
+  voiceLines: []
   voiceVolume: 1
 --- !u!82 &2021690571
 AudioSource:
@@ -9865,9 +9895,12 @@ MonoBehaviour:
     pitch: 1
   - id: 3
     clips:
-    - {fileID: 8300000, guid: 7a9d6ef6f2822cb43b5f62e36dac2f89, type: 3}
-    - {fileID: 8300000, guid: 1dc8a788fadb7ae419c202f5f88b9f58, type: 3}
-    volume: 0.6
+    - {fileID: 8300000, guid: 41cd848161a6c1442b007836bce70bec, type: 3}
+    - {fileID: 8300000, guid: a04fbe11b0c73fe45aaa77a2b56b1bea, type: 3}
+    - {fileID: 8300000, guid: 8b163ce2b1fd981479b4def499486e36, type: 3}
+    - {fileID: 8300000, guid: 8a82bc8a58a18b34f9a28c5787278201, type: 3}
+    - {fileID: 8300000, guid: ed03ec323fbbf1749bec4076c7e3771d, type: 3}
+    volume: 0.7
     pitch: 1
   - id: 4
     clips:
@@ -9963,7 +9996,7 @@ MonoBehaviour:
   - id: 23
     clips:
     - {fileID: 8300000, guid: 545440c41452a1b42b478377883fb74d, type: 3}
-    volume: 0.2289979
+    volume: 0.6
     pitch: 1
   - id: 24
     clips:
@@ -9979,6 +10012,11 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: 02ade9e13a42a574b8bab689403ce91b, type: 3}
     volume: 0.65854806
+    pitch: 1
+  - id: 27
+    clips:
+    - {fileID: 8300000, guid: 816a4fe23c0f19a488550d025be50740, type: 3}
+    volume: 0.9
     pitch: 1
 --- !u!82 &4900000001
 AudioSource:

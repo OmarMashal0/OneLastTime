@@ -7,14 +7,12 @@ using UnityEngine.UI;
 
 namespace OneLastTime.UI
 {
-    // Pause button + music toggle (top right) and the full pause menu:
-    // Continue, Settings (master/music/sfx/voice, display), Controls (rebinding), Reset Sounds, Main Menu.
-    // Everything is built at runtime with pixel-art sprites drawn in the level's lacquer-and-gold style.
+    // Corner buttons (pause, music) and the pause menu: Continue, Settings (sound + display), Controls, Main Menu.
+    // Simple on purpose: a dark panel, a text list and a sword cursor. Works with mouse, W/S/arrows and Enter/Space.
     public class GameMenu : MonoBehaviour
     {
         public static GameMenu Instance { get; private set; }
 
-        // ---- settings ----
         const string MasterKey = "volume_master", MusicKey = "volume_music", SfxKey = "volume_sfx", VoiceKey = "volume_voice";
         const string MusicOnKey = "music_on", VSyncKey = "vsync";
         const float DefaultVolume = 0.8f;
@@ -25,25 +23,27 @@ namespace OneLastTime.UI
         public static float VoiceVolume => PlayerPrefs.GetFloat(VoiceKey, 1f);
         public static bool MusicOn => PlayerPrefs.GetInt(MusicOnKey, 1) == 1;
         public static bool IsPaused => Instance != null && Instance.paused;
+        public static bool OverlayOpen => Instance != null && Instance.overlay != null && Instance.overlay.activeSelf;
 
-        // ---- palette (matches the title card and museum UI) ----
-        static readonly Color32 Lacquer = new Color32(28, 18, 20, 255);
-        static readonly Color32 LacquerLight = new Color32(48, 30, 30, 255);
-        static readonly Color32 Gold = new Color32(229, 168, 35, 255);
-        static readonly Color32 GoldDark = new Color32(140, 92, 22, 255);
-        static readonly Color32 Crimson = new Color32(178, 34, 34, 255);
-        static readonly Color32 Ivory = new Color32(247, 240, 225, 255);
-        static readonly Color32 Clear = new Color32(0, 0, 0, 0);
+        readonly MenuStyle style = MenuStyle.Scroll;
 
-        Sprite panelSprite, buttonSprite, buttonHoverSprite, slotSprite, knobSprite, pauseIcon, musicIcon, musicOffIcon, rowSprite;
-        TMP_FontAsset titleFont;
+        class SliderInfo
+        {
+            public Slider slider;
+            public string key;
+            public float def;
+            public TextMeshProUGUI value;
+        }
 
         RectTransform root;
-        GameObject overlay, mainPage, settingsPage, controlsPage, confirmPage;
-        Image musicIconImage;
-        readonly Dictionary<GameInput.Action, TextMeshProUGUI> keyLabels = new Dictionary<GameInput.Action, TextMeshProUGUI>();
-        readonly List<Slider> sliders = new List<Slider>();
+        GameObject overlay, cornerRoot;
+        RectTransform mainPage, settingsPage, controlsPage, confirmPage, current;
+        Image musicSlash;
+        readonly List<SliderInfo> sliders = new List<SliderInfo>();
+        readonly Dictionary<GameInput.Action, TextMeshProUGUI> keyTexts = new Dictionary<GameInput.Action, TextMeshProUGUI>();
+        readonly Stack<RectTransform> history = new Stack<RectTransform>();
         GameInput.Action? rebinding;
+        int rebindFrame;
         bool paused;
         float timeScaleBeforePause = 1f;
 
@@ -59,15 +59,32 @@ namespace OneLastTime.UI
         void Awake()
         {
             Instance = this;
-            titleFont = Resources.Load<TMP_FontAsset>("Fonts/Cinzel-Bold SDF");
-            BuildSprites();
             Build();
             ApplyAudio();
             QualitySettings.vSyncCount = PlayerPrefs.GetInt(VSyncKey, 1);
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+        }
+
+        void OnDestroy()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
+
+        bool InMainMenuScene => SceneManager.GetActiveScene().buildIndex == 0;
+
+        void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            bool main = scene.buildIndex == 0;
+            if (cornerRoot != null) cornerRoot.SetActive(!main);
+            GameSave.Record(scene);
+            if (main && Systems.AudioManager.Instance != null) Systems.AudioManager.Instance.StopMusic();
+            if (OverlayOpen) CloseOverlay();
         }
 
         void Update()
         {
+            EnsureEventSystem();
             if (rebinding.HasValue)
             {
                 CaptureRebind();
@@ -75,15 +92,16 @@ namespace OneLastTime.UI
             }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
-                if (!paused) SetPaused(true);
-                else if (!mainPage.activeSelf) ShowPage(mainPage);
-                else SetPaused(false);
+                if (OverlayOpen) Back();
+                else if (!InMainMenuScene) SetPaused(true);
             }
-            if (EventSystem.current == null)
-            {
-                var es = new GameObject("Menu Event System", typeof(EventSystem), typeof(StandaloneInputModule));
-                es.transform.SetParent(transform, false);
-            }
+        }
+
+        void EnsureEventSystem()
+        {
+            if (EventSystem.current != null) return;
+            var es = new GameObject("Menu Event System", typeof(EventSystem), typeof(StandaloneInputModule));
+            es.transform.SetParent(transform, false);
         }
 
         // ---------------- audio ----------------
@@ -94,23 +112,18 @@ namespace OneLastTime.UI
             if (Systems.AudioManager.Instance != null) Systems.AudioManager.Instance.RefreshMusicVolume();
         }
 
-        void SetVolume(string key, float value)
-        {
-            PlayerPrefs.SetFloat(key, value);
-            ApplyAudio();
-        }
-
         void ResetSounds()
         {
             foreach (var k in new[] { MasterKey, MusicKey, SfxKey, VoiceKey, MusicOnKey }) PlayerPrefs.DeleteKey(k);
             PlayerPrefs.Save();
-            foreach (var s in sliders) s.SetValueWithoutNotify(DefaultFor(s.name));
-            foreach (var s in sliders) s.onValueChanged.Invoke(s.value);
+            foreach (var s in sliders)
+            {
+                s.slider.SetValueWithoutNotify(s.def);
+                s.value.text = Mathf.RoundToInt(s.def * 100f).ToString();
+            }
             RefreshMusicIcon();
             ApplyAudio();
         }
-
-        static float DefaultFor(string sliderName) => sliderName.StartsWith("Voice") ? 1f : DefaultVolume;
 
         void ToggleMusic()
         {
@@ -122,10 +135,10 @@ namespace OneLastTime.UI
 
         void RefreshMusicIcon()
         {
-            if (musicIconImage != null) musicIconImage.sprite = MusicOn ? musicIcon : musicOffIcon;
+            if (musicSlash != null) musicSlash.enabled = !MusicOn;
         }
 
-        // ---------------- pause flow ----------------
+        // ---------------- open / close / pages ----------------
 
         void SetPaused(bool value)
         {
@@ -137,26 +150,75 @@ namespace OneLastTime.UI
                 timeScaleBeforePause = Time.timeScale > 0f ? Time.timeScale : 1f;
                 Time.timeScale = 0f;
                 AudioListener.pause = true;
-                ShowPage(mainPage);
+                history.Clear();
+                current = null;
+                overlay.SetActive(true);
+                Show(mainPage);
             }
             else
             {
                 Time.timeScale = timeScaleBeforePause;
                 AudioListener.pause = false;
+                overlay.SetActive(false);
             }
-            overlay.SetActive(paused);
         }
 
-        void ShowPage(GameObject page)
+        // used by the main menu's Settings entry
+        public void OpenSettingsFromMainMenu()
         {
-            foreach (var p in new[] { mainPage, settingsPage, controlsPage, confirmPage }) p.SetActive(p == page);
+            history.Clear();
+            current = null;
+            overlay.SetActive(true);
+            Show(settingsPage);
+        }
+
+        void CloseOverlay()
+        {
+            if (paused) SetPaused(false);
+            overlay.SetActive(false);
+            history.Clear();
+        }
+
+        void Open(RectTransform page)
+        {
+            if (current != null) history.Push(current);
+            Show(page);
+        }
+
+        void Back()
+        {
+            if (history.Count > 0) Show(history.Pop());
+            else CloseOverlay();
+        }
+
+        void Show(RectTransform page)
+        {
+            bool underPause = page != mainPage && history.Contains(mainPage);
+            foreach (var p in new[] { mainPage, settingsPage, controlsPage, confirmPage })
+                p.gameObject.SetActive(p == page || (p == mainPage && underPause));
+            var group = mainPage.GetComponent<CanvasGroup>();
+            if (group == null) group = mainPage.gameObject.AddComponent<CanvasGroup>();
+            group.interactable = page == mainPage;
+            group.blocksRaycasts = page == mainPage;
+            // behind a sub page only the dark gradient stays; the pause list and title step aside
+            foreach (Transform child in mainPage)
+                child.gameObject.SetActive(page == mainPage || child.name == "Left Shade");
+            MenuSfx.QuietThisFrame();
+            current = page;
             rebinding = null;
+            overlay.GetComponent<Image>().color = new Color(0.02f, 0.01f, 0.03f, (page == mainPage || underPause) ? 0.3f : 0.74f);
+            RefreshKeyTexts();
+            var first = page.GetComponentInChildren<Selectable>(false);
+            if (first != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(first.gameObject);
         }
 
         void BackToMainMenu()
         {
             SetPaused(false);
+            overlay.SetActive(false);
             Time.timeScale = 1f;
+            AudioListener.pause = false;
+            GameInput.Blocked = false;
             SceneManager.LoadScene(0);
         }
 
@@ -165,42 +227,37 @@ namespace OneLastTime.UI
         void StartRebind(GameInput.Action action)
         {
             rebinding = action;
-            keyLabels[action].text = "PRESS A KEY";
-            keyLabels[action].color = Gold;
+            rebindFrame = Time.frameCount;
+            keyTexts[action].text = "PRESS A KEY";
         }
 
         void CaptureRebind()
         {
-            if (!Input.anyKeyDown) return;
+            if (Time.frameCount <= rebindFrame || !Input.anyKeyDown) return;
             var action = rebinding.Value;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 rebinding = null;
-                RefreshKeyLabels();
+                RefreshKeyTexts();
                 return;
             }
             foreach (KeyCode key in System.Enum.GetValues(typeof(KeyCode)))
             {
-                if (key >= KeyCode.Mouse0 && key <= KeyCode.Mouse6) continue;
-                if (key >= KeyCode.JoystickButton0) continue;
+                if (key == KeyCode.None || (key >= KeyCode.Mouse0 && key <= KeyCode.Mouse6) || key >= KeyCode.JoystickButton0) continue;
                 if (!Input.GetKeyDown(key)) continue;
-                // a key can only do one thing: swap with whatever action already used it
+                // a key does one thing: swap with whichever action used it
                 foreach (var other in GameInput.All)
                     if (other != action && GameInput.Get(other) == key) GameInput.Set(other, GameInput.Get(action));
                 GameInput.Set(action, key);
-                break;
+                rebinding = null;
+                RefreshKeyTexts();
+                return;
             }
-            rebinding = null;
-            RefreshKeyLabels();
         }
 
-        void RefreshKeyLabels()
+        void RefreshKeyTexts()
         {
-            foreach (var kv in keyLabels)
-            {
-                kv.Value.text = KeyName(GameInput.Get(kv.Key));
-                kv.Value.color = Ivory;
-            }
+            foreach (var kv in keyTexts) kv.Value.text = KeyName(GameInput.Get(kv.Key));
         }
 
         static string KeyName(KeyCode key)
@@ -231,434 +288,376 @@ namespace OneLastTime.UI
             scaler.matchWidthOrHeight = 0.5f;
             root = (RectTransform)canvasGo.transform;
 
-            // corner buttons
-            var pauseBtn = IconButton(root, "Pause Button", pauseIcon, new Vector2(-36f, -36f));
-            pauseBtn.onClick.AddListener(() => SetPaused(!paused));
-            var musicBtn = IconButton(root, "Music Button", MusicOn ? musicIcon : musicOffIcon, new Vector2(-124f, -36f));
-            musicIconImage = musicBtn.transform.Find("Icon").GetComponent<Image>();
-            musicBtn.onClick.AddListener(ToggleMusic);
+            // dim backdrop
+            var dim = MenuKit.NewImage(root, "Overlay", null, new Color(0.02f, 0.01f, 0.03f, 0.74f), true);
+            MenuKit.Stretch(dim.rectTransform);
+            overlay = dim.gameObject;
 
-            // dim background
-            overlay = new GameObject("Pause Overlay", typeof(RectTransform), typeof(Image));
-            var ov = (RectTransform)overlay.transform;
-            ov.SetParent(root, false);
-            Stretch(ov);
-            overlay.GetComponent<Image>().color = new Color(0.02f, 0.01f, 0.03f, 0.72f);
-            overlay.transform.SetSiblingIndex(0);
+            BuildMainPage();
+            BuildSettingsPage();
+            BuildControlsPage();
+            BuildConfirmPage();
+            overlay.SetActive(false);
 
-            mainPage = Page(ov, "Main", "PAUSED", new Vector2(560f, 640f));
-            var mainList = List(mainPage, 0f);
-            MenuButton(mainList, "CONTINUE", () => SetPaused(false));
-            MenuButton(mainList, "SETTINGS", () => ShowPage(settingsPage));
-            MenuButton(mainList, "CONTROLS", () => ShowPage(controlsPage));
-            MenuButton(mainList, "RESET SOUNDS", ResetSounds);
-            MenuButton(mainList, "MAIN MENU", () => ShowPage(confirmPage));
+            BuildCornerButtons();
+        }
 
-            settingsPage = Page(ov, "Settings", "SETTINGS", new Vector2(760f, 760f));
-            var setList = List(settingsPage, 10f);
-            Section(setList, "AUDIO");
-            SliderRow(setList, "Master", "MASTER", MasterKey, DefaultVolume);
-            SliderRow(setList, "Music", "MUSIC", MusicKey, DefaultVolume);
-            SliderRow(setList, "Sfx", "SOUND EFFECTS", SfxKey, DefaultVolume);
-            SliderRow(setList, "Voice", "VOICE", VoiceKey, 1f);
-            Section(setList, "DISPLAY");
-            ToggleRow(setList, "FULLSCREEN", () => Screen.fullScreen, v => Screen.fullScreen = v);
-            ToggleRow(setList, "V-SYNC", () => QualitySettings.vSyncCount > 0, v =>
+        RectTransform NewPage(string title, float width)
+        {
+            var page = MenuKit.NewRect(title + " Page", overlay.transform);
+            page.anchorMin = page.anchorMax = page.pivot = new Vector2(0.5f, 0.5f);
+            page.anchoredPosition = Vector2.zero;
+            page.sizeDelta = new Vector2(width, 100f);
+
+            var bg = page.gameObject.AddComponent<Image>();
+            bg.sprite = MenuKit.Scroll;
+            bg.type = Image.Type.Sliced;
+            bg.pixelsPerUnitMultiplier = 0.25f;   // each scroll pixel is 4 screen pixels
+            bg.color = Color.white;
+
+            var vlg = page.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(64, 64, 56, 60);
+            vlg.spacing = 6f;
+            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+            var fit = page.gameObject.AddComponent<ContentSizeFitter>();
+            fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var t = MenuKit.NewText(page, "Title", title, 54f, style.normal);
+            MenuKit.Size(t.rectTransform, 74f);
+            var rule = MenuKit.NewImage(page, "Rule", null, style.rule);
+            MenuKit.Size(rule.rectTransform, 3f);
+            var gap = MenuKit.NewRect("Gap", page);
+            MenuKit.Size(gap, 14f);
+            return page;
+        }
+
+        void Header(RectTransform page, string label)
+        {
+            var t = MenuKit.NewText(page, label + " Header", label, 22f, style.header, TextAlignmentOptions.MidlineLeft);
+            MenuKit.Size(t.rectTransform, 40f);
+        }
+
+        void Note(RectTransform page, string text)
+        {
+            var t = MenuKit.NewText(page, "Note", text, 20f, style.dim);
+            t.enableWordWrapping = true;
+            MenuKit.Size(t.rectTransform, 46f);
+        }
+
+        // the pause screen proper: the game stays visible on the right, the left fades to black under the logo
+        void BuildMainPage()
+        {
+            mainPage = MenuKit.NewRect("PAUSED Page", overlay.transform);
+            MenuKit.Stretch(mainPage);
+
+            var shade = MenuKit.NewImage(mainPage, "Left Shade", LeftShade(), Color.white);
+            shade.rectTransform.anchorMin = Vector2.zero;
+            shade.rectTransform.anchorMax = new Vector2(0.7f, 1f);
+            shade.rectTransform.offsetMin = shade.rectTransform.offsetMax = Vector2.zero;
+
+            var title = MenuKit.NewText(mainPage, "Title", "PAUSED", 120f, Color.white, TextAlignmentOptions.Left);
+            title.rectTransform.anchorMin = title.rectTransform.anchorMax = title.rectTransform.pivot = new Vector2(0f, 1f);
+            title.rectTransform.anchoredPosition = new Vector2(150f, -170f);
+            title.rectTransform.sizeDelta = new Vector2(900f, 150f);
+            title.characterSpacing = 14f;
+            title.enableVertexGradient = true;
+            title.colorGradient = new VertexGradient(new Color32(250, 240, 218, 255), new Color32(250, 240, 218, 255), new Color32(238, 178, 52, 255), new Color32(238, 178, 52, 255));
+            var ts = title.gameObject.AddComponent<Shadow>();
+            ts.effectColor = new Color(0f, 0f, 0f, 0.9f);
+            ts.effectDistance = new Vector2(4f, -4f);
+            var titleRule = MenuKit.NewImage(mainPage, "Title Rule", null, new Color32(238, 178, 52, 255));
+            titleRule.rectTransform.anchorMin = titleRule.rectTransform.anchorMax = titleRule.rectTransform.pivot = new Vector2(0f, 1f);
+            titleRule.rectTransform.anchoredPosition = new Vector2(156f, -330f);
+            titleRule.rectTransform.sizeDelta = new Vector2(480f, 4f);
+
+            var list = MenuKit.NewRect("List", mainPage);
+            list.anchorMin = list.anchorMax = list.pivot = new Vector2(0f, 1f);
+            list.anchoredPosition = new Vector2(150f, -470f);
+            list.sizeDelta = new Vector2(620f, 400f);
+            var vlg = list.gameObject.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 4f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            LeftButton(list, "CONTINUE", () => SetPaused(false));
+            LeftButton(list, "SETTINGS", () => Open(settingsPage));
+            LeftButton(list, "CONTROLS", () => Open(controlsPage));
+            LeftButton(list, "MAIN MENU", () => Open(confirmPage));
+
+            var hint = MenuKit.NewText(mainPage, "Hint", "W / S   CHOOSE        ENTER   CONFIRM        ESC   RESUME", 26f, new Color32(255, 244, 222, 255), TextAlignmentOptions.Left);
+            hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = hint.rectTransform.pivot = new Vector2(0f, 0f);
+            hint.rectTransform.anchoredPosition = new Vector2(90f, 44f);
+            hint.rectTransform.sizeDelta = new Vector2(1200f, 40f);
+            hint.characterSpacing = 2f;
+            hint.outlineWidth = 0.22f;
+            hint.outlineColor = new Color32(20, 10, 8, 255);
+        }
+
+        void LeftButton(RectTransform parent, string label, UnityEngine.Events.UnityAction onClick)
+        {
+            TextMeshProUGUI text;
+            Image cursor;
+            var row = MenuKit.AddRow(parent, label, 58f, 84f, MenuStyle.Dark, out text, out cursor);
+            text.characterSpacing = 4f;
+            text.rectTransform.anchorMax = new Vector2(1f, 1f);
+            text.rectTransform.offsetMin = new Vector2(128f, 0f);
+            var sh = text.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            sh.effectDistance = new Vector2(3f, -3f);
+            var hit = row.gameObject.AddComponent<Image>();
+            hit.color = new Color(0f, 0f, 0f, 0f);
+            var btn = row.gameObject.AddComponent<Button>();
+            btn.targetGraphic = hit;
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(onClick);
+            row.gameObject.AddComponent<MenuItemFx>().Init(new[] { text }, cursor, MenuStyle.Dark);
+        }
+
+        static Sprite leftShade;
+        static Sprite LeftShade()
+        {
+            if (leftShade != null) return leftShade;
+            var tex = new Texture2D(128, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int x = 0; x < 128; x++)
+            {
+                float a = 1f - x / 127f;
+                tex.SetPixel(x, 0, new Color(0.01f, 0.005f, 0.015f, Mathf.Clamp01(0.95f * Mathf.Pow(a, 0.8f))));
+            }
+            tex.Apply();
+            return leftShade = Sprite.Create(tex, new Rect(0, 0, 128, 1), new Vector2(0.5f, 0.5f));
+        }
+
+        void BuildSettingsPage()
+        {
+            settingsPage = NewPage("SETTINGS", 800f);
+            Header(settingsPage, "SOUND");
+            SliderRow(settingsPage, "MASTER", MasterKey, DefaultVolume);
+            SliderRow(settingsPage, "MUSIC", MusicKey, DefaultVolume);
+            SliderRow(settingsPage, "SOUND EFFECTS", SfxKey, DefaultVolume);
+            SliderRow(settingsPage, "VOICE", VoiceKey, 1f);
+            MenuKit.AddButton(settingsPage, "RESET SOUNDS", 26f, 46f, style, ResetSounds);
+            Header(settingsPage, "DISPLAY");
+            ToggleRow(settingsPage, "FULLSCREEN", () => Screen.fullScreen, v => Screen.fullScreen = v);
+            ToggleRow(settingsPage, "V-SYNC", () => QualitySettings.vSyncCount > 0, v =>
             {
                 QualitySettings.vSyncCount = v ? 1 : 0;
                 PlayerPrefs.SetInt(VSyncKey, v ? 1 : 0);
             });
-            MenuButton(setList, "BACK", () => ShowPage(mainPage));
-
-            controlsPage = Page(ov, "Controls", "CONTROLS", new Vector2(760f, 820f));
-            var ctlList = List(controlsPage, 0f);
-            foreach (var action in GameInput.All) KeyRow(ctlList, action);
-            Note(ctlList, "Click a key, then press the new one. Arrow keys always move.");
-            MenuButton(ctlList, "RESET CONTROLS", () => { GameInput.ResetAll(); RefreshKeyLabels(); });
-            MenuButton(ctlList, "BACK", () => ShowPage(mainPage));
-
-            confirmPage = Page(ov, "Confirm", "MAIN MENU", new Vector2(620f, 420f));
-            var cList = List(confirmPage, 0f);
-            Note(cList, "Leave the level? Progress since the last door is lost.");
-            MenuButton(cList, "YES, LEAVE", BackToMainMenu);
-            MenuButton(cList, "STAY", () => ShowPage(mainPage));
-
-            overlay.SetActive(false);
+            MenuKit.AddButton(settingsPage, "CONTROLS", 30f, 52f, style, () => Open(controlsPage));
+            MenuKit.AddButton(settingsPage, "BACK", 30f, 52f, style, Back);
         }
 
-        GameObject Page(RectTransform parent, string name, string title, Vector2 size)
+        void BuildControlsPage()
         {
-            var panel = Img(parent, name + " Page", panelSprite, Color.white);
-            panel.GetComponent<Image>().type = Image.Type.Sliced;
-            panel.sizeDelta = size;
-            var t = Text(panel, "Title", title, 56f, Gold, titleFont);
-            t.rectTransform.anchorMin = t.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            t.rectTransform.anchoredPosition = new Vector2(0f, -70f);
-            t.rectTransform.sizeDelta = new Vector2(size.x, 80f);
-            var rule = Img(panel, "Rule", null, (Color)GoldDark);
-            rule.anchorMin = rule.anchorMax = new Vector2(0.5f, 1f);
-            rule.anchoredPosition = new Vector2(0f, -118f);
-            rule.sizeDelta = new Vector2(size.x * 0.6f, 3f);
-            var seal = Img(panel, "Seal", null, (Color)Crimson);
-            seal.anchorMin = seal.anchorMax = new Vector2(0.5f, 1f);
-            seal.anchoredPosition = new Vector2(0f, -118f);
-            seal.sizeDelta = new Vector2(14f, 14f);
-            seal.localRotation = Quaternion.Euler(0, 0, 45f);
-            return panel.gameObject;
+            controlsPage = NewPage("CONTROLS", 800f);
+            foreach (var action in GameInput.All) KeyRow(controlsPage, action);
+            Note(controlsPage, "Select a key, then press the new one. Arrow keys always move.");
+            MenuKit.AddButton(controlsPage, "RESET CONTROLS", 28f, 50f, style, () =>
+            {
+                GameInput.ResetAll();
+                RefreshKeyTexts();
+            });
+            MenuKit.AddButton(controlsPage, "BACK", 30f, 52f, style, Back);
         }
 
-        RectTransform List(GameObject page, float extraTop)
+        void BuildConfirmPage()
         {
-            var list = new GameObject("List", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            var rect = (RectTransform)list.transform;
-            rect.SetParent(page.transform, false);
-            rect.anchorMin = new Vector2(0f, 0f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.offsetMin = new Vector2(60f, 40f);
-            rect.offsetMax = new Vector2(-60f, -140f - extraTop);
-            var layout = list.GetComponent<VerticalLayoutGroup>();
-            layout.spacing = 14f;
-            layout.childAlignment = TextAnchor.UpperCenter;
-            layout.childControlWidth = true;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-            return rect;
+            confirmPage = NewPage("MAIN MENU", 620f);
+            Note(confirmPage, "Leave the level and go back to the main menu? Progress since the last checkpoint is lost.");
+            MenuKit.AddButton(confirmPage, "YES, LEAVE", 34f, 58f, style, BackToMainMenu);
+            MenuKit.AddButton(confirmPage, "STAY", 34f, 58f, style, Back);
         }
 
-        void MenuButton(RectTransform list, string label, UnityEngine.Events.UnityAction onClick)
+        void SliderRow(RectTransform page, string label, string key, float def)
         {
-            var b = Img(list, label + " Button", buttonSprite, Color.white);
-            b.sizeDelta = new Vector2(0f, 64f);
-            var img = b.GetComponent<Image>();
-            img.type = Image.Type.Sliced;
-            var btn = b.gameObject.AddComponent<Button>();
-            btn.transition = Selectable.Transition.SpriteSwap;
-            btn.spriteState = new SpriteState { highlightedSprite = buttonHoverSprite, pressedSprite = buttonHoverSprite, selectedSprite = buttonSprite };
-            btn.targetGraphic = img;
-            btn.onClick.AddListener(onClick);
-            var t = Text(b, "Label", label, 30f, Ivory, titleFont);
-            Stretch(t.rectTransform);
-        }
-
-        void Section(RectTransform list, string label)
-        {
-            var t = Text(list, label, label, 24f, Gold, titleFont);
-            t.alignment = TextAlignmentOptions.Left;
-            t.rectTransform.sizeDelta = new Vector2(0f, 34f);
-        }
-
-        void Note(RectTransform list, string label)
-        {
-            var t = Text(list, "Note", label, 20f, new Color(0.85f, 0.78f, 0.66f, 1f), null);
-            t.enableWordWrapping = true;
-            t.rectTransform.sizeDelta = new Vector2(0f, 56f);
-        }
-
-        RectTransform Row(RectTransform list, string label, float height = 58f)
-        {
-            var row = Img(list, label + " Row", rowSprite, Color.white);
-            row.GetComponent<Image>().type = Image.Type.Sliced;
-            row.sizeDelta = new Vector2(0f, height);
-            var t = Text(row, "Label", label, 24f, Ivory, titleFont);
-            t.alignment = TextAlignmentOptions.Left;
-            t.rectTransform.anchorMin = new Vector2(0f, 0f);
-            t.rectTransform.anchorMax = new Vector2(0.45f, 1f);
-            t.rectTransform.offsetMin = new Vector2(22f, 0f);
-            t.rectTransform.offsetMax = Vector2.zero;
-            return row;
-        }
-
-        void SliderRow(RectTransform list, string id, string label, string key, float def)
-        {
-            var row = Row(list, label);
+            TextMeshProUGUI labelText;
+            Image cursor;
+            var row = MenuKit.AddRow(page, label, 26f, 48f, style, out labelText, out cursor);
             float value = PlayerPrefs.GetFloat(key, def);
 
-            var value01 = Text(row, "Value", Mathf.RoundToInt(value * 100f).ToString(), 26f, Gold, titleFont);
-            value01.rectTransform.anchorMin = new Vector2(0.88f, 0f);
-            value01.rectTransform.anchorMax = new Vector2(1f, 1f);
-            value01.rectTransform.offsetMin = value01.rectTransform.offsetMax = Vector2.zero;
+            var valueText = MenuKit.NewText(row, "Value", Mathf.RoundToInt(value * 100f).ToString(), 24f, style.normal, TextAlignmentOptions.MidlineRight);
+            var vr = valueText.rectTransform;
+            vr.anchorMin = new Vector2(0.88f, 0f);
+            vr.anchorMax = Vector2.one;
+            vr.offsetMin = vr.offsetMax = Vector2.zero;
 
-            var go = new GameObject(id + " Slider", typeof(RectTransform), typeof(Slider));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(row, false);
-            rect.anchorMin = new Vector2(0.45f, 0.5f);
-            rect.anchorMax = new Vector2(0.86f, 0.5f);
-            rect.sizeDelta = new Vector2(0f, 18f);
-            var track = Img(rect, "Track", slotSprite, Color.white);
-            track.GetComponent<Image>().type = Image.Type.Sliced;
-            Stretch(track);
-            var fillArea = new GameObject("Fill Area", typeof(RectTransform)).GetComponent<RectTransform>();
-            fillArea.SetParent(rect, false);
-            Stretch(fillArea);
-            fillArea.offsetMin = new Vector2(4f, 4f);
-            fillArea.offsetMax = new Vector2(-4f, -4f);
-            var fill = Img(fillArea, "Fill", null, (Color)Gold);
-            fill.anchorMin = Vector2.zero;
-            fill.anchorMax = new Vector2(0f, 1f);
-            fill.sizeDelta = Vector2.zero;
-            var handleArea = new GameObject("Handle Area", typeof(RectTransform)).GetComponent<RectTransform>();
-            handleArea.SetParent(rect, false);
-            Stretch(handleArea);
-            handleArea.offsetMin = new Vector2(12f, 0f);
-            handleArea.offsetMax = new Vector2(-12f, 0f);
-            var handle = Img(handleArea, "Knob", knobSprite, Color.white);
-            handle.sizeDelta = new Vector2(30f, 30f);
+            var sr = MenuKit.NewRect("Slider", row);
+            sr.anchorMin = new Vector2(0.5f, 0.5f);
+            sr.anchorMax = new Vector2(0.86f, 0.5f);
+            sr.offsetMin = new Vector2(0f, -14f);
+            sr.offsetMax = new Vector2(0f, 14f);
 
-            var slider = go.GetComponent<Slider>();
-            slider.fillRect = fill;
-            slider.handleRect = handle;
-            slider.targetGraphic = handle.GetComponent<Image>();
+            var track = MenuKit.NewImage(sr, "Track", null, new Color32(44, 33, 34, 255));
+            track.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+            track.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            track.rectTransform.offsetMin = new Vector2(0f, -5f);
+            track.rectTransform.offsetMax = new Vector2(0f, 5f);
+            var outline = track.gameObject.AddComponent<Outline>();
+            outline.effectColor = style.rule;
+            outline.effectDistance = new Vector2(1f, -1f);
+
+            var fillArea = MenuKit.NewRect("Fill Area", sr);
+            fillArea.anchorMin = new Vector2(0f, 0.5f);
+            fillArea.anchorMax = new Vector2(1f, 0.5f);
+            fillArea.offsetMin = new Vector2(0f, -5f);
+            fillArea.offsetMax = new Vector2(0f, 5f);
+            var fill = MenuKit.NewImage(fillArea, "Fill", null, style.hot);
+            fill.rectTransform.anchorMin = Vector2.zero;
+            fill.rectTransform.anchorMax = new Vector2(0f, 1f);
+            fill.rectTransform.sizeDelta = Vector2.zero;
+
+            var handleArea = MenuKit.NewRect("Handle Area", sr);
+            MenuKit.Stretch(handleArea);
+            handleArea.offsetMin = new Vector2(8f, 0f);
+            handleArea.offsetMax = new Vector2(-8f, 0f);
+            var handle = MenuKit.NewImage(handleArea, "Handle", null, style.normal, true);
+            // the slider drives the horizontal anchors; height comes from the handle area (28), width is fixed
+            handle.rectTransform.anchorMin = Vector2.zero;
+            handle.rectTransform.anchorMax = new Vector2(0f, 1f);
+            handle.rectTransform.sizeDelta = new Vector2(14f, 0f);
+
+            var slider = sr.gameObject.AddComponent<Slider>();
+            slider.fillRect = fill.rectTransform;
+            slider.handleRect = handle.rectTransform;
+            slider.targetGraphic = handle;
+            slider.transition = Selectable.Transition.None;
             slider.minValue = 0f;
             slider.maxValue = 1f;
-            slider.value = value;
+            slider.SetValueWithoutNotify(value);
+
+            var info = new SliderInfo { slider = slider, key = key, def = def, value = valueText };
+            sliders.Add(info);
             slider.onValueChanged.AddListener(v =>
             {
-                value01.text = Mathf.RoundToInt(v * 100f).ToString();
-                SetVolume(key, v);
+                valueText.text = Mathf.RoundToInt(v * 100f).ToString();
+                PlayerPrefs.SetFloat(key, v);
+                ApplyAudio();
             });
-            sliders.Add(slider);
+            sr.gameObject.AddComponent<MenuItemFx>().Init(new[] { labelText, valueText }, cursor, style);
         }
 
-        void ToggleRow(RectTransform list, string label, System.Func<bool> get, System.Action<bool> set)
+        void ToggleRow(RectTransform page, string label, System.Func<bool> get, System.Action<bool> set)
         {
-            var row = Row(list, label);
-            var box = Img(row, "Box", buttonSprite, Color.white);
-            box.GetComponent<Image>().type = Image.Type.Sliced;
-            box.anchorMin = box.anchorMax = new Vector2(1f, 0.5f);
-            box.pivot = new Vector2(1f, 0.5f);
-            box.anchoredPosition = new Vector2(-18f, 0f);
-            box.sizeDelta = new Vector2(130f, 44f);
-            var t = Text(box, "State", get() ? "ON" : "OFF", 24f, get() ? (Color)Gold : (Color)Ivory, titleFont);
-            Stretch(t.rectTransform);
-            var btn = box.gameObject.AddComponent<Button>();
-            btn.targetGraphic = box.GetComponent<Image>();
+            TextMeshProUGUI labelText;
+            Image cursor;
+            var row = MenuKit.AddRow(page, label, 26f, 48f, style, out labelText, out cursor);
+            var state = MenuKit.NewText(row, "State", get() ? "ON" : "OFF", 26f, style.normal, TextAlignmentOptions.MidlineRight);
+            var sr = state.rectTransform;
+            sr.anchorMin = new Vector2(0.5f, 0f);
+            sr.anchorMax = Vector2.one;
+            sr.offsetMin = Vector2.zero;
+            sr.offsetMax = new Vector2(-8f, 0f);
+
+            var hit = row.gameObject.AddComponent<Image>();
+            hit.color = new Color(0f, 0f, 0f, 0f);
+            var btn = row.gameObject.AddComponent<Button>();
+            btn.targetGraphic = hit;
+            btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() =>
             {
                 bool v = !get();
                 set(v);
-                t.text = v ? "ON" : "OFF";
-                t.color = v ? (Color)Gold : (Color)Ivory;
+                state.text = v ? "ON" : "OFF";
             });
+            row.gameObject.AddComponent<MenuItemFx>().Init(new[] { labelText, state }, cursor, style);
         }
 
-        void KeyRow(RectTransform list, GameInput.Action action)
+        void KeyRow(RectTransform page, GameInput.Action action)
         {
-            var row = Row(list, GameInput.Label(action), 54f);
-            var box = Img(row, "Key", buttonSprite, Color.white);
-            box.GetComponent<Image>().type = Image.Type.Sliced;
-            box.anchorMin = box.anchorMax = new Vector2(1f, 0.5f);
-            box.pivot = new Vector2(1f, 0.5f);
-            box.anchoredPosition = new Vector2(-14f, 0f);
-            box.sizeDelta = new Vector2(240f, 42f);
-            var t = Text(box, "Key Label", KeyName(GameInput.Get(action)), 22f, Ivory, titleFont);
-            Stretch(t.rectTransform);
-            keyLabels[action] = t;
-            var btn = box.gameObject.AddComponent<Button>();
-            btn.transition = Selectable.Transition.SpriteSwap;
-            btn.spriteState = new SpriteState { highlightedSprite = buttonHoverSprite, pressedSprite = buttonHoverSprite };
-            btn.targetGraphic = box.GetComponent<Image>();
+            TextMeshProUGUI labelText;
+            Image cursor;
+            var row = MenuKit.AddRow(page, GameInput.Label(action), 26f, 46f, style, out labelText, out cursor);
+            var key = MenuKit.NewText(row, "Key", KeyName(GameInput.Get(action)), 26f, style.normal, TextAlignmentOptions.MidlineRight);
+            var kr = key.rectTransform;
+            kr.anchorMin = new Vector2(0.5f, 0f);
+            kr.anchorMax = Vector2.one;
+            kr.offsetMin = Vector2.zero;
+            kr.offsetMax = new Vector2(-8f, 0f);
+            keyTexts[action] = key;
+
+            var hit = row.gameObject.AddComponent<Image>();
+            hit.color = new Color(0f, 0f, 0f, 0f);
+            var btn = row.gameObject.AddComponent<Button>();
+            btn.targetGraphic = hit;
+            btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() => StartRebind(action));
+            row.gameObject.AddComponent<MenuItemFx>().Init(new[] { labelText, key }, cursor, style);
         }
 
-        Button IconButton(RectTransform parent, string name, Sprite icon, Vector2 pos)
+        void BuildCornerButtons()
         {
-            var b = Img(parent, name, buttonSprite, Color.white);
-            b.GetComponent<Image>().type = Image.Type.Sliced;
-            b.anchorMin = b.anchorMax = b.pivot = new Vector2(1f, 1f);
-            b.anchoredPosition = pos;
-            b.sizeDelta = new Vector2(76f, 76f);
-            var i = Img(b, "Icon", icon, Color.white);
-            i.sizeDelta = new Vector2(48f, 48f);
-            var btn = b.gameObject.AddComponent<Button>();
-            btn.transition = Selectable.Transition.SpriteSwap;
-            btn.spriteState = new SpriteState { highlightedSprite = buttonHoverSprite, pressedSprite = buttonHoverSprite };
-            btn.targetGraphic = b.GetComponent<Image>();
+            cornerRoot = MenuKit.NewRect("Corner Buttons", root).gameObject;
+            MenuKit.Stretch((RectTransform)cornerRoot.transform);
+
+            // pause first, music to its right
+            var pause = CornerButton("Pause Button", MenuKit.PauseIcon, new Vector2(-102f, -24f), 34f);
+            pause.onClick.AddListener(() =>
+            {
+                if (OverlayOpen) Back();
+                else SetPaused(true);
+            });
+
+            var music = CornerButton("Music Button", MenuKit.NoteIcon, new Vector2(-24f, -24f), 38f);
+            music.onClick.AddListener(ToggleMusic);
+            musicSlash = MenuKit.NewImage(music.transform, "Slash", MenuKit.Slash, Color.white);
+            musicSlash.rectTransform.anchorMin = musicSlash.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            musicSlash.rectTransform.sizeDelta = new Vector2(44f, 44f);
+            RefreshMusicIcon();
+        }
+
+        Button CornerButton(string name, Sprite icon, Vector2 pos, float iconSize)
+        {
+            var r = MenuKit.NewRect(name, cornerRoot.transform);
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(1f, 1f);
+            r.anchoredPosition = pos;
+            r.sizeDelta = new Vector2(64f, 64f);
+
+            var back = MenuKit.NewImage(r, "Back", MenuKit.Plaque, Color.white, true);
+            MenuKit.Stretch(back.rectTransform);
+
+            var ic = MenuKit.NewImage(r, "Icon", icon, Color.white);
+            ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            ic.rectTransform.sizeDelta = new Vector2(iconSize, iconSize);
+            ic.preserveAspect = true;
+            var shadow = ic.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
+            shadow.effectDistance = new Vector2(2f, -2f);
+
+            r.gameObject.AddComponent<PlaqueHover>();
+            var btn = r.gameObject.AddComponent<Button>();
+            btn.targetGraphic = ic;
+            btn.transition = Selectable.Transition.ColorTint;
+            btn.navigation = new Navigation { mode = Navigation.Mode.None };
+            var colors = btn.colors;
+            colors.normalColor = MenuStyle.Dark.normal;
+            colors.highlightedColor = MenuStyle.Dark.hot;
+            colors.pressedColor = new Color(0.7f, 0.5f, 0.2f, 1f);
+            colors.selectedColor = MenuStyle.Dark.normal;
+            colors.fadeDuration = 0.08f;
+            btn.colors = colors;
             return btn;
         }
+    }
 
-        // ---------------- helpers ----------------
-
-        static void Stretch(RectTransform r)
+    // corner plaques: lift a little on hover, sink on press
+    public class PlaqueHover : MonoBehaviour, UnityEngine.EventSystems.IPointerEnterHandler, UnityEngine.EventSystems.IPointerExitHandler,
+        UnityEngine.EventSystems.IPointerDownHandler, UnityEngine.EventSystems.IPointerUpHandler
+    {
+        float target = 1f;
+        public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData e) { target = 1.08f; }
+        public void OnPointerExit(UnityEngine.EventSystems.PointerEventData e) { target = 1f; }
+        public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e) { target = 0.94f; }
+        public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) { target = 1.08f; }
+        void Update()
         {
-            r.anchorMin = Vector2.zero;
-            r.anchorMax = Vector2.one;
-            r.offsetMin = r.offsetMax = Vector2.zero;
-        }
-
-        RectTransform Img(Transform parent, string name, Sprite sprite, Color color)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(parent, false);
-            var img = go.GetComponent<Image>();
-            img.sprite = sprite;
-            img.color = color;
-            return rect;
-        }
-
-        TextMeshProUGUI Text(Transform parent, string name, string text, float size, Color color, TMP_FontAsset font)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(parent, false);
-            var t = go.GetComponent<TextMeshProUGUI>();
-            if (font != null) t.font = font;
-            t.text = text;
-            t.fontSize = size;
-            t.color = color;
-            t.alignment = TextAlignmentOptions.Center;
-            t.raycastTarget = false;
-            t.enableWordWrapping = false;
-            return t;
-        }
-
-        // ---------------- pixel-art sprites ----------------
-
-        void BuildSprites()
-        {
-            panelSprite = Frame(48, Lacquer, LacquerLight, Gold, GoldDark, 4, true);
-            buttonSprite = Frame(24, LacquerLight, Lacquer, GoldDark, Lacquer, 3, false);
-            buttonHoverSprite = Frame(24, new Color32(92, 48, 34, 255), LacquerLight, Gold, GoldDark, 3, false);
-            rowSprite = Frame(16, new Color32(36, 24, 24, 255), new Color32(40, 27, 26, 255), new Color32(70, 46, 30, 255), Lacquer, 2, false);
-            slotSprite = Frame(12, new Color32(16, 10, 12, 255), new Color32(16, 10, 12, 255), GoldDark, Lacquer, 2, false);
-            knobSprite = Pixels(new[]
-            {
-                "....GGGG....",
-                "..GGYYYYGG..",
-                ".GYYIIIIYYG.",
-                ".GYIIIIIIYG.",
-                "GYIIICCIIIYG",
-                "GYIICCCCIIYG",
-                "GYIICCCCIIYG",
-                "GYIIICCIIIYG",
-                ".GYIIIIIIYG.",
-                ".GYYIIIIYYG.",
-                "..GGYYYYGG..",
-                "....GGGG....",
-            });
-            pauseIcon = Pixels(new[]
-            {
-                "................",
-                "................",
-                "...YYYY..YYYY...",
-                "...YIIY..YIIY...",
-                "...YIIY..YIIY...",
-                "...YIIY..YIIY...",
-                "...YIIY..YIIY...",
-                "...YIIY..YIIY...",
-                "...YIIY..YIIY...",
-                "...YIIY..YIIY...",
-                "...YIIY..YIIY...",
-                "...YIIY..YIIY...",
-                "...YYYY..YYYY...",
-                "................",
-                "................",
-                "................",
-            });
-            musicIcon = MusicNote(false);
-            musicOffIcon = MusicNote(true);
-        }
-
-        // beamed double note drawn at 32x32: gold fill, dark outline; "off" adds a crimson slash
-        static Sprite MusicNote(bool off)
-        {
-            const int n = 32;
-            var fill = new bool[n, n];
-            System.Action<float, float> head = (cx, cy) =>
-            {
-                for (int y = 0; y < n; y++)
-                    for (int x = 0; x < n; x++)
-                    {
-                        float dx = x - cx, dy = y - cy;
-                        float rx = dx * 0.94f + dy * 0.34f, ry = -dx * 0.34f + dy * 0.94f;
-                        if (rx * rx / 21f + ry * ry / 10f <= 1f) fill[x, y] = true;
-                    }
-            };
-            head(9f, 7f);
-            head(23f, 10f);
-            for (int y = 7; y <= 26; y++) { fill[13, y] = true; fill[14, y] = true; }
-            for (int y = 10; y <= 29; y++) { fill[27, y] = true; fill[28, y] = true; }
-            for (int x = 13; x <= 28; x++)
-            {
-                float top = Mathf.Lerp(26f, 29f, (x - 13) / 15f);
-                for (int y = Mathf.RoundToInt(top) - 4; y <= Mathf.RoundToInt(top); y++)
-                    if (y >= 0 && y < n) fill[x, y] = true;
-            }
-
-            var slash = new bool[n, n];
-            if (off)
-                for (int y = 0; y < n; y++)
-                    for (int x = 0; x < n; x++)
-                        if (Mathf.Abs((x - 2) - (29 - y)) <= 2 && x >= 2 && x <= 29) slash[x, y] = true;
-
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            System.Func<bool[,], int, int, bool> near = (m, x, y) =>
-            {
-                for (int oy = -1; oy <= 1; oy++)
-                    for (int ox = -1; ox <= 1; ox++)
-                    {
-                        int px = x + ox, py = y + oy;
-                        if (px >= 0 && py >= 0 && px < n && py < n && m[px, py]) return true;
-                    }
-                return false;
-            };
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    Color32 c = Clear;
-                    if (fill[x, y]) c = (y > 6 && x % 4 == 0 && fill[x, y]) ? Gold : Gold;
-                    else if (near(fill, x, y)) c = Lacquer;
-                    if (fill[x, y] && (!near(fill, x + 1, y + 1) || (x + 1 < n && y + 1 < n && !fill[x + 1, y + 1]))) c = new Color32(255, 214, 120, 255);
-                    if (off)
-                    {
-                        if (slash[x, y]) c = Crimson;
-                        else if (near(slash, x, y)) c = Lacquer;
-                    }
-                    tex.SetPixel(x, y, c);
-                }
-            tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
-        }
-
-        // rounded lacquer box with a gold rim and corner studs, sliced so it scales cleanly
-        Sprite Frame(int size, Color32 fill, Color32 fillLight, Color32 rim, Color32 rimDark, int border, bool studs)
-        {
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    int edge = Mathf.Min(Mathf.Min(x, y), Mathf.Min(size - 1 - x, size - 1 - y));
-                    bool corner = (x < 1 || x > size - 2) && (y < 1 || y > size - 2);
-                    Color32 c;
-                    if (corner) c = Clear;
-                    else if (edge == 0) c = rimDark;
-                    else if (edge < border) c = rim;
-                    else if (edge == border) c = rimDark;
-                    else c = y > size / 2 ? fillLight : fill;
-                    if (studs && edge >= 2 && edge <= 3 &&
-                        ((x >= 2 && x <= 3) || (x >= size - 4 && x <= size - 3)) &&
-                        ((y >= 2 && y <= 3) || (y >= size - 4 && y <= size - 3))) c = Crimson;
-                    tex.SetPixel(x, y, c);
-                }
-            tex.Apply();
-            int b = border + 2;
-            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
-        }
-
-        static Sprite Pixels(string[] rows)
-        {
-            int h = rows.Length, w = rows[0].Length;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    char ch = rows[h - 1 - y][x];
-                    Color32 c = ch == 'Y' ? GoldDark : ch == 'I' ? Gold : ch == 'G' ? GoldDark : ch == 'C' ? Crimson : Clear;
-                    tex.SetPixel(x, y, c);
-                }
-            tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+            float s = Mathf.Lerp(transform.localScale.x, target, Time.unscaledDeltaTime * 18f);
+            transform.localScale = new Vector3(s, s, 1f);
         }
     }
 }

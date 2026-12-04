@@ -33,6 +33,8 @@ namespace OneLastTime.UI
         public AudioClip WordAppearClip { get => wordAppearClip; set => wordAppearClip = value; }
         public AudioClip WordFinalClimaxClip { get => wordFinalClimaxClip; set => wordFinalClimaxClip = value; }
         public bool SuppressMovementLockLetterbox { get; set; }
+        // extra bar height for big moments: the bars creep in slowly while this is on and snap back fast when it goes off
+        public bool DramaticLetterbox { get; set; }
 
         private GameObject advanceButton;
         private GameObject parryPrompt;
@@ -68,6 +70,7 @@ namespace OneLastTime.UI
         private MonoBehaviour ambientSpeaker;
         private PlayerMovement player;
         private float letterboxAmount;
+        private float dramaticAmount;
         private float revealCount;
         private float revealRate = CharactersPerSecond;
         private Coroutine dialogueRoutine;
@@ -136,7 +139,8 @@ namespace OneLastTime.UI
             bool inScene = cinematicLock || advanceOwner != null
                 || (subtitleCanvasGroup != null && subtitleCanvasGroup.alpha > 0.01f);
             letterboxAmount = Mathf.MoveTowards(letterboxAmount, inScene ? 1f : 0f, Time.unscaledDeltaTime * 4.8f);
-            float height = Mathf.SmoothStep(0f, 0.112f, letterboxAmount);
+            dramaticAmount = Mathf.MoveTowards(dramaticAmount, DramaticLetterbox ? 1f : 0f, Time.unscaledDeltaTime * (DramaticLetterbox ? 0.4f : 3.5f));
+            float height = Mathf.SmoothStep(0f, 0.112f, letterboxAmount) + Mathf.SmoothStep(0f, 0.11f, dramaticAmount);
             topRail.anchorMin = new Vector2(0f, 1f - height);
             bottomRail.anchorMax = new Vector2(1f, height);
 
@@ -298,7 +302,8 @@ namespace OneLastTime.UI
             vignetteCanvasGroup.alpha = targetAlpha;
         }
 
-        public IEnumerator PlayWordByWord(string[] steps, float[] pauses, System.Action onFinalWord)
+        // each step can carry its own voice clip: the clip plays as the text appears and the step lasts as long as the speech
+        public IEnumerator PlayWordByWord(string[] steps, float[] pauses, System.Action onFinalWord, AudioClip[] voices = null)
         {
             if (subtitleText == null || subtitleCanvasGroup == null) yield break;
 
@@ -306,30 +311,19 @@ namespace OneLastTime.UI
             SetSpeaker("RYU", ryuPortrait);
             int priorCharacters = 0;
 
-            // when the line is voiced, the voice carries it: no word blips, and the text keeps pace with the speech
-            var voice = steps.Length > 0 ? FindVoice(steps[steps.Length - 1]) : null;
-            if (voice != null)
-            {
-                PlayVoice(voice);
-                float spoken = 0f;
-                if (pauses != null) for (int p = 0; p < pauses.Length - 1; p++) spoken += pauses[p];
-                float scale = spoken > 0f ? Mathf.Max(1f, (voice.length - 0.8f) / spoken) : 1f;
-                var scaled = new float[steps.Length];
-                for (int p = 0; p < steps.Length; p++)
-                {
-                    float basePause = (pauses != null && p < pauses.Length) ? pauses[p] : 0.35f;
-                    scaled[p] = p == steps.Length - 1 ? Mathf.Max(basePause, 1.2f) : basePause * scale;
-                }
-                pauses = scaled;
-            }
             for (int i = 0; i < steps.Length; i++)
             {
                 SetDialogueLine(steps[i], priorCharacters);
                 priorCharacters = lineCharacters;
 
                 bool isFinalWord = (i == steps.Length - 1);
+                AudioClip voice = (voices != null && i < voices.Length) ? voices[i] : null;
 
-                if (audioSource != null && voice == null)
+                if (voice != null)
+                {
+                    PlayVoice(voice);
+                }
+                else if (audioSource != null)
                 {
                     if (isFinalWord)
                     {
@@ -355,8 +349,73 @@ namespace OneLastTime.UI
                 }
 
                 float waitTime = (pauses != null && i < pauses.Length) ? pauses[i] : 0.35f;
+                if (voice != null) waitTime = voice.length + ((pauses != null && i < pauses.Length) ? pauses[i] : 0.12f);
                 yield return WaitForAdvance(waitTime);
             }
+        }
+
+        // shows one spoken line, revealing each word at the moment the voice says it; skipping cuts the voice and shows the rest
+        public IEnumerator PlaySyncedLine(string[] words, float[] times, AudioClip voice)
+        {
+            if (subtitleText == null || subtitleCanvasGroup == null || words == null || words.Length == 0) yield break;
+
+            ambientSpeaker = null;
+            SetSpeaker("RYU", ryuPortrait);
+            PlayVoice(voice);
+
+            float clipLength = voice != null ? voice.length : words.Length * 0.35f;
+            float t = 0f;
+            int shown = 0;
+            int firstFrame = Time.frameCount;
+            bool skipped = false;
+            ShowAdvanceButton(this);
+            try
+            {
+                while (t < clipLength + 0.9f)
+                {
+                    int target = shown;
+                    while (target < words.Length && (times == null || target >= times.Length ? (target + 1) * 0.35f : times[target]) <= t)
+                        target++;
+                    if (target != shown)
+                    {
+                        shown = target;
+                        ShowWords(words, shown);
+                    }
+
+                    if (Time.frameCount != firstFrame && ReferenceEquals(advanceOwner, this) &&
+                        (Input.GetKeyDown(KeyCode.Space) || advanceClicked))
+                    {
+                        if (Input.GetKeyDown(KeyCode.Space)) lastSpaceFrame = Time.frameCount;
+                        skipped = true;
+                        break;
+                    }
+
+                    yield return null;
+                    t += Time.deltaTime;
+                }
+            }
+            finally
+            {
+                HideAdvanceButton(this);
+            }
+
+            if (skipped) StopVoice();
+            ShowWords(words, words.Length);
+            if (skipped) yield return new WaitForSeconds(0.35f);
+        }
+
+        void ShowWords(string[] words, int count)
+        {
+            subtitleText.text = "\"" + string.Join(" ", words, 0, count) + (count >= words.Length ? "\"" : "");
+            subtitleText.maxVisibleCharacters = int.MaxValue;
+            subtitleText.ForceMeshUpdate();
+            revealCount = lineCharacters = subtitleText.textInfo.characterCount;
+            subtitleCanvasGroup.alpha = 1f;
+        }
+
+        public void StopVoice()
+        {
+            if (voiceSource != null) voiceSource.Stop();
         }
 
         public static IEnumerator WaitForAdvance(float duration, KeyCode alternate = KeyCode.None,
@@ -370,7 +429,7 @@ namespace OneLastTime.UI
             try
             {
                 float elapsed = 0f;
-                while (elapsed < duration)
+                while (elapsed < duration || (overlay != null && overlay.voiceSource != null && overlay.voiceSource.isPlaying))
                 {
                     bool ownsPrompt = overlay == null || ReferenceEquals(overlay.advanceOwner, token);
                     if (Time.frameCount != firstFrame && ownsPrompt)
@@ -588,7 +647,10 @@ namespace OneLastTime.UI
             ambientSpeaker = null;
             SetSpeaker("RYU", ryuPortrait);
             SetDialogueLine(text, 0);
-            PlayVoice(FindVoice(text));
+            var clip = FindVoice(text);
+            PlayVoice(clip);
+            // the text types out at the pace of the voice, so both start and end together
+            if (clip != null && lineCharacters > 0) revealRate = lineCharacters / Mathf.Max(0.3f, clip.length * 0.9f);
         }
 
         [System.Serializable]
@@ -652,6 +714,7 @@ namespace OneLastTime.UI
         {
             if (ambientSpeaker != owner) return;
             ambientSpeaker = null;
+            StopVoice();
             subtitleCanvasGroup.alpha = 0f;
             revealCount = lineCharacters = 0;
             subtitleText.text = "";
@@ -736,6 +799,7 @@ namespace OneLastTime.UI
         public IEnumerator FadeOutSubtitle(float duration)
         {
             if (subtitleCanvasGroup == null) yield break;
+            StopVoice();
 
             float startAlpha = subtitleCanvasGroup.alpha;
             float elapsed = 0f;

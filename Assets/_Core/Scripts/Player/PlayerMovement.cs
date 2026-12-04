@@ -303,6 +303,7 @@ public class PlayerMovement : MonoBehaviour
         rb.gravityScale = 0f;
         rb.velocity = Vector2.zero;
         IsClimbing = true;
+        OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Climb);
         isWallSliding = false;
         jumpBufferCounter = 0f;
         coyoteCounter = 0f;
