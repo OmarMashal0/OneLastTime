@@ -21,12 +21,22 @@ public class CameraShake : MonoBehaviour
     }
     public void Play(bool impact)
     {
-        duration = impact ? impactDuration : landingDuration;
-        amplitude = impact ? impactPixels : landingPixels;
+        PlayTremor(impact ? impactPixels : landingPixels, impact ? impactDuration : landingDuration);
+    }
+
+    public void PlayTremor(float pixels, float seconds)
+    {
+        if (pixels <= 0f || seconds <= 0f)
+            return;
+        if (Time.time < end && pixels < amplitude * (end - Time.time) / duration)
+            return;
+        duration = seconds;
+        amplitude = pixels;
         end = Time.time + duration;
     }
     void BeforeRender(ScriptableRenderContext context, Camera cam)
     {
+        if (!target) target = Camera.main;
         if (cam != target || !enableShake || Time.time >= end || shifted) return;
         float t = (end - Time.time) / duration;
         float dx = Mathf.Round(Mathf.Cos(t * 23) * amplitude * t);

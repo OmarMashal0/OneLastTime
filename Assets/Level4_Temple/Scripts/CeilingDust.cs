@@ -1,14 +1,14 @@
 using UnityEngine;
 
-public class ParticleTrigger : MonoBehaviour
+public class CeilingDust : MonoBehaviour
 {
-    [SerializeField] private ParticleSystem Particle;
+    [SerializeField] private ParticleSystem Dust;
 
     void OnTriggerEnter2D(Collider2D other)
     {
         if (other.tag == "Player")
         {
-            Particle.Play();
+            Dust.Play();
             GetComponent<Collider2D>().enabled = false;
         }
     }
