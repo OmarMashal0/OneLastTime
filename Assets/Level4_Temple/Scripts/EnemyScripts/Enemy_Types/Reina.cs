@@ -28,6 +28,13 @@ public class Reina : Enemy, IDamageable
     public override float Recovery => Mathf.Max(0.4f, recovery);
     float nextAttack;
     Vector2 previousPlayerPosition;
+    [Header("Arena greeting")]
+    [SerializeField] TempleSubtitles subtitles;
+    [SerializeField] string greeting = "Ryūnosuke, we finally meet.";
+    [SerializeField] float greetingDuration = 3f;
+    [SerializeField] AudioClip greetingVoice;
+    float drawAt;
+    bool greetingStarted;
     bool drawing;
     string movementPose;
     Animator anim;
@@ -104,6 +111,9 @@ public class Reina : Enemy, IDamageable
         solid.enabled = true;
         hurtbox.enabled = false;
         drawing = false;
+        greetingStarted = false;
+        if (subtitles)
+            subtitles.Hide(this);
         nextAttack = 0;
         stuckSince = Time.time;
         previousPlayerPosition = player.position;
@@ -150,6 +160,15 @@ public class Reina : Enemy, IDamageable
             return;
         }
 
+        if (greetingStarted)
+        {
+            if (Time.time >= drawAt)
+            {
+                drawing = true;
+                PlayPose("unsheath_reina");
+            }
+            return;
+        }
         Vector2 position = player.position;
         bool entered = arenaEntry.OverlapPoint(position);
         if (!entered && previousPlayerPosition != position)
@@ -158,8 +177,11 @@ public class Reina : Enemy, IDamageable
         if (!entered || player.tag != "Player")
             return;
         FacePlayer();
-        drawing = true;
-        PlayPose("unsheath_reina");
+        greetingStarted = true;
+        float duration = greetingDuration;
+        if (subtitles)
+            duration = subtitles.Show(this, greeting, greetingDuration, greetingVoice);
+        drawAt = Time.time + duration;
     }
 
     bool CrossedEntry(Vector2 position)
