@@ -4,7 +4,7 @@ using UnityEngine.Events;
 // A hanging axe over one platform: it rocks as a warning, then swings once and stays parked.
 public class AxeTrap : MonoBehaviour
 {
-    [SerializeField] float warningTime = 1f, swingDuration = 3.5f;
+    [SerializeField] float warningTime = 1f, swingDuration = .85f;
     [SerializeField] float restAngle = 120f, swingAngle = -70f;
     [SerializeField] Rigidbody2D pivot;
     [SerializeField] Collider2D blade;
