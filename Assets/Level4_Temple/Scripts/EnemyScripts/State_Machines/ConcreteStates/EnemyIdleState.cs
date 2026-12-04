@@ -1,11 +1,11 @@
 public class EnemyIdleState : EnemyState
 {
-    public EnemyIdleState(Reina enemy, EnemyStateMachine machine) : base(enemy, machine) { }
+    public EnemyIdleState(Enemy enemy, EnemyStateMachine machine) : base(enemy, machine) { }
 
     public override void EnterState()
     {
         enemy.StopWalking();
-        enemy.PlayPose("cautionIdle_reina");
+        enemy.PlayIdlePose();
     }
 
     public override void PhysicsUpdate()

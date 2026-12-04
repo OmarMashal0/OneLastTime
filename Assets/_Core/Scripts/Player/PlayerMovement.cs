@@ -122,6 +122,8 @@ public class PlayerMovement : MonoBehaviour
         if (canMove)
         {
             xInput = Input.GetAxisRaw("Horizontal");
+            // Hallucination: swap left and right before facing and movement read the input.
+            if (controlsInverted) xInput = -xInput;
             if (xInput == 1 && facingDirection == -1)
                 Flip();
             else if (xInput == -1 && facingDirection == 1)
@@ -130,8 +132,6 @@ public class PlayerMovement : MonoBehaviour
                 Jump();
         }
 
-        // Controlled by hallucination system.
-        if (controlsInverted) xInput = -xInput;
 
    
 

@@ -1,11 +1,11 @@
 public class EnemyChaseState : EnemyState
 {
-    public EnemyChaseState(Reina enemy, EnemyStateMachine machine) : base(enemy, machine) { }
+    public EnemyChaseState(Enemy enemy, EnemyStateMachine machine) : base(enemy, machine) { }
 
     public override void EnterState()
     {
         enemy.StopWalking();
-        enemy.PlayPose("unsheathed_idle_reina");
+        enemy.PlayChasePose();
     }
 
     public override void PhysicsUpdate()

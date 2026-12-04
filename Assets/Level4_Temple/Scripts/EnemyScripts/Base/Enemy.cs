@@ -14,6 +14,23 @@ public class Enemy : MonoBehaviour, IDamageable_Rewritten, IEnemyMoveable
     public float RandomMovementRange = 5f;
     public float RandomMovementSpeed = 1f;
 
+    // The shared states only call these; every enemy type fills in what it needs.
+    public virtual float WindUp => .4f;
+    public virtual float Recovery => .4f;
+    public virtual bool InCombatStance => false;
+
+    public virtual void StopWalking() { }
+    public virtual void PlayIdlePose() { }
+    public virtual void PlayChasePose() { }
+    public virtual void FacePlayer() { }
+    public virtual void CheckEntry() { }
+    public virtual void DecideMovement() { }
+    public virtual float PrepareAttack() => 0f;
+    public virtual void ReleaseAttack() { }
+    public virtual void CloseHitbox() { }
+    public virtual void CheckHit() { }
+    public virtual void FinishRecovery() { }
+
     public virtual void Damage(float damageAmount)
     {
         if (CurrentHealth <= 0 || damageAmount <= 0)
@@ -31,7 +48,7 @@ public class Enemy : MonoBehaviour, IDamageable_Rewritten, IEnemyMoveable
         CheckForLeftOrRightFacing(velocity);
     }
 
-    public void CheckForLeftOrRightFacing(Vector2 velocity)
+    public virtual void CheckForLeftOrRightFacing(Vector2 velocity)
     {
         if (velocity.x == 0)
             return;

@@ -23,9 +23,9 @@ public class Reina : Enemy, IDamageable
     public UnityEvent OnDefeated;
     public UnityEvent<float> OnHitPlayer;
 
-    public float WindUp => Mathf.Max(0.4f, windUp);
-    public bool InCombatStance => anim.GetCurrentAnimatorStateInfo(0).IsName("unsheathed_idle_reina");
-    public float Recovery => Mathf.Max(0.4f, recovery);
+    public override float WindUp => Mathf.Max(0.4f, windUp);
+    public override bool InCombatStance => anim.GetCurrentAnimatorStateInfo(0).IsName("unsheathed_idle_reina");
+    public override float Recovery => Mathf.Max(0.4f, recovery);
     float nextAttack;
     Vector2 previousPlayerPosition;
     bool drawing;
@@ -135,7 +135,7 @@ public class Reina : Enemy, IDamageable
             StateMachine.CurrentEnemyState.PhysicsUpdate();
     }
 
-    public void CheckEntry()
+    public override void CheckEntry()
     {
         if (drawing)
         {
@@ -170,12 +170,12 @@ public class Reina : Enemy, IDamageable
         return arenaEntry.bounds.IntersectRay(path, out distance) && distance <= delta.magnitude;
     }
 
-    public void FacePlayer()
+    public override void FacePlayer()
     {
         CheckForLeftOrRightFacing(Vector2.right * (player.position.x - RB.position.x));
     }
 
-    public void DecideMovement()
+    public override void DecideMovement()
     {
         FacePlayer();
         float gap = GapToPlayer();
@@ -219,14 +219,24 @@ public class Reina : Enemy, IDamageable
         return step;
     }
 
-    public void FinishRecovery()
+    public override void FinishRecovery()
     {
         nextAttack = Time.time + attackCooldown;
     }
 
-    public void StopWalking()
+    public override void StopWalking()
     {
         RB.velocity = new Vector2(0, RB.velocity.y);
+    }
+
+    public override void PlayIdlePose()
+    {
+        PlayPose("cautionIdle_reina");
+    }
+
+    public override void PlayChasePose()
+    {
+        PlayPose("unsheathed_idle_reina");
     }
 
     public void PlayPose(string state)
@@ -236,7 +246,7 @@ public class Reina : Enemy, IDamageable
         movementPose = state;
     }
 
-    public float PrepareAttack()
+    public override float PrepareAttack()
     {
         StopWalking();
         CheckForLeftOrRightFacing(Vector2.right * (player.position.x - RB.position.x));
@@ -253,18 +263,18 @@ public class Reina : Enemy, IDamageable
         return Mathf.Max(0.4f, swing);
     }
 
-    public void ReleaseAttack()
+    public override void ReleaseAttack()
     {
         anim.speed = 1;
         strike.enabled = true;
     }
 
-    public void CloseHitbox()
+    public override void CloseHitbox()
     {
         strike.enabled = false;
     }
 
-    public void CheckHit()
+    public override void CheckHit()
     {
         if (hit)
             return;

@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class EnemyAttackState : EnemyState
 {
-    public EnemyAttackState(Reina enemy, EnemyStateMachine machine) : base(enemy, machine) { }
+    public EnemyAttackState(Enemy enemy, EnemyStateMachine machine) : base(enemy, machine) { }
 
     float elapsed;
     bool swinging;
