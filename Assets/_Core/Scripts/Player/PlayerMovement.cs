@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using OneLastTime.Interaction;
+using OneLastTime.UI;
 
 public class PlayerMovement : MonoBehaviour
 {
@@ -43,6 +45,7 @@ public class PlayerMovement : MonoBehaviour
     private Rigidbody2D rb;
     private Collider2D col;
     private Animator anim;
+    private OneLastTime.Player.PlayerAttack playerAttack;
     private bool grounded;
     private float moveInput;
     private float coyoteCounter;
@@ -52,9 +55,19 @@ public class PlayerMovement : MonoBehaviour
     private int wallDirection;
     private bool isWallSliding;
     private float wallJumpTimer;
+    private RaycastHit2D wallContact;
+
+    private const float ClimbDuration = 0.64f;
+    private float climbElapsed;
+    private float gravityBeforeClimb;
+    private Vector2 climbStart;
+    private Vector2 climbEnd;
+    private readonly Collider2D[] climbOverlapBuffer = new Collider2D[8];
 
     public bool IsTouchingWall => isTouchingWall;
     public bool IsWallSliding => isWallSliding;
+    public bool IsGrounded => grounded;
+    public bool IsClimbing { get; private set; }
 
     private bool isSneaking;
     public bool IsSneaking => isSneaking;
@@ -78,20 +91,28 @@ public class PlayerMovement : MonoBehaviour
                 rb.gravityScale = 3f;
             }
         }
+
+        playerAttack = GetComponent<OneLastTime.Player.PlayerAttack>();
+        if (playerAttack == null)
+        {
+            playerAttack = gameObject.AddComponent<OneLastTime.Player.PlayerAttack>();
+        }
     }
 
     void Update()
     {
         // check sneak input
-        isSneaking = canMove && (Input.GetKey(sneakKey) || Input.GetKey(altSneakKey));
+        isSneaking = canMove && (OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak) || (!OneLastTime.GameInput.Blocked && Input.GetKey(altSneakKey)));
 
         // horizontal input
-        moveInput = canMove ? Input.GetAxisRaw("Horizontal") : 0f;
+        moveInput = canMove ? OneLastTime.GameInput.Horizontal : 0f;
         if (controlsInverted) moveInput = -moveInput;
 
         // jump buffer lets players press jump slightly before hitting the ground
-        bool jumpPressed = Input.GetButtonDown("Jump") || Input.GetKeyDown(KeyCode.Space);
-        if (canMove && jumpPressed)
+        bool spacePressed = OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Jump);
+        bool jumpPressed = !(spacePressed && ConfrontationOverlay.SpaceAdvancesDialogue)
+            && spacePressed;
+        if (canMove && !IsClimbing && jumpPressed)
         {
             jumpBufferCounter = jumpBufferTime;
         }
@@ -123,8 +144,10 @@ public class PlayerMovement : MonoBehaviour
             anim.SetFloat("jumpHeight", rb.velocity.y);
             anim.SetBool("grounded", grounded);
             anim.SetBool("isWalking", isSneaking && animSpeed > 0.1f);
-            anim.SetBool("isWallSliding", isWallSliding);
-            anim.SetBool("isWallContact", isTouchingWall && !isWallSliding && !grounded);
+            bool showWallPose = canMove && !IsClimbing && wallJumpTimer <= 0f;
+            anim.SetBool("isClimbing", IsClimbing);
+            anim.SetBool("isWallSliding", showWallPose && isWallSliding);
+            anim.SetBool("isWallContact", showWallPose && isTouchingWall && !isWallSliding && !grounded);
         }
     }
 
@@ -132,11 +155,20 @@ public class PlayerMovement : MonoBehaviour
     {
         if (rb == null) return;
 
+        if (IsClimbing)
+        {
+            if (canMove) AdvanceClimb();
+            else EndClimb();
+            return;
+        }
+
         CheckGrounded();
         CheckWall();
 
         if (canMove)
         {
+            if (jumpBufferCounter <= 0f && TryStartClimb()) return;
+
             float currentMaxSpeed = isSneaking ? sneakSpeed : moveSpeed;
             float targetSpeed = moveInput * currentMaxSpeed;
             float rate = (moveInput != 0f) ? acceleration : deceleration;
@@ -147,6 +179,7 @@ public class PlayerMovement : MonoBehaviour
                 if (coyoteCounter > 0f)
                 {
                     rb.velocity = new Vector2(rb.velocity.x, jumpVelocity);
+                    OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Jump);
                     jumpBufferCounter = 0f;
                     coyoteCounter = 0f;
                     grounded = false;
@@ -157,6 +190,7 @@ public class PlayerMovement : MonoBehaviour
                     // wall jump pushes up and away from the wall
                     wallJumpTimer = wallJumpDuration;
                     rb.velocity = new Vector2(-wallDirection * wallJumpForce.x, wallJumpForce.y);
+                    OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.WallJump);
                     jumpBufferCounter = 0f;
                     grounded = false;
                     isWallSliding = false;
@@ -207,7 +241,7 @@ public class PlayerMovement : MonoBehaviour
                 else
                 {
                     // faster fall and variable jump height
-                    bool jumpHeld = Input.GetButton("Jump") || Input.GetKey(KeyCode.Space);
+                    bool jumpHeld = OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Jump);
                     if (rb.velocity.y < 0)
                     {
                         rb.velocity += Vector2.up * Physics2D.gravity.y * (fallMultiplier - 1f) * Time.fixedDeltaTime;
@@ -236,6 +270,137 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    private bool TryStartClimb()
+    {
+        if (grounded || !isTouchingWall || wallJumpTimer > 0f || col == null
+            || (playerAttack != null && playerAttack.IsAttacking)) return false;
+        if (!CanClimbSurface(wallContact.collider)) return false;
+
+        Bounds body = col.bounds;
+        float landingX = wallContact.point.x + wallDirection * (body.extents.x + 0.12f);
+        float reach = body.extents.y + 0.75f;
+        Vector2 probe = new Vector2(landingX, body.center.y + reach);
+        RaycastHit2D surface = RaycastValidWall(probe, Vector2.down, reach);
+        if (!CanClimbSurface(surface.collider) || surface.normal.y < 0.9f) return false;
+
+        const float clearance = 0.06f;
+        float landingCenterY = surface.point.y + body.extents.y + clearance;
+        float rise = landingCenterY - body.center.y;
+        float horizontalTravel = Mathf.Abs(landingX - body.center.x);
+        if (rise < 0.06f || horizontalTravel > body.size.x + wallCheckDistance + 0.25f) return false;
+
+        Vector2 aboveHead = new Vector2(body.center.x, body.max.y + rise * 0.5f);
+        if (!ClimbAreaIsClear(aboveHead, new Vector2(body.size.x * 0.9f, rise))) return false;
+
+        Vector2 aboveLedge = new Vector2((body.center.x + landingX) * 0.5f, landingCenterY);
+        if (!ClimbAreaIsClear(aboveLedge, new Vector2(horizontalTravel + body.size.x * 0.94f, body.size.y * 0.96f)))
+            return false;
+
+        climbStart = rb.position;
+        climbEnd = climbStart + new Vector2(landingX - body.center.x, rise);
+        climbElapsed = 0f;
+        gravityBeforeClimb = rb.gravityScale;
+        rb.gravityScale = 0f;
+        rb.velocity = Vector2.zero;
+        IsClimbing = true;
+        OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Climb);
+        isWallSliding = false;
+        jumpBufferCounter = 0f;
+        coyoteCounter = 0f;
+
+        Vector3 scale = transform.localScale;
+        scale.x = Mathf.Abs(scale.x) * wallDirection;
+        transform.localScale = scale;
+        return true;
+    }
+
+    private static bool CanClimbSurface(Collider2D surface)
+    {
+        return surface != null
+            && surface.GetComponentInParent<BreakableBarricade>() == null
+            && surface.GetComponentInParent<JailBarLeverPuzzle>() == null;
+    }
+
+    private bool ClimbAreaIsClear(Vector2 center, Vector2 size)
+    {
+        int collisionMask = Physics2D.GetLayerCollisionMask(gameObject.layer);
+        int hits = Physics2D.OverlapBoxNonAlloc(center, size, 0f, climbOverlapBuffer, collisionMask);
+        for (int i = 0; i < hits; i++)
+        {
+            Collider2D obstacle = climbOverlapBuffer[i];
+            if (obstacle != null && !obstacle.isTrigger && obstacle.attachedRigidbody != rb) return false;
+        }
+        return hits < climbOverlapBuffer.Length;
+    }
+
+    private void AdvanceClimb()
+    {
+        climbElapsed += Time.fixedDeltaTime;
+        float progress = Mathf.Clamp01(climbElapsed / ClimbDuration);
+        float up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.64f, progress));
+        float over = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.64f, 1f, progress));
+        rb.position = new Vector2(Mathf.Lerp(climbStart.x, climbEnd.x, over), Mathf.Lerp(climbStart.y, climbEnd.y, up));
+        rb.velocity = Vector2.zero;
+        if (progress < 1f) return;
+
+        EndClimb();
+        grounded = true;
+        isOnSlope = false;
+        isTouchingWall = false;
+    }
+
+    private void EndClimb()
+    {
+        if (!IsClimbing) return;
+        IsClimbing = false;
+        if (rb != null) rb.gravityScale = gravityBeforeClimb;
+        if (anim != null) anim.SetBool("isClimbing", false);
+    }
+
+    private void OnDisable()
+    {
+        EndClimb();
+    }
+
+    private readonly RaycastHit2D[] wallHitBuffer = new RaycastHit2D[8];
+
+    private bool IsValidWallCollider(Collider2D c)
+    {
+        if (c == null || c.gameObject == gameObject || c.isTrigger) return false;
+        // ignore colliders marked with no wall slide or non-wall props like props (2)_4
+        if (c.GetComponent<NoWallSlide>() != null || c.GetComponentInParent<NoWallSlide>() != null) return false;
+        if (c.name.IndexOf("Props (2)_4", System.StringComparison.OrdinalIgnoreCase) >= 0) return false;
+        return true;
+    }
+
+    private RaycastHit2D RaycastWall(Vector2 origin, Vector2 direction, float checkDist, float vOffset)
+    {
+        RaycastHit2D hit = RaycastValidWall(origin, direction, checkDist);
+        if (hit.collider == null)
+        {
+            hit = RaycastValidWall(origin + Vector2.up * vOffset, direction, checkDist);
+            if (hit.collider == null)
+            {
+                hit = RaycastValidWall(origin + Vector2.down * vOffset, direction, checkDist);
+            }
+        }
+        return hit;
+    }
+
+    private RaycastHit2D RaycastValidWall(Vector2 rayOrigin, Vector2 direction, float distance)
+    {
+        int hitCount = Physics2D.RaycastNonAlloc(rayOrigin, direction, wallHitBuffer, distance, whatIsGround);
+        for (int i = 0; i < hitCount; i++)
+        {
+            Collider2D hitCol = wallHitBuffer[i].collider;
+            if (IsValidWallCollider(hitCol))
+            {
+                return wallHitBuffer[i];
+            }
+        }
+        return default;
+    }
+
     void CheckWall()
     {
         if (grounded)
@@ -252,39 +417,25 @@ public class PlayerMovement : MonoBehaviour
         float vOffset = (col != null) ? (col.bounds.extents.y * 0.5f) : 0.5f;
 
         // check right side
-        RaycastHit2D hitRight = Physics2D.Raycast(origin, Vector2.right, checkDist, whatIsGround);
-        if (hitRight.collider == null || hitRight.collider.gameObject == gameObject || hitRight.collider.isTrigger)
-        {
-            hitRight = Physics2D.Raycast(origin + Vector2.up * vOffset, Vector2.right, checkDist, whatIsGround);
-            if (hitRight.collider == null || hitRight.collider.gameObject == gameObject || hitRight.collider.isTrigger)
-            {
-                hitRight = Physics2D.Raycast(origin + Vector2.down * vOffset, Vector2.right, checkDist, whatIsGround);
-            }
-        }
+        RaycastHit2D hitRight = RaycastWall(origin, Vector2.right, checkDist, vOffset);
 
         // check left side
-        RaycastHit2D hitLeft = Physics2D.Raycast(origin, Vector2.left, checkDist, whatIsGround);
-        if (hitLeft.collider == null || hitLeft.collider.gameObject == gameObject || hitLeft.collider.isTrigger)
-        {
-            hitLeft = Physics2D.Raycast(origin + Vector2.up * vOffset, Vector2.left, checkDist, whatIsGround);
-            if (hitLeft.collider == null || hitLeft.collider.gameObject == gameObject || hitLeft.collider.isTrigger)
-            {
-                hitLeft = Physics2D.Raycast(origin + Vector2.down * vOffset, Vector2.left, checkDist, whatIsGround);
-            }
-        }
+        RaycastHit2D hitLeft = RaycastWall(origin, Vector2.left, checkDist, vOffset);
 
-        bool rightValid = hitRight.collider != null && hitRight.collider.gameObject != gameObject && !hitRight.collider.isTrigger;
-        bool leftValid = hitLeft.collider != null && hitLeft.collider.gameObject != gameObject && !hitLeft.collider.isTrigger;
+        bool rightValid = hitRight.collider != null;
+        bool leftValid = hitLeft.collider != null;
 
         if (rightValid)
         {
             isTouchingWall = true;
             wallDirection = 1;
+            wallContact = hitRight;
         }
         else if (leftValid)
         {
             isTouchingWall = true;
             wallDirection = -1;
+            wallContact = hitLeft;
         }
         else
         {
@@ -310,7 +461,31 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    float footstepTimer;
+
+    // footsteps while walking on the ground; quieter and slower while sneaking
+    void UpdateFootsteps()
+    {
+        bool moving = canMove && grounded && rb != null && Mathf.Abs(rb.velocity.x) > 0.5f;
+        if (!moving) { footstepTimer = 0.05f; return; }
+        footstepTimer -= Time.deltaTime;
+        if (footstepTimer > 0f) return;
+        footstepTimer = isSneaking ? 0.5f : 0.3f;
+        OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Footstep, isSneaking ? 0.35f : 1f);
+    }
+
     void CheckGrounded()
+    {
+        UpdateFootsteps();
+        bool wasGrounded = grounded;
+        CheckGroundedRays();
+        if (grounded && !wasGrounded && Time.time - lastGroundedTime > 0.25f) OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Land);
+        if (grounded) lastGroundedTime = Time.time;
+    }
+
+    float lastGroundedTime;
+
+    void CheckGroundedRays()
     {
         Vector2 checkOrigin = (col != null) ? (Vector2)col.bounds.center : (Vector2)transform.position;
         float rayDistance = (col != null) ? (col.bounds.extents.y + groundCheckDistance) : (1.025f + groundCheckDistance);

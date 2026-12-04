@@ -11,11 +11,11 @@ TagManager:
   - 
   - Water
   - UI
-  - 
+  - ground
   - Player
-  - 
-  - 
-  - 
+  - Guard
+  - Projectile
+  - Interactable
   - 
   - 
   - 
@@ -41,6 +41,9 @@ TagManager:
   - name: Default
     uniqueID: 0
     locked: 0
-  - name: Background
-    uniqueID: 3134150551
+  - name: ground
+    uniqueID: 1656736781
+    locked: 0
+  - name: UI
+    uniqueID: 100901772
     locked: 0
