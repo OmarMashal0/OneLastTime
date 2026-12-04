@@ -51,6 +51,11 @@ namespace Level3Bamboo
         [SerializeField] private float hurtPoseSeconds = 0.24f;
         public AudioSource hurtAudio;
         public AudioClip hurtClip;
+        public AudioClip jumpSound;
+        public AudioClip landSound;
+        public AudioClip footstepSound;
+        private float airTime;
+        private float nextStep;
         public float damageInvulnerability = 0.9f;
 
         [Header("Death & Respawn")]
@@ -167,6 +172,7 @@ namespace Level3Bamboo
 
             UpdateGroundCheck();
             UpdateAttack();
+            UpdateMovementSounds();
 
             bool attackPressed = testAttackQueued || Input.GetKeyDown(attackKey);
             testAttackQueued = false;
@@ -174,6 +180,29 @@ namespace Level3Bamboo
                 StartAttack();
 
             UpdateMovementLock();
+        }
+
+        private void UpdateMovementSounds()
+        {
+            if (hurtAudio == null || ControlsLocked)
+                return;
+
+            if (!IsGrounded)
+            {
+                if (airTime == 0f && rb.velocity.y > 2f && jumpSound != null)
+                    hurtAudio.PlayOneShot(jumpSound, 0.45f);
+                airTime += Time.deltaTime;
+                return;
+            }
+
+            if (airTime > 0.16f && landSound != null)
+                hurtAudio.PlayOneShot(landSound, 0.35f);
+            airTime = 0f;
+
+            if (footstepSound == null || Mathf.Abs(rb.velocity.x) < 0.6f || Time.time < nextStep)
+                return;
+            nextStep = Time.time + (movement.IsSneaking ? 0.5f : 0.3f);
+            hurtAudio.PlayOneShot(footstepSound, movement.IsSneaking ? 0.09f : 0.27f);
         }
 
         void FixedUpdate()
@@ -405,6 +434,8 @@ namespace Level3Bamboo
         public void Respawn()
         {
             IsDead = false;
+            airTime = 0f;
+            nextStep = 0f;
             ControlsLocked = false;
             IsAttacking = false;
             swingLocksFeet = false;

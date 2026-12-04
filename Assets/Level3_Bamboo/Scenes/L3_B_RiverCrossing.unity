@@ -680,6 +680,67 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
   m_SpriteSortPoint: 0
+--- !u!1001 &123352931
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    m_TransformParent: {fileID: 1778236299}
+    m_Modifications:
+    - target: {fileID: 372276947991229993, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_Name
+      value: Raccoon Companion
+      objectReference: {fileID: 0}
+    - target: {fileID: 4006594607744357257, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_RootOrder
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4006594607744357257, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -11.599999
+      objectReference: {fileID: 0}
+    - target: {fileID: 4006594607744357257, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.75749993
+      objectReference: {fileID: 0}
+    - target: {fileID: 4006594607744357257, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4006594607744357257, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4006594607744357257, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4006594607744357257, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4006594607744357257, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4006594607744357257, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4006594607744357257, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4006594607744357257, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6593630662120105302, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 1778236304}
+    m_RemovedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
 --- !u!1 &134959595
 GameObject:
   m_ObjectHideFlags: 0
@@ -20024,6 +20085,14 @@ PrefabInstance:
       propertyPath: m_LocalPosition.y
       value: 0.75749993
       objectReference: {fileID: 0}
+    - target: {fileID: 7475819811607952824, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 8d9b44fadae64997a29561469235b8bb, type: 2}
+    - target: {fileID: 7475819811607952829, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: -1913501024, guid: f541780c151940d4d9f6372caf80d9e7, type: 3}
     - target: {fileID: 7475819811607952829, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
       propertyPath: m_SortingOrder
       value: 10
@@ -20142,24 +20211,27 @@ MonoBehaviour:
   attackKey: 106
   attackDuration: 0.5
   firstSwingFrames:
-  - {fileID: -7750390616340288510, guid: c2a3375bf57227347b7946f8da0ef9ae, type: 3}
-  - {fileID: -1275596128972467985, guid: c2a3375bf57227347b7946f8da0ef9ae, type: 3}
-  - {fileID: 7899506832468391395, guid: c2a3375bf57227347b7946f8da0ef9ae, type: 3}
-  - {fileID: -2837327313728046349, guid: c2a3375bf57227347b7946f8da0ef9ae, type: 3}
-  - {fileID: -6216108368468819196, guid: c2a3375bf57227347b7946f8da0ef9ae, type: 3}
+  - {fileID: 1000548794, guid: 49d6f2dcccf3423f8300b6ecb29e1273, type: 3}
+  - {fileID: 1000108389, guid: 49d6f2dcccf3423f8300b6ecb29e1273, type: 3}
+  - {fileID: 1000280419, guid: 49d6f2dcccf3423f8300b6ecb29e1273, type: 3}
+  - {fileID: 1000003475, guid: 49d6f2dcccf3423f8300b6ecb29e1273, type: 3}
+  - {fileID: 1000008720, guid: 49d6f2dcccf3423f8300b6ecb29e1273, type: 3}
+  - {fileID: 1000574030, guid: 49d6f2dcccf3423f8300b6ecb29e1273, type: 3}
+  - {fileID: 1000375988, guid: 49d6f2dcccf3423f8300b6ecb29e1273, type: 3}
   secondSwingFrames:
-  - {fileID: -4844126639021471125, guid: c3b71f3add885f0408f24d665240a3a3, type: 3}
-  - {fileID: -2055450191816838433, guid: c3b71f3add885f0408f24d665240a3a3, type: 3}
-  - {fileID: -8493291207714278198, guid: c3b71f3add885f0408f24d665240a3a3, type: 3}
-  - {fileID: -5275706675665847618, guid: c3b71f3add885f0408f24d665240a3a3, type: 3}
-  - {fileID: -2928225916294267357, guid: c3b71f3add885f0408f24d665240a3a3, type: 3}
-  - {fileID: 350401537018974329, guid: c3b71f3add885f0408f24d665240a3a3, type: 3}
+  - {fileID: 1000152911, guid: 6434d91b21a14c899ee5e5a75189cee2, type: 3}
+  - {fileID: 1000716791, guid: 6434d91b21a14c899ee5e5a75189cee2, type: 3}
+  - {fileID: 1000163005, guid: 6434d91b21a14c899ee5e5a75189cee2, type: 3}
+  - {fileID: 1000336221, guid: 6434d91b21a14c899ee5e5a75189cee2, type: 3}
+  - {fileID: 1000405180, guid: 6434d91b21a14c899ee5e5a75189cee2, type: 3}
+  - {fileID: 1000262367, guid: 6434d91b21a14c899ee5e5a75189cee2, type: 3}
+  - {fileID: 1000870408, guid: 6434d91b21a14c899ee5e5a75189cee2, type: 3}
   strikeFrame: 2
   attackFrameSeconds: 0.07
   swingSounds:
-  - {fileID: 8300000, guid: 975a5077c3e327e4cacdc1c86c402c66, type: 3}
-  - {fileID: 8300000, guid: eb9ecc2758e93a4448c9cbfb224c473a, type: 3}
-  - {fileID: 8300000, guid: 867dcdba4284ccf409b891ed173ece00, type: 3}
+  - {fileID: 8300000, guid: f8e37938530c45e091b5759cab89a3c7, type: 3}
+  - {fileID: 8300000, guid: 1005b22f45d448229ab976cfef36d2e0, type: 3}
+  - {fileID: 8300000, guid: 8ee8c60b3f394401a6ab6eca362dd98f, type: 3}
   swingVolume: 0.35
   hurtFrames:
   - {fileID: -5976004240260941730, guid: 4d72630d911dadf4c8a1ebe007e19e06, type: 3}
@@ -20169,6 +20241,9 @@ MonoBehaviour:
   hurtPoseSeconds: 0.24
   hurtAudio: {fileID: 1778236305}
   hurtClip: {fileID: 8300000, guid: 80d2b374e91f6fa438133d97195f1baf, type: 3}
+  jumpSound: {fileID: 8300000, guid: aeb64fadcd00451bbe7bd10873aa3fba, type: 3}
+  landSound: {fileID: 8300000, guid: f078e4689fe348fd9f155080e754e5e7, type: 3}
+  footstepSound: {fileID: 8300000, guid: f012375817864c2ba067e9b34989e417, type: 3}
   damageInvulnerability: 1
   respawnDelay: 2.5
   fallDeathY: -12
