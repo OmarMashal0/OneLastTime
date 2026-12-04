@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class ParticleTrigger : MonoBehaviour
@@ -10,6 +11,13 @@ public class ParticleTrigger : MonoBehaviour
     [SerializeField] float dustRate;
     [SerializeField] Sprite stoneChip;
     [SerializeField] int chipCount;
+
+    [Header("Debris")]
+    [SerializeField, Tooltip("Optional second system played with the dust. It is moved onto the dust emitter first, so both fall from the same spot.")]
+    ParticleSystem debris;
+    [SerializeField, Tooltip("Seconds after the dust starts before the debris falls.")]
+    float debrisDelay = .3f;
+
     bool played;
 
     void OnTriggerEnter2D(Collider2D other)
@@ -25,10 +33,23 @@ public class ParticleTrigger : MonoBehaviour
         }
         if (Particle)
             Particle.Play();
+        if (debris)
+            StartCoroutine(DropDebris());
         if (shake)
             shake.PlayTremor(shakePixels, shakeSeconds);
         if (Particle && stoneChip && chipCount > 0)
             DropChips();
+    }
+
+    IEnumerator DropDebris()
+    {
+        if (debrisDelay > 0f)
+            yield return new WaitForSeconds(debrisDelay);
+        if (!debris)
+            yield break;
+        if (Particle)
+            debris.transform.position = Particle.transform.position;
+        debris.Play();
     }
 
     void DropChips()

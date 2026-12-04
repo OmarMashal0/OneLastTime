@@ -73,6 +73,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Particle: {fileID: 5979349878294198033}
+  shake: {fileID: 0}
+  shakePixels: 0
+  shakeSeconds: 0
+  dustRate: 0
+  stoneChip: {fileID: 0}
+  chipCount: 0
+  debris: {fileID: 0}
+  debrisDelay: 0.3
 --- !u!1001 &3679043699983790998
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -129,20 +137,8 @@ PrefabInstance:
       value: Dust_ceiling
       objectReference: {fileID: 0}
     - target: {fileID: 7058404815976268935, guid: 09511227153a5654180fea3726aa7769, type: 3}
-      propertyPath: lengthInSec
-      value: 1.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 7058404815976268935, guid: 09511227153a5654180fea3726aa7769, type: 3}
       propertyPath: playOnAwake
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7058404815976268935, guid: 09511227153a5654180fea3726aa7769, type: 3}
-      propertyPath: ForceModule.y.scalar
-      value: -8
-      objectReference: {fileID: 0}
-    - target: {fileID: 7058404815976268935, guid: 09511227153a5654180fea3726aa7769, type: 3}
-      propertyPath: EmissionModule.rateOverTime.scalar
-      value: 45
       objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 09511227153a5654180fea3726aa7769, type: 3}
