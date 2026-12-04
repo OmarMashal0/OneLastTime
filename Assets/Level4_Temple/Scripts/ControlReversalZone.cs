@@ -19,6 +19,15 @@ public class ControlReversalZone : MonoBehaviour
     // Shared by every zone, so walking from one zone into the next never flips the controls back for a frame.
     static int zonesInside;
     static bool reversalUnlocked;
+    static int ghostOwners, zoneOwners;
+    public static bool Busy => zonesInside > 0 || ghostOwners > 0;
+
+    public static void GhostReversal(PlayerMovement target, bool on)
+    {
+        ghostOwners += on ? 1 : -1;
+        ghostOwners = Mathf.Max(0, ghostOwners);
+        target.controlsInverted = ghostOwners + zoneOwners > 0;
+    }
 
     BoxCollider2D zone;
     PlayerMovement player;
@@ -28,7 +37,7 @@ public class ControlReversalZone : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetSharedState()
     {
-        zonesInside = 0;
+        zonesInside = ghostOwners = zoneOwners = 0;
         reversalUnlocked = false;
     }
 
@@ -53,19 +62,11 @@ public class ControlReversalZone : MonoBehaviour
         if (!player)
             return;
 
-        // Ryu died or was switched off while reversed.
-        if (reversed && !player.isActiveAndEnabled)
-        {
-            ResetZone();
-            return;
-        }
-
-        // A respawn can move him far away without a trigger exit arriving.
-        if (inside && FarOutside())
-        {
+        bool occupied = player.isActiveAndEnabled && zone.OverlapPoint(player.transform.position);
+        if (occupied && !inside)
+            EnterZone();
+        if (!occupied && inside)
             LeaveZone();
-            return;
-        }
 
         // Timers use scaled time, so they pause with the game and resume with it.
         if (cuePlaying)
@@ -80,30 +81,16 @@ public class ControlReversalZone : MonoBehaviour
 
         reverseTimer += Time.deltaTime;
         if (reverseTimer >= maxReverseTime)
+        {
             RestoreControls();
+            reversalUnlocked = zoneOwners > 0;
+        }
     }
 
-    bool FarOutside()
+    void LateUpdate()
     {
-        Bounds box = zone.bounds;
-        Vector3 point = player.transform.position;
-        float margin = 1f;
-        return point.x < box.min.x - margin || point.x > box.max.x + margin
-            || point.y < box.min.y - margin || point.y > box.max.y + margin;
-    }
-
-    void OnTriggerEnter2D(Collider2D other)
-    {
-        if (other.tag != "Player")
-            return;
-        EnterZone();
-    }
-
-    void OnTriggerExit2D(Collider2D other)
-    {
-        if (other.tag != "Player")
-            return;
-        LeaveZone();
+        if (zonesInside == 0)
+            reversalUnlocked = false;
     }
 
     void EnterZone()
@@ -137,8 +124,7 @@ public class ControlReversalZone : MonoBehaviour
         if (!reversed)
             cuePlaying = false;
 
-        if (zonesInside == 0)
-            RestoreControls();
+        RestoreControls();
     }
 
     void StartCue()
@@ -161,6 +147,7 @@ public class ControlReversalZone : MonoBehaviour
             return;
 
         reversed = true;
+        zoneOwners++;
         reversalUnlocked = true;
         cuePlaying = false;
         cueTimer = 0f;
@@ -175,12 +162,13 @@ public class ControlReversalZone : MonoBehaviour
 
         cuePlaying = false;
         reversed = false;
-        reversalUnlocked = false;
+        if (wasReversed)
+            zoneOwners--;
         cueTimer = 0f;
         reverseTimer = 0f;
 
         if (player)
-            player.controlsInverted = false;
+            player.controlsInverted = ghostOwners + zoneOwners > 0;
 
         if (wasReversed)
             OnRestored?.Invoke();
@@ -200,7 +188,7 @@ public class ControlReversalZone : MonoBehaviour
     // Call this from the respawn code once it exists: it clears every zone and the controls at once.
     public static void ResetAllZones()
     {
-        zonesInside = 0;
+        reversalUnlocked = false;
         ControlReversalZone[] zones = FindObjectsOfType<ControlReversalZone>();
         for (int i = 0; i < zones.Length; i++)
             zones[i].ResetZone();
@@ -209,6 +197,8 @@ public class ControlReversalZone : MonoBehaviour
     void OnDisable()
     {
         LeaveZone();
+        if (zonesInside == 0)
+            reversalUnlocked = false;
     }
 
     void OnDestroy()

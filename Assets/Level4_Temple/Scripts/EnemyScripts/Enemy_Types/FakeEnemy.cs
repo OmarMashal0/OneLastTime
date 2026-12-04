@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.Events;
 
 // The hallucinated enemy. It walks at Ryu and swipes at him like a normal enemy,
-// but the hits are ghost hits that never take his last health. One swing dissolves it.
+// but the hits are ghost hits that never take his last health. Three distinct hits dissolve it.
 public class FakeEnemy : Enemy, IDamageable
 {
     [Header("Scene references")]
@@ -12,7 +12,6 @@ public class FakeEnemy : Enemy, IDamageable
 
     [Header("Ghost damage")]
     [SerializeField] float ghostDamage = 2f;
-    [SerializeField] int minHealthLeft = 1;
 
     [Header("Ghost look")]
     [SerializeField, Range(0f, 1f), Tooltip("How solid the vision looks. 1 is the original sprite; lower lets the room show through it.")]
@@ -67,6 +66,17 @@ public class FakeEnemy : Enemy, IDamageable
     public UnityEvent OnDissolved;
     public UnityEvent OnControlReversalAttack;
 
+    [Header("Appearance and hits")]
+    [SerializeField] int hitsToKill = 3;
+    [SerializeField] float appearanceTime = .3f, dissolveTime = .4f, flinchTime = .15f;
+    [SerializeField] bool interruptWindUp;
+    public UnityEvent OnFakeEnemyHit = new UnityEvent();
+    public UnityEvent OnFakeEnemyDied = new UnityEvent();
+    Collider2D lastSwing;
+    Color baseTint;
+    float appearedAt, nextHit, flinchUntil, dissolveAlpha;
+    public bool ReversalPending => attacking && attackKind == AttackKind.ControlReversal;
+
     const string IdlePose = "FakeEnemy_idle";
     const string RunPose = "FakeEnemy_run";
     const string AttackPose = "FakeEnemy_attack";
@@ -83,7 +93,7 @@ public class FakeEnemy : Enemy, IDamageable
     Vector3 spawnScale;
     string movementPose;
     bool ready, awake, struck, attacking;
-    bool controlsInvertedByGhost;
+    bool controlsInvertedByGhost, ownsSurge;
     AttackKind attackKind;
     float attackClipLength = 1f;
     float invertedUntil;
@@ -102,7 +112,7 @@ public class FakeEnemy : Enemy, IDamageable
         anim = GetComponent<Animator>();
         sprite = GetComponent<SpriteRenderer>();
         PlayerMovement movement = FindObjectOfType<PlayerMovement>();
-        if (!RB || !anim || !hitbox || !hurtbox || !movement || !movement.TryGetComponent(out player))
+        if (!RB || !anim || !sprite || !hitbox || !hurtbox || !movement || !movement.TryGetComponent(out player))
         {
             Debug.LogWarning("FakeEnemy needs a Rigidbody2D, an Animator, two trigger boxes and Ryu's body.", this);
             enabled = false;
@@ -118,6 +128,7 @@ public class FakeEnemy : Enemy, IDamageable
         IdleState = new EnemyIdleState(this, StateMachine);
         ChaseState = new EnemyChaseState(this, StateMachine);
         AttackState = new EnemyAttackState(this, StateMachine);
+        baseTint = Color.Lerp(sprite.color, new Color(.87f, .91f, 1f), .45f);
         ready = true;
         ResetState();
     }
@@ -133,6 +144,9 @@ public class FakeEnemy : Enemy, IDamageable
             return;
 
         StepControlReversal();
+        ApplyOpacity();
+        if (lastSwing && (!lastSwing.enabled || !lastSwing.gameObject.activeInHierarchy))
+            lastSwing = null;
 
         // Vanishes a moment after the hit that dissolved it.
         if (CurrentHealth <= 0)
@@ -142,6 +156,15 @@ public class FakeEnemy : Enemy, IDamageable
             return;
         }
 
+        if (Time.time < appearedAt + appearanceTime || (Time.time < flinchUntil && !attacking))
+            return;
+        hurtbox.enabled = true;
+
+        StepBehaviour();
+    }
+
+    void StepBehaviour()
+    {
         if (!awake)
         {
             if (Time.time >= wakeAt)
@@ -166,8 +189,12 @@ public class FakeEnemy : Enemy, IDamageable
         if (!ready)
             return;
 
+        RestoreControls();
         gameObject.SetActive(true);
-        MaxHealth = 1;
+        MaxHealth = Mathf.Max(1, hitsToKill);
+        appearedAt = Time.time;
+        nextHit = flinchUntil = 0f;
+        lastSwing = null;
         CurrentHealth = MaxHealth;
         RB.simulated = true;
         RB.position = spawn;
@@ -176,7 +203,12 @@ public class FakeEnemy : Enemy, IDamageable
         transform.localScale = spawnScale;
         IsFacingRight = spawnScale.x < 0f;
         hitbox.enabled = false;
-        hurtbox.enabled = true;
+        hurtbox.enabled = false;
+        ResetAttack();
+    }
+
+    void ResetAttack()
+    {
         struck = false;
         attacking = false;
         movementPose = "";
@@ -197,8 +229,11 @@ public class FakeEnemy : Enemy, IDamageable
     {
         if (!sprite)
             return;
-        Color colour = sprite.color;
-        colour.a = opacity;
+        Color colour = Time.time < flinchUntil ? Color.white : baseTint;
+        float fade = appearanceTime <= 0 ? 1f : Mathf.Clamp01((Time.time - appearedAt) / appearanceTime);
+        colour.a = opacity * fade * (.95f + .05f * Mathf.Sin(Time.time * 3f));
+        if (CurrentHealth <= 0)
+            colour.a = dissolveAlpha * Mathf.Clamp01((dissolveAt - Time.time) / Mathf.Max(.001f, dissolveTime));
         sprite.color = colour;
     }
 
@@ -287,7 +322,13 @@ public class FakeEnemy : Enemy, IDamageable
 
     public override void PlayIdlePose()
     {
-        PlayPose(IdlePose);
+        if (!awake)
+            PlayPose(IdlePose);
+        else
+        {
+            PlayPose(AttackPose);
+            anim.speed = 0f;
+        }
     }
 
     public override void PlayChasePose()
@@ -381,12 +422,14 @@ public class FakeEnemy : Enemy, IDamageable
     // The gesture swaps Ryu's controls and starts the hallucination surge after its delay.
     void BeginReversalEffect()
     {
-        if (hallucinations)
+        ownsSurge = hallucinations && hallucinations.isActiveAndEnabled;
+        if (ownsSurge)
             hallucinations.Surge(hallucinationIntensity, hallucinationDelay, hallucinationFadeIn, hallucinationHold, hallucinationFadeOut);
 
         if (invertControls && playerMovement)
         {
-            playerMovement.controlsInverted = true;
+            if (!controlsInvertedByGhost)
+                ControlReversalZone.GhostReversal(playerMovement, true);
             controlsInvertedByGhost = true;
             invertedUntil = Time.time + Mathf.Max(.1f, invertedControlTime);
         }
@@ -404,20 +447,21 @@ public class FakeEnemy : Enemy, IDamageable
             return;
         controlsInvertedByGhost = false;
         if (playerMovement)
-            playerMovement.controlsInverted = false;
+            ControlReversalZone.GhostReversal(playerMovement, false);
     }
 
     // Drops the hallucination and the control swap without waiting for their timers.
     void EndReversalEffect()
     {
-        if (hallucinations)
+        if (ownsSurge && hallucinations && hallucinations.isActiveAndEnabled)
             hallucinations.EndSurge(hallucinationFadeOut);
+        ownsSurge = false;
         RestoreControls();
     }
 
     AttackKind ChooseAttack()
     {
-        if (!allowControlReversal || controlReversalChance <= 0f)
+        if (!allowControlReversal || ControlReversalZone.Busy || playerMovement.controlsInverted || controlReversalChance <= 0f)
             return AttackKind.Sword;
         return Random.value < controlReversalChance ? AttackKind.ControlReversal : AttackKind.Sword;
     }
@@ -458,8 +502,12 @@ public class FakeEnemy : Enemy, IDamageable
         }
 
         // Ryu's swing box only exists while he attacks, so touching it is a hit on the ghost.
-        if (other.GetComponentInParent<PlayerAttackPlaceholder>() != null)
-            Dissolve();
+        if (other.isTrigger && other != lastSwing && hurtbox.enabled && hurtbox.IsTouching(other)
+            && other.GetComponentInParent<PlayerAttackPlaceholder>() != null)
+        {
+            lastSwing = other;
+            TakeHit();
+        }
     }
 
     void HitPlayer(Collider2D other)
@@ -467,7 +515,6 @@ public class FakeEnemy : Enemy, IDamageable
         if (struck || !hitbox.IsTouching(other))
             return;
         struck = true;
-        Debug.Log("Ghost hit on player for " + ghostDamage + " (never below " + minHealthLeft + " health)", this);
         OnGhostHit?.Invoke(Mathf.RoundToInt(ghostDamage));
     }
 
@@ -475,12 +522,50 @@ public class FakeEnemy : Enemy, IDamageable
     {
         if (!ready || !hurtbox.enabled || CurrentHealth <= 0 || info.amount <= 0 || (info.attackID != 0 && info.attackID == lastHit))
             return;
-        lastHit = info.attackID;
-        Damage(info.amount);
+        if (info.attackID != 0)
+            lastHit = info.attackID;
+        if (info.attackID == 0)
+            TakeHit();
+        else
+            CountHit();
+    }
+
+    [ContextMenu("Take Hit")]
+    public void TakeHit()
+    {
+        if (!ready || !hurtbox.enabled || Time.time < nextHit)
+            return;
+        nextHit = Time.time + .2f;
+        CountHit();
+    }
+
+    public override void Damage(float amount)
+    {
+        if (amount > 0)
+            TakeHit();
+    }
+
+    void CountHit()
+    {
+        OnFakeEnemyHit?.Invoke();
+        if (CurrentHealth <= 1)
+        {
+            OnFakeEnemyDied?.Invoke();
+            Die();
+            return;
+        }
+        CurrentHealth--;
+        flinchUntil = Time.time + flinchTime;
+        if (interruptWindUp && attacking)
+            CancelAttack();
+        StopWalking();
     }
 
     public override void Die()
     {
+        if (!ready || CurrentHealth <= 0f)
+            return;
+        dissolveAlpha = sprite.color.a;
         CurrentHealth = 0f;
         attacking = false;
         EndReversalEffect();
@@ -488,7 +573,7 @@ public class FakeEnemy : Enemy, IDamageable
         StopWalking();
         CloseHitbox();
         hurtbox.enabled = false;
-        dissolveAt = Time.time + .3f;
+        dissolveAt = Time.time + dissolveTime;
         OnDissolved?.Invoke();
     }
 
@@ -501,12 +586,15 @@ public class FakeEnemy : Enemy, IDamageable
         StateMachine.ChangeState(IdleState);
     }
 
-    [ContextMenu("Dissolve (one hit)")]
+    [ContextMenu("Dissolve")]
     public void Dissolve()
     {
-        if (!ready || CurrentHealth <= 0)
+        if (!ready)
+        {
+            gameObject.SetActive(false);
             return;
-        Damage(MaxHealth);
+        }
+        Die();
     }
 
     [ContextMenu("Reset State")]
@@ -519,6 +607,8 @@ public class FakeEnemy : Enemy, IDamageable
     {
         if (hitbox)
             hitbox.enabled = false;
+        if (hurtbox)
+            hurtbox.enabled = false;
         EndReversalEffect();
     }
 }

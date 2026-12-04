@@ -13,8 +13,8 @@ public class FlashbackEffects : MonoBehaviour
     [SerializeField] int volumePriority = 20;
 
     [Header("Transition (seconds)")]
-    [SerializeField] float transitionIn = 1.2f;
-    [SerializeField] float transitionOut = 1.5f;
+    [SerializeField] float transitionIn = .7f;
+    [SerializeField] float transitionOut = .7f;
 
     [Header("Flashback look")]
     [SerializeField] float temperature = -45f;
@@ -37,7 +37,7 @@ public class FlashbackEffects : MonoBehaviour
     void Update()
     {
         float duration = target > weight ? transitionIn : transitionOut;
-        float step = duration <= 0f ? 1f : Time.unscaledDeltaTime / duration;
+        float step = duration <= 0f ? 1f : Time.deltaTime / duration;
         weight = Mathf.MoveTowards(weight, target, step);
 
         if (flashbackVolume)
@@ -60,6 +60,8 @@ public class FlashbackEffects : MonoBehaviour
     {
         target = 1f;
     }
+
+    public void SetStrength(float value) { target = Mathf.Clamp01(value); }
 
     public void Stop()
     {
@@ -85,6 +87,11 @@ public class FlashbackEffects : MonoBehaviour
         flashbackVolume.priority = volumePriority;
         flashbackVolume.weight = 0f;
 
+        BuildProfile();
+    }
+
+    void BuildProfile()
+    {
         VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
         profile.name = "Flashback Runtime Profile";
 
@@ -103,6 +110,8 @@ public class FlashbackEffects : MonoBehaviour
         flashbackVolume.sharedProfile = profile;
         runtimeProfile = profile;
     }
+
+    void OnDisable() { SnapTo(0f); }
 
     void OnDestroy()
     {

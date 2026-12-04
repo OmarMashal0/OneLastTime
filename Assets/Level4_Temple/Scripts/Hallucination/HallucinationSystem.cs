@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.Rendering;
@@ -21,7 +22,7 @@ public class HallucinationSystem : MonoBehaviour
     [Header("Sanity")]
     [SerializeField, Range(0f, 100f)] float startingSanity = 100f;
     [SerializeField, Tooltip("The self-peace power-up is earned by beating Reina, so the system turns off when she falls.")]
-    bool selfPeaceOnReinaDefeat = true;
+    bool selfPeaceOnReinaDefeat = false;
     [SerializeField, Range(0f, 100f), Tooltip("Sanity applied by a scripted story event.")]
     float scriptedEventSanity = 45f;
 
@@ -60,12 +61,30 @@ public class HallucinationSystem : MonoBehaviour
     [SerializeField] ParticleSystem feedbackEffect;
     [SerializeField] UnityEvent OnAuditoryChanged, OnVisualChanged, OnSelfPeace;
 
+    [Header("Ghost spawning")]
+    [SerializeField] FakeEnemy ghostPrefab;
+    [SerializeField] Transform[] spawnPoints;
+    [SerializeField] int maxAlive = 2;
+    [SerializeField] float nearbyRange = 18f, minimumDistance = 3f;
+    [SerializeField] float slowInterval = 10f, fastInterval = 5f;
+    [SerializeField] bool avoidReversal = true;
+    [SerializeField] float ghostSanityLoss = 5f, parryGain = 3f, checkpointGain = 15f;
+    public UnityEvent OnAuditoryStarted, OnAuditoryStopped, OnVisualStarted, OnVisualStopped;
+    public UnityEvent OnFakeEnemySpawned, OnFakeEnemyHit, OnFakeEnemyDied, OnGhostHit;
+    readonly List<FakeEnemy> ghosts = new List<FakeEnemy>();
+    PlayerMovement player;
+    Collider2D[] playerShapes;
+    float nextSpawn, checkpointSanity, originalWeight;
+    int nextPoint;
+    bool savedCheckpoint;
+    float originalPriority;
+    bool originalGlobal;
+
     float sanity;
     float visualWeight;
     float auditoryWeight;
     float surgeWeight;
     bool auditoryOn, visualOn, poweredDown;
-    bool ownsVolume;
     VolumeProfile runtimeProfile;
     Coroutine surge;
 
@@ -82,7 +101,16 @@ public class HallucinationSystem : MonoBehaviour
     void Awake()
     {
         sanity = Mathf.Clamp(startingSanity, 0f, 100f);
+        if (effectsVolume)
+        {
+            originalWeight = effectsVolume.weight;
+            originalPriority = effectsVolume.priority;
+            originalGlobal = effectsVolume.isGlobal;
+        }
         EnsureVolume();
+        player = FindObjectOfType<PlayerMovement>();
+        if (player)
+            playerShapes = player.GetComponentsInChildren<Collider2D>();
         EnsureAuditorySource();
 
         if (selfPeaceOnReinaDefeat)
@@ -97,7 +125,7 @@ public class HallucinationSystem : MonoBehaviour
     {
         if (reina)
             reina.OnDefeated.RemoveListener(OnReinaDefeated);
-        if (ownsVolume && runtimeProfile)
+        if (runtimeProfile)
             Destroy(runtimeProfile);
     }
 
@@ -108,6 +136,7 @@ public class HallucinationSystem : MonoBehaviour
 
     void Update()
     {
+        RemoveFinishedGhosts();
         // SELF-PEACE POWER UP? -> TURN OFF SYSTEM
         if (poweredDown)
         {
@@ -116,6 +145,8 @@ public class HallucinationSystem : MonoBehaviour
         }
 
         StepThresholds();
+        if (visualOn && Time.timeScale > 0)
+            StepSpawns();
 
         // SET EFFECT INTENSITY, then fade the visuals and the bed toward it.
         float intensity = Intensity;
@@ -139,7 +170,7 @@ public class HallucinationSystem : MonoBehaviour
 
     void StepWeights(float visualTarget, float auditoryTarget)
     {
-        float step = transitionDuration <= 0f ? 1f : Time.unscaledDeltaTime / transitionDuration;
+        float step = transitionDuration <= 0f ? 1f : Time.deltaTime / transitionDuration;
 
         visualWeight = Mathf.MoveTowards(visualWeight, Mathf.Max(visualTarget, surgeWeight), step);
         auditoryWeight = Mathf.MoveTowards(auditoryWeight, auditoryTarget, step);
@@ -154,6 +185,8 @@ public class HallucinationSystem : MonoBehaviour
     {
         auditoryOn = on;
         PlayFeedback(on ? auditoryOnCue : auditoryOffCue);
+        if (on) OnAuditoryStarted?.Invoke();
+        else OnAuditoryStopped?.Invoke();
         OnAuditoryChanged?.Invoke();
     }
 
@@ -161,6 +194,16 @@ public class HallucinationSystem : MonoBehaviour
     {
         visualOn = on;
         PlayFeedback(on ? visualOnCue : visualOffCue);
+        if (on)
+        {
+            nextSpawn = Time.time;
+            OnVisualStarted?.Invoke();
+        }
+        else
+        {
+            ClearGhosts(false);
+            OnVisualStopped?.Invoke();
+        }
         OnVisualChanged?.Invoke();
     }
 
@@ -204,7 +247,8 @@ public class HallucinationSystem : MonoBehaviour
 
     public void SetSanity(float value)
     {
-        sanity = Mathf.Clamp(value, 0f, 100f);
+        if (!poweredDown)
+            sanity = Mathf.Clamp(value, 0f, 100f);
     }
 
     public void AddSanity(float delta)
@@ -223,6 +267,7 @@ public class HallucinationSystem : MonoBehaviour
         if (!on)
             return;
 
+        sanity = 100f;
         StopSurge();
         surgeWeight = 0f;
         if (auditoryOn)
@@ -230,6 +275,167 @@ public class HallucinationSystem : MonoBehaviour
         if (visualOn)
             SetVisual(false);
         OnSelfPeace?.Invoke();
+    }
+
+    public void LockAtFull() { SetSelfPeace(true); }
+    public void PerfectParry() { AddSanity(parryGain); }
+
+    public void CheckpointReached()
+    {
+        AddSanity(checkpointGain);
+        checkpointSanity = sanity;
+        savedCheckpoint = true;
+    }
+
+    public void ReduceSanityFromGhostHit()
+    {
+        if (sanity > 50f)
+            SetSanity(Mathf.Max(50f, sanity - ghostSanityLoss));
+    }
+
+    void GhostHitPlayer(int damage)
+    {
+        ReduceSanityFromGhostHit();
+        OnGhostHit?.Invoke();
+    }
+
+    void RemoveFinishedGhosts()
+    {
+        for (int i = ghosts.Count - 1; i >= 0; i--)
+        {
+            if (ghosts[i] && ghosts[i].gameObject.activeSelf)
+                continue;
+            if (ghosts[i])
+                Destroy(ghosts[i].gameObject);
+            ghosts.RemoveAt(i);
+        }
+    }
+
+    void StepSpawns()
+    {
+        if (!ghostPrefab || !player || !player.isActiveAndEnabled || spawnPoints == null || Time.time < nextSpawn)
+            return;
+        int cap = Intensity < 0.5f ? 1 : Mathf.Clamp(maxAlive, 1, 3);
+        if (ghosts.Count >= cap || (avoidReversal && (ControlReversalZone.Busy || player.controlsInverted)))
+            return;
+        if (avoidReversal)
+            foreach (FakeEnemy ghost in ghosts)
+                if (ghost && ghost.ReversalPending)
+                    return;
+        nextSpawn = Time.time + 0.25f;
+        TrySpawn();
+    }
+
+    void TrySpawn()
+    {
+        for (int i = 0; i < spawnPoints.Length; i++)
+        {
+            Transform point = spawnPoints[nextPoint];
+            nextPoint = (nextPoint + 1) % spawnPoints.Length;
+            if (!point)
+                continue;
+            Vector2 position = point.position;
+            RaycastHit2D floor = Physics2D.Raycast(position + Vector2.up, Vector2.down, 3f, LayerMask.GetMask("ground"));
+            if (!floor.collider || floor.collider.isTrigger)
+                continue;
+            position.y = floor.point.y + 0.04f;
+            float distance = Vector2.Distance(position, player.transform.position);
+            if (distance < minimumDistance || distance > nearbyRange || !SpotClear(position))
+                continue;
+            FakeEnemy ghost = Instantiate(ghostPrefab, position, Quaternion.identity, transform);
+            ghosts.Add(ghost);
+            ghost.OnGhostHit.AddListener(GhostHitPlayer);
+            ghost.OnFakeEnemyHit.AddListener(ReportGhostHit);
+            ghost.OnFakeEnemyDied.AddListener(ReportGhostDeath);
+            OnFakeEnemySpawned?.Invoke();
+            nextSpawn = Time.time + Mathf.Lerp(slowInterval, fastInterval, Intensity);
+            return;
+        }
+    }
+
+    bool SpotClear(Vector2 position)
+    {
+        // The prefab's body is 1.8 wide and 3.5 tall, with its pivot at the feet.
+        Vector2 center = position + Vector2.up * 1.81f;
+        if (Physics2D.OverlapBox(center, new Vector2(1.85f, 3.5f), 0f, LayerMask.GetMask("ground")))
+            return false;
+        Bounds body = new Bounds(center, new Vector3(1.85f, 3.5f, 1f));
+        foreach (Collider2D shape in playerShapes)
+            if (shape && shape.enabled && !shape.isTrigger && body.Intersects(shape.bounds))
+                return false;
+        foreach (FakeEnemy ghost in ghosts)
+            if (ghost && Vector2.Distance(ghost.transform.position, position) < 2f)
+                return false;
+        return true;
+    }
+
+    void ReportGhostHit() { OnFakeEnemyHit?.Invoke(); }
+    void ReportGhostDeath() { OnFakeEnemyDied?.Invoke(); }
+
+    void ClearGhosts(bool immediately)
+    {
+        foreach (FakeEnemy ghost in ghosts)
+        {
+            if (!ghost)
+                continue;
+            if (!immediately)
+                ghost.Dissolve();
+            else
+            {
+                ghost.gameObject.SetActive(false);
+                Destroy(ghost.gameObject);
+            }
+        }
+        if (immediately)
+            ghosts.Clear();
+    }
+
+    public void ResetState()
+    {
+        FlashbackTriggered flashback = FindObjectOfType<FlashbackTriggered>();
+        if (flashback) flashback.ResetState();
+        ControlReversalZone.ResetAllZones();
+        ClearGhosts(true);
+        CancelSurge();
+        poweredDown = false;
+        sanity = savedCheckpoint ? checkpointSanity : startingSanity;
+        if (visualOn) SetVisual(false);
+        if (auditoryOn) SetAuditory(false);
+        visualWeight = auditoryWeight = 0f;
+        if (effectsVolume) effectsVolume.weight = 0f;
+        if (auditorySource) auditorySource.volume = 0f;
+        nextPoint = 0;
+    }
+
+    public void EndFlashback(float priorSanity)
+    {
+        CancelSurge();
+        ClearGhosts(false);
+        SetSanity(priorSanity);
+        StepThresholds();
+    }
+
+    void OnEnable()
+    {
+        if (!effectsVolume)
+            return;
+        effectsVolume.isGlobal = true;
+        effectsVolume.priority = volumePriority;
+        if (runtimeProfile)
+            effectsVolume.sharedProfile = runtimeProfile;
+        effectsVolume.weight = 0f;
+    }
+
+    void OnDisable()
+    {
+        ResetState();
+        if (!effectsVolume)
+            return;
+        if (runtimeProfile)
+            effectsVolume.sharedProfile = null;
+        effectsVolume.weight = originalWeight;
+        effectsVolume.priority = originalPriority;
+        effectsVolume.isGlobal = originalGlobal;
     }
 
     // A one-off push used by the ghost's control reversal gesture. The strength is layered
@@ -293,7 +499,7 @@ public class HallucinationSystem : MonoBehaviour
             yield break;
         }
 
-        for (float elapsed = 0f; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
+        for (float elapsed = 0f; elapsed < seconds; elapsed += Time.deltaTime)
         {
             surgeWeight = Mathf.Lerp(from, to, elapsed / seconds);
             yield return null;
@@ -322,7 +528,6 @@ public class HallucinationSystem : MonoBehaviour
             GameObject host = new GameObject("Hallucination Volume");
             host.transform.SetParent(transform, false);
             effectsVolume = host.AddComponent<Volume>();
-            ownsVolume = true;
         }
 
         // A global volume only has to outrank the scene's base volume; the fade is the weight.
@@ -337,6 +542,11 @@ public class HallucinationSystem : MonoBehaviour
 
         // No profile yet: build one from the settings below and hand it to that volume, so
         // the values shown in this Inspector are the look that actually gets applied.
+        BuildProfile();
+    }
+
+    void BuildProfile()
+    {
         VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
         profile.name = "Hallucination Runtime Profile";
 

@@ -1,44 +1,127 @@
-using System.Collections;
 using UnityEngine;
+using UnityEngine.Events;
 
 public class FlashbackTriggered : MonoBehaviour
 {
-    [SerializeField] private GameObject FlashbackEnv;
-    [SerializeField] private GameObject currentBackground;
-    [SerializeField] private float flashbackDuration = 6f;
-    [SerializeField, Tooltip("Optional. Found or created on this object when empty.")]
-    private FlashbackEffects flashbackEffects;
+    [SerializeField] GameObject FlashbackEnv;
+    [SerializeField] GameObject currentBackground;
+    [SerializeField] float flashbackDuration = 6f;
+    [SerializeField] FlashbackEffects flashbackEffects;
+    [SerializeField] float warningDuration = .5f;
+    public UnityEvent OnFlashbackStarted, OnFlashbackEnded;
 
-    private bool hasTriggered = false;
+    enum Phase { Armed, Warning, Playing, Fading, Done }
+    Phase phase;
+    BoxCollider2D zone;
+    PlayerMovement player;
+    HallucinationSystem system;
+    Vector2 previous;
+    float until, originalSanity;
+    bool oldFlashback, oldBackground, ready;
 
     void Start()
     {
-        if (!flashbackEffects)
-            flashbackEffects = FindObjectOfType<FlashbackEffects>();
+        zone = GetComponent<BoxCollider2D>();
+        player = FindObjectOfType<PlayerMovement>();
+        system = FindObjectOfType<HallucinationSystem>();
+        if (!zone || !zone.isTrigger || !player || !system || !FlashbackEnv || !currentBackground)
+        {
+            Debug.LogWarning("Flashback needs its trigger, two backgrounds, player and hallucination system.", this);
+            enabled = false;
+            return;
+        }
         if (!flashbackEffects)
             flashbackEffects = gameObject.AddComponent<FlashbackEffects>();
+        oldFlashback = FlashbackEnv.activeSelf;
+        oldBackground = currentBackground.activeSelf;
+        previous = player.transform.position;
+        ready = true;
     }
 
-    void OnTriggerEnter2D(Collider2D other)
+    void Update()
     {
-        if (other.tag == "Player" && !hasTriggered)
+        if (Time.timeScale == 0 || !player)
+            return;
+        Vector2 position = player.transform.position;
+        bool inside = zone.OverlapPoint(position);
+        if (phase == Phase.Armed && player.isActiveAndEnabled && !system.PoweredDown && (inside || CrossedZone(position)))
+            StartWarning();
+        else if (phase == Phase.Warning || phase == Phase.Playing)
+            StepSequence(inside);
+        else if (phase == Phase.Fading && flashbackEffects.Weight <= 0f)
+            Finish();
+        previous = position;
+    }
+
+    bool CrossedZone(Vector2 position)
+    {
+        Vector2 travel = position - previous;
+        if (travel == Vector2.zero)
+            return false;
+        Vector3 origin = new Vector3(previous.x, previous.y, zone.bounds.center.z);
+        float distance;
+        return zone.bounds.IntersectRay(new Ray(origin, travel), out distance) && distance <= travel.magnitude;
+    }
+
+    void StartWarning()
+    {
+        phase = Phase.Warning;
+        originalSanity = system.Sanity;
+        until = Time.time + warningDuration;
+        flashbackEffects.SetStrength(.35f);
+        OnFlashbackStarted?.Invoke();
+    }
+
+    void StepSequence(bool inside)
+    {
+        if (!inside || !player.isActiveAndEnabled || system.PoweredDown)
         {
-            StartCoroutine(FlashbackSequence());
+            FadeOut();
+            return;
         }
-    }
-
-    IEnumerator FlashbackSequence()
-    {
-        hasTriggered = true;
-
+        if (Time.time < until)
+            return;
+        if (phase == Phase.Playing)
+        {
+            FadeOut();
+            return;
+        }
         FlashbackEnv.SetActive(true);
         currentBackground.SetActive(false);
-        flashbackEffects.Play();
+        system.TriggerScriptedEvent();
+        flashbackEffects.SetStrength(system.Intensity);
+        phase = Phase.Playing;
+        until = Time.time + flashbackDuration;
+    }
 
-        yield return new WaitForSeconds(flashbackDuration);
-
-        FlashbackEnv.SetActive(false);
-        currentBackground.SetActive(true);
+    void FadeOut()
+    {
+        if (phase == Phase.Playing)
+            system.EndFlashback(originalSanity);
+        phase = Phase.Fading;
         flashbackEffects.Stop();
     }
+
+    void Finish()
+    {
+        FlashbackEnv.SetActive(oldFlashback);
+        currentBackground.SetActive(oldBackground);
+        phase = Phase.Done;
+        OnFlashbackEnded?.Invoke();
+    }
+
+    public void ResetState()
+    {
+        if (!ready)
+            return;
+        if (phase == Phase.Playing)
+            system.EndFlashback(originalSanity);
+        if (phase == Phase.Warning || phase == Phase.Playing || phase == Phase.Fading)
+            Finish();
+        flashbackEffects.SnapTo(0f);
+        phase = Phase.Armed;
+        previous = player ? player.transform.position : Vector2.zero;
+    }
+
+    void OnDisable() { ResetState(); }
 }
