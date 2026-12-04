@@ -76,7 +76,8 @@ namespace OneLastTime.UI
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             bool main = scene.buildIndex == 0;
-            if (cornerRoot != null) cornerRoot.SetActive(!main);
+            bool hasLevel3Hud = scene.name == "L3_A_BambooTrail" || scene.name == "L3_B_RiverCrossing";
+            if (cornerRoot != null) cornerRoot.SetActive(!main && !hasLevel3Hud);
             GameSave.Record(scene);
             if (main && Systems.AudioManager.Instance != null) Systems.AudioManager.Instance.StopMusic();
             if (OverlayOpen) CloseOverlay();
