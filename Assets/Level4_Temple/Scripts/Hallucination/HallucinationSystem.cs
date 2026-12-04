@@ -63,9 +63,8 @@ public class HallucinationSystem : MonoBehaviour
 
     [Header("Ghost spawning")]
     [SerializeField] FakeEnemy ghostPrefab;
-    [SerializeField] Transform[] spawnPoints;
     [SerializeField] int maxAlive = 2;
-    [SerializeField] float nearbyRange = 18f, minimumDistance = 3f;
+    [SerializeField] float nearbyRange = 7f, minimumDistance = 3f;
     [SerializeField] float slowInterval = 10f, fastInterval = 5f;
     [SerializeField] bool avoidReversal = true;
     [SerializeField] float ghostSanityLoss = 5f, parryGain = 3f, checkpointGain = 15f;
@@ -75,7 +74,6 @@ public class HallucinationSystem : MonoBehaviour
     PlayerMovement player;
     Collider2D[] playerShapes;
     float nextSpawn, checkpointSanity, originalWeight;
-    int nextPoint;
     bool savedCheckpoint;
     float originalPriority;
     bool originalGlobal;
@@ -313,7 +311,7 @@ public class HallucinationSystem : MonoBehaviour
 
     void StepSpawns()
     {
-        if (!ghostPrefab || !player || !player.isActiveAndEnabled || spawnPoints == null || Time.time < nextSpawn)
+        if (!ghostPrefab || !player || !player.isActiveAndEnabled || Time.time < nextSpawn)
             return;
         int cap = Intensity < 0.5f ? 1 : Mathf.Clamp(maxAlive, 1, 3);
         if (ghosts.Count >= cap || (avoidReversal && (ControlReversalZone.Busy || player.controlsInverted)))
@@ -328,19 +326,18 @@ public class HallucinationSystem : MonoBehaviour
 
     void TrySpawn()
     {
-        for (int i = 0; i < spawnPoints.Length; i++)
+        Vector2 origin = player.transform.position;
+        int side = Random.value < .5f ? -1 : 1;
+        for (int i = 0; i < 8; i++)
         {
-            Transform point = spawnPoints[nextPoint];
-            nextPoint = (nextPoint + 1) % spawnPoints.Length;
-            if (!point)
+            float offset = Random.Range(minimumDistance, nearbyRange);
+            Vector2 position = origin + Vector2.right * side * offset;
+            side = -side;
+            RaycastHit2D floor = Physics2D.Raycast(position + Vector2.up, Vector2.down, 9f, LayerMask.GetMask("ground"));
+            if (!floor.collider || floor.collider.isTrigger || floor.normal.y < .7f)
                 continue;
-            Vector2 position = point.position;
-            RaycastHit2D floor = Physics2D.Raycast(position + Vector2.up, Vector2.down, 3f, LayerMask.GetMask("ground"));
-            if (!floor.collider || floor.collider.isTrigger)
-                continue;
-            position.y = floor.point.y + 0.04f;
-            float distance = Vector2.Distance(position, player.transform.position);
-            if (distance < minimumDistance || distance > nearbyRange || !SpotClear(position))
+            position.y = floor.point.y + .04f;
+            if (!SpotClear(position))
                 continue;
             FakeEnemy ghost = Instantiate(ghostPrefab, position, Quaternion.identity, transform);
             ghosts.Add(ghost);
@@ -404,7 +401,6 @@ public class HallucinationSystem : MonoBehaviour
         visualWeight = auditoryWeight = 0f;
         if (effectsVolume) effectsVolume.weight = 0f;
         if (auditorySource) auditorySource.volume = 0f;
-        nextPoint = 0;
     }
 
     public void EndFlashback(float priorSanity)

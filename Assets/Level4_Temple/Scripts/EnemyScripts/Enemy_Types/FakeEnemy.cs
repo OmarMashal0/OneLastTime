@@ -72,7 +72,6 @@ public class FakeEnemy : Enemy, IDamageable
     [SerializeField] bool interruptWindUp;
     public UnityEvent OnFakeEnemyHit = new UnityEvent();
     public UnityEvent OnFakeEnemyDied = new UnityEvent();
-    Collider2D lastSwing;
     Color baseTint;
     float appearedAt, nextHit, flinchUntil, dissolveAlpha;
     public bool ReversalPending => attacking && attackKind == AttackKind.ControlReversal;
@@ -145,8 +144,6 @@ public class FakeEnemy : Enemy, IDamageable
 
         StepControlReversal();
         ApplyOpacity();
-        if (lastSwing && (!lastSwing.enabled || !lastSwing.gameObject.activeInHierarchy))
-            lastSwing = null;
 
         // Vanishes a moment after the hit that dissolved it.
         if (CurrentHealth <= 0)
@@ -194,7 +191,6 @@ public class FakeEnemy : Enemy, IDamageable
         MaxHealth = Mathf.Max(1, hitsToKill);
         appearedAt = Time.time;
         nextHit = flinchUntil = 0f;
-        lastSwing = null;
         CurrentHealth = MaxHealth;
         RB.simulated = true;
         RB.position = spawn;
@@ -501,13 +497,11 @@ public class FakeEnemy : Enemy, IDamageable
             return;
         }
 
-        // Ryu's swing box only exists while he attacks, so touching it is a hit on the ghost.
-        if (other.isTrigger && other != lastSwing && hurtbox.enabled && hurtbox.IsTouching(other)
-            && other.GetComponentInParent<PlayerAttackPlaceholder>() != null)
-        {
-            lastSwing = other;
-            TakeHit();
-        }
+    }
+
+    public bool IsHurtbox(Collider2D shape)
+    {
+        return shape == hurtbox;
     }
 
     void HitPlayer(Collider2D other)

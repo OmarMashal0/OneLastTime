@@ -10,6 +10,10 @@ public class FlashbackTriggered : MonoBehaviour
     [SerializeField] float warningDuration = .5f;
     public UnityEvent OnFlashbackStarted, OnFlashbackEnded;
 
+    [SerializeField] string endThought = "These enemies... can't really hurt me, can they?";
+    float thoughtUntil;
+    bool sawVision;
+
     enum Phase { Armed, Warning, Playing, Fading, Done }
     Phase phase;
     BoxCollider2D zone;
@@ -49,7 +53,11 @@ public class FlashbackTriggered : MonoBehaviour
         else if (phase == Phase.Warning || phase == Phase.Playing)
             StepSequence(inside);
         else if (phase == Phase.Fading && flashbackEffects.Weight <= 0f)
+        {
             Finish();
+            if (sawVision && player.isActiveAndEnabled)
+                thoughtUntil = Time.time + 3f;
+        }
         previous = position;
     }
 
@@ -86,6 +94,7 @@ public class FlashbackTriggered : MonoBehaviour
             FadeOut();
             return;
         }
+        sawVision = true;
         FlashbackEnv.SetActive(true);
         currentBackground.SetActive(false);
         system.TriggerScriptedEvent();
@@ -119,8 +128,22 @@ public class FlashbackTriggered : MonoBehaviour
         if (phase == Phase.Warning || phase == Phase.Playing || phase == Phase.Fading)
             Finish();
         flashbackEffects.SnapTo(0f);
+        thoughtUntil = 0f;
+        sawVision = false;
         phase = Phase.Armed;
         previous = player ? player.transform.position : Vector2.zero;
+    }
+
+    void OnGUI()
+    {
+        if (Time.time >= thoughtUntil)
+            return;
+        GUIStyle style = new GUIStyle(GUI.skin.box);
+        style.alignment = TextAnchor.MiddleCenter;
+        style.fontStyle = FontStyle.Italic;
+        style.fontSize = Mathf.Clamp(Screen.height / 32, 14, 28);
+        style.wordWrap = true;
+        GUI.Box(new Rect(Screen.width * .1f, Screen.height * .78f, Screen.width * .8f, Screen.height * .15f), endThought, style);
     }
 
     void OnDisable() { ResetState(); }

@@ -54,6 +54,12 @@ public class PlayerAttackPlaceholder : MonoBehaviour
     void OnTriggerEnter2D(Collider2D other)
     {
         if (!locked || !other.isTrigger || other.attachedRigidbody == body) return;
+        FakeEnemy ghost = other.GetComponentInParent<FakeEnemy>();
+        if (ghost && ghost.IsHurtbox(other))
+        {
+            ghost.TakeDamage(new DamageInfo { amount = damage, sourcePosition = body.position, attackID = attackID });
+            return;
+        }
         EnemyCombat enemy = other.GetComponentInParent<EnemyCombat>();
         if (!enemy || !enemy.IsHurtbox(other) || hits.Contains(enemy)) return;
         hits.Add(enemy);
