@@ -32,6 +32,8 @@ namespace OneLastTime.Pet
         private bool isHiding;
         private Vector3 initialScale;
         private PlayerMovement targetMovement;
+        private VillagePlayerController villagePlayer;
+        private float TargetFacing => villagePlayer != null ? villagePlayer.Facing : Mathf.Sign(target.localScale.x);
         private Coroutine hidingRoutine;
 
         public bool IsHiding => isHiding;
@@ -47,7 +49,8 @@ namespace OneLastTime.Pet
             if (spriteRenderer != null)
             {
                 originalColor = spriteRenderer.color;
-                spriteRenderer.sortingLayerName = "ground";
+                if (System.Array.Exists(SortingLayer.layers, layer => layer.name == "ground"))
+                    spriteRenderer.sortingLayerName = "ground";
                 if (spriteRenderer.sortingOrder < 10)
                 {
                     spriteRenderer.sortingOrder = 10;
@@ -79,6 +82,7 @@ namespace OneLastTime.Pet
             if (target != null)
             {
                 targetMovement = target.GetComponent<PlayerMovement>();
+                villagePlayer = target.GetComponent<VillagePlayerController>();
 
                 SnapToPlayer();
                 IgnorePlayerCollisions();
@@ -90,7 +94,7 @@ namespace OneLastTime.Pet
         public void SnapToPlayer()
         {
             if (rb == null || target == null) return;
-            float behind = target.localScale.x >= 0f ? -followDistance : followDistance;
+            float behind = TargetFacing >= 0f ? -followDistance : followDistance;
             rb.position = (Vector2)target.position + new Vector2(behind, 0f);
             rb.velocity = Vector2.zero;
         }
@@ -139,7 +143,7 @@ namespace OneLastTime.Pet
             CheckGrounded();
 
             // determine target follow spot behind ryu
-            float playerFacing = Mathf.Sign(target.localScale.x);
+            float playerFacing = TargetFacing;
             float behindDirection = (playerFacing > 0f) ? -1f : 1f;
             Vector2 targetPosition = (Vector2)target.position + new Vector2(behindDirection * followDistance, 0f);
 
@@ -229,7 +233,7 @@ namespace OneLastTime.Pet
             Vector2 targetPos = startPos;
             if (hiding && target != null)
             {
-                float playerFacing = Mathf.Sign(target.localScale.x);
+                float playerFacing = TargetFacing;
                 float behindDir = (playerFacing > 0f) ? -1f : 1f;
                 // tuck in close behind player in cover
                 targetPos = new Vector2(target.position.x + behindDir * 0.45f, rb.position.y);
