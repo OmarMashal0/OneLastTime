@@ -44,6 +44,7 @@ public class VillagePlayerController : MonoBehaviour
     private Color normalColor;
     private float flashEnds;
     private bool movementLocked;
+    public bool IsMovementLocked => movementLocked;
 
     private void Awake()
     {
@@ -147,6 +148,8 @@ public class VillagePlayerController : MonoBehaviour
 
     public void HitByCarrot()
     {
+        if (IsMovementLocked) return;
+
         playerSprite.color = Color.red;
         flashEnds = Time.time + 0.25f;
     }
