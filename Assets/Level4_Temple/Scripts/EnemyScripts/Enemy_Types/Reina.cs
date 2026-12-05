@@ -208,7 +208,12 @@ public class Reina : Enemy, IDamageable
         }
         float step = 0f;
         if (gap > stopDistance)
-            step = Mathf.Min(gap - stopDistance, walkSpeed * Time.fixedDeltaTime) * Mathf.Sign(player.position.x - RB.position.x);
+        {
+            float stride = walkSpeed * Time.fixedDeltaTime;
+            if (gap - stopDistance < stride)
+                stride = gap - stopDistance;
+            step = stride * Mathf.Sign(player.position.x - RB.position.x);
+        }
         float moved = MoveInArena(step);
         if (moved != 0f || gap <= attackRange)
             stuckSince = Time.time;

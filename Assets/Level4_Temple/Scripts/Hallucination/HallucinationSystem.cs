@@ -68,13 +68,15 @@ public class HallucinationSystem : MonoBehaviour
     [SerializeField] bool avoidReversal = true;
     [SerializeField] float ghostSanityLoss = 5f, parryGain = 3f, checkpointGain = 15f;
 
+    [Header("Ghost placement")]
+    [SerializeField] bool spawnNearPlayer = true;
+    [SerializeField] float spawnMinDistance = 4f;
+    [SerializeField] float spawnMaxDistance = 8f;
+    [SerializeField] float spawnRetryDelay = 2f;
+
     [Header("Control reversal warning")]
-    [SerializeField]
-    GameObject warningPrefab;
-    [SerializeField]
-    float warningDuration = .9f;
-    [SerializeField]
-    Vector2 warningOffset = new Vector2(0f, .45f);
+    [SerializeField] GameObject warningPrefab;
+    [SerializeField] Vector2 warningOffset = new Vector2(0f, .45f);
     [SerializeField]
     int warningSortingOrder = 100;
 
@@ -86,11 +88,21 @@ public class HallucinationSystem : MonoBehaviour
     [SerializeField] EnemyCombat[] templeGuards;
     [SerializeField] float guardSanityLoss = 5f;
     public UnityEvent OnControlReversalCue = new UnityEvent(), OnControlsReversed = new UnityEvent(), OnControlsRestored = new UnityEvent();
+
+    [Header("Control reversal")]
+    [SerializeField] float reversalDelay = 2.5f;
     [SerializeField] float reversalDuration = 8f;
+    [SerializeField] float reversalCooldown = 10f;
+
+    [Header("Ghost timing")]
     [SerializeField] float firstSpawnDelay, spawnPauseAfterReversal;
     float spawnResumeAt;
     bool reversalCue;
     float reverseUntil;
+    float nextReversalAt;
+    int spawnFailures;
+    Camera viewCamera;
+    Rigidbody2D playerBody;
     bool warnedMarkers;
     bool reversalOwnsScreenEffect;
     ControlReversalZone[] zones;
@@ -134,7 +146,7 @@ public class HallucinationSystem : MonoBehaviour
 
     Reina reina;
 
-    void Awake()
+    void Start()
     {
         sanity = Mathf.Clamp(startingSanity, 0f, 100f);
         if (effectsVolume)
@@ -150,11 +162,13 @@ public class HallucinationSystem : MonoBehaviour
                     guard.OnDied.AddListener(GuardDefeated);
         EnsureVolume();
         groundMask = LayerMask.GetMask("ground");
+        viewCamera = Camera.main;
         player = FindObjectOfType<PlayerMovement>();
         if (player)
         {
             playerWasActive = player.isActiveAndEnabled;
             playerShapes = player.GetComponentsInChildren<Collider2D>();
+            playerBody = player.GetComponent<Rigidbody2D>();
         }
         EnsureAuditorySource();
 
@@ -364,9 +378,6 @@ public class HallucinationSystem : MonoBehaviour
         OnGhostHit?.Invoke();
     }
 
-    public float WarningDuration => Mathf.Max(.1f, warningDuration);
-
-
     public bool BeginReversalWarning()
     {
         if (poweredDown || !warningPrefab)
@@ -385,7 +396,7 @@ public class HallucinationSystem : MonoBehaviour
             foreach (Animator animator in warningSign.GetComponentsInChildren<Animator>())
                 animator.Play(0, 0, 0f);
         }
-        warningHideAt = Time.time + WarningDuration;
+        warningHideAt = Time.time + reversalDelay;
         StepWarning();
         return true;
     }
@@ -445,14 +456,130 @@ public class HallucinationSystem : MonoBehaviour
             return;
         int cap = Intensity < 0.5f ? 1 : Mathf.Clamp(maxAlive, 1, 3);
         if (swarmMarkers != null)
-            cap = Mathf.Min(swarmCap, 1 + Mathf.FloorToInt((Time.time - swarmStart) * (swarmCap - 1) / rampDuration));
+        {
+            int ramp = 1 + Mathf.FloorToInt((Time.time - swarmStart) * (swarmCap - 1) / rampDuration);
+            cap = ramp < swarmCap ? ramp : swarmCap;
+        }
         if (ghosts.Count >= cap || (avoidReversal && (reversalCue || IsControlsReversed)))
             return;
-        nextSpawn = Time.time + 0.25f;
-        if (swarmMarkers == null)
-            TrySpawn();
-        else
+        if (swarmMarkers != null)
+        {
+            nextSpawn = Time.time + 0.25f;
             TrySwarmSpawn();
+            return;
+        }
+        if (!spawnNearPlayer)
+        {
+            // Old marker behaviour, kept exactly as it was.
+            nextSpawn = Time.time + 0.25f;
+            TrySpawn();
+            return;
+        }
+        TrySpawnNearPlayer();
+    }
+
+    // PART 2: place the ghost on the player's own platform, inside the camera view.
+    void TrySpawnNearPlayer()
+    {
+        Vector2 feet = player.transform.position;
+        int facing = player.transform.localScale.x < 0f ? -1 : 1;
+        if (playerBody && Mathf.Abs(playerBody.velocity.x) > .1f)
+            facing = playerBody.velocity.x < 0f ? -1 : 1;
+        if (TrySpawnOnSide(feet, facing) || TrySpawnOnSide(feet, -facing))
+        {
+            spawnFailures = 0;
+            nextSpawn = Time.time + Mathf.Lerp(slowInterval, fastInterval, Intensity);
+            return;
+        }
+        spawnFailures++;
+        if (spawnFailures == 10)
+            Debug.LogWarning("No clear spot beside the player for a ghost; retrying every " + spawnRetryDelay + " s.", this);
+        nextSpawn = Time.time + Mathf.Max(.1f, spawnRetryDelay);
+    }
+
+    bool TrySpawnOnSide(Vector2 feet, int side)
+    {
+        if (!SideRange(feet, side, out float lo, out float hi))
+            return false;
+        for (int i = 0; i < 6; i++)
+        {
+            float x = Random.Range(lo, hi);
+            if (!GroundAt(feet, x, out float ground))
+                continue;
+            if (!SameSurface(feet, x))
+                continue;
+            if (!SpotClear(new Vector2(x, ground + .04f)))
+                continue;
+            SpawnGhost(new Vector2(x, ground + .04f)).FaceTowards(player.transform.position.x);
+            return true;
+        }
+        return false;
+    }
+
+    // The horizontal band for one side, pulled inside the camera view with a one unit margin.
+    bool SideRange(Vector2 feet, int side, out float lo, out float hi)
+    {
+        lo = feet.x + side * spawnMinDistance;
+        hi = feet.x + side * spawnMaxDistance;
+        if (lo > hi)
+        {
+            float swap = lo;
+            lo = hi;
+            hi = swap;
+        }
+        ViewEdges(out float left, out float right);
+        if (right - left > 1f)
+        {
+            if (lo < left + 1f)
+                lo = left + 1f;
+            if (hi > right - 1f)
+                hi = right - 1f;
+        }
+        return hi - lo > .1f;
+    }
+
+    void ViewEdges(out float left, out float right)
+    {
+        if (!viewCamera)
+            viewCamera = Camera.main;
+        if (!viewCamera)
+        {
+            left = -999f;
+            right = 999f;
+            return;
+        }
+        left = viewCamera.ViewportToWorldPoint(new Vector3(0f, .5f, 0f)).x;
+        right = viewCamera.ViewportToWorldPoint(new Vector3(1f, .5f, 0f)).x;
+        if (left > right)
+        {
+            float swap = left;
+            left = right;
+            right = swap;
+        }
+    }
+
+    // Drops a ray from three units over the player's feet; the hit must be flat and level with him.
+    bool GroundAt(Vector2 feet, float x, out float ground)
+    {
+        ground = feet.y;
+        RaycastHit2D hit = Physics2D.Raycast(new Vector2(x, feet.y + 3f), Vector2.down, 8f, groundMask);
+        if (!hit.collider || hit.collider.isTrigger || hit.normal.y < .9f)
+            return false;
+        if (Mathf.Abs(hit.point.y - feet.y) > 1.5f)
+            return false;
+        if (hit.rigidbody && !hit.rigidbody.isKinematic)
+            return false;
+        ground = hit.point.y;
+        return true;
+    }
+
+    // Four samples between the two points: a pit, a gap or a step breaks the chain.
+    bool SameSurface(Vector2 feet, float x)
+    {
+        for (int i = 1; i <= 4; i++)
+            if (!GroundAt(feet, Mathf.Lerp(feet.x, x, i / 5f), out float ground))
+                return false;
+        return true;
     }
 
     void TrySpawn()
@@ -491,11 +618,13 @@ public class HallucinationSystem : MonoBehaviour
     {
         if (!isActiveAndEnabled || poweredDown || reversalCue || IsControlsReversed || !player || !player.isActiveAndEnabled)
             return false;
+        if (Time.time < nextReversalAt)
+            return false;
         reversalCue = true;
         TriggerScriptedEvent();
         reversalOwnsScreenEffect = true;
+        warningHideAt = Time.time + reversalDelay;
         BeginReversalWarning();
-        warningHideAt = Time.time + WarningDuration;
         OnControlReversalCue?.Invoke();
         return true;
     }
@@ -514,6 +643,7 @@ public class HallucinationSystem : MonoBehaviour
         else if (IsControlsReversed && Time.time >= reverseUntil)
         {
             spawnResumeAt = Time.time + spawnPauseAfterReversal;
+            nextReversalAt = Time.time + Mathf.Max(0f, reversalCooldown);
             RestoreControls();
         }
     }
@@ -534,7 +664,7 @@ public class HallucinationSystem : MonoBehaviour
                 if (zone)
                     zone.ResetZone();
         reversalCue = false;
-        reverseUntil = spawnResumeAt = 0f;
+        reverseUntil = spawnResumeAt = nextReversalAt = 0f;
         RestoreControls();
     }
 
@@ -600,13 +730,19 @@ public class HallucinationSystem : MonoBehaviour
         position.y = floor.point.y + .04f;
         if (!SpotClear(position))
             return false;
+        SpawnGhost(position);
+        return true;
+    }
+
+    FakeEnemy SpawnGhost(Vector2 position)
+    {
         FakeEnemy ghost = Instantiate(ghostPrefab, position, Quaternion.identity, transform);
         ghosts.Add(ghost);
         ghost.OnGhostHit.AddListener(GhostHitPlayer);
         ghost.OnFakeEnemyHit.AddListener(ReportGhostHit);
         ghost.OnFakeEnemyDied.AddListener(ReportGhostDeath);
         OnFakeEnemySpawned?.Invoke();
-        return true;
+        return ghost;
     }
 
     bool SpotClear(Vector2 position)
@@ -660,6 +796,7 @@ public class HallucinationSystem : MonoBehaviour
         ClearReversal();
         EndReversalWarning();
         ClearGhosts(true);
+        spawnFailures = 0;
         poweredDown = false;
         sanity = savedCheckpoint ? checkpointSanity : startingSanity;
         if (visualOn)

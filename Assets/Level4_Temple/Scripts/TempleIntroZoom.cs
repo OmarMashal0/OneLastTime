@@ -68,7 +68,9 @@ public class TempleIntroZoom : MonoBehaviour
         if (follow.bounds != null)
         {
             Vector3 limit = follow.bounds.bounds.extents;
-            size = Mathf.Min(size, Mathf.Min(limit.y, limit.x / view.aspect));
+            float fit = limit.y < limit.x / view.aspect ? limit.y : limit.x / view.aspect;
+            if (fit < size)
+                size = fit;
         }
         view.orthographicSize = size;
         if (overviewCenter && follow.target)

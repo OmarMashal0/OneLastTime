@@ -42,11 +42,11 @@ namespace OneLastTime.EditorTools
         [MenuItem("Tools/One Last Time/Generate All Scenes & Hierarchies")]
         public static void GenerateAllScenes()
         {
-            var editorBuildSettingsScenes = new EditorBuildSettingsScene[AllScenes.Length];
+            EditorBuildSettingsScene[] editorBuildSettingsScenes = new EditorBuildSettingsScene[AllScenes.Length];
 
             for (int i = 0; i < AllScenes.Length; i++)
             {
-                var config = AllScenes[i];
+                SceneConfig config = AllScenes[i];
                 string directory = Path.GetDirectoryName(config.scenePath);
                 if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                 {

@@ -222,7 +222,12 @@ public class FakeEnemy : Enemy, IDamageable
 
         float step = 0f;
         if (gap > stopDistance)
-            step = Mathf.Min(gap - stopDistance, walkSpeed * Time.fixedDeltaTime) * Mathf.Sign(player.position.x - RB.position.x);
+        {
+            float stride = walkSpeed * Time.fixedDeltaTime;
+            if (gap - stopDistance < stride)
+                stride = gap - stopDistance;
+            step = stride * Mathf.Sign(player.position.x - RB.position.x);
+        }
         MoveInRoam(step);
     }
 
@@ -263,6 +268,15 @@ public class FakeEnemy : Enemy, IDamageable
         }
         RB.MovePosition(new Vector2(nextX, floor.point.y + .04f));
         PlayChasePose();
+    }
+
+    // Points the ghost at a world x. Used once, right after it appears beside Ryu.
+    public void FaceTowards(float x)
+    {
+        Vector3 scale = transform.localScale;
+        bool faceRight = spriteFacesRight ? x >= transform.position.x : x < transform.position.x;
+        scale.x = Mathf.Abs(scale.x) * (faceRight ? 1f : -1f);
+        transform.localScale = scale;
     }
 
     public override void FacePlayer()

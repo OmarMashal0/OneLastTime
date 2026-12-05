@@ -29,7 +29,7 @@ public class FlashbackEffects : MonoBehaviour
 
     public float Weight => weight;
 
-    void Awake()
+    void Start()
     {
         EnsureVolume();
     }

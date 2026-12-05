@@ -70,7 +70,8 @@ public class PlayerMovement : MonoBehaviour
 
     void checkGround()
     {
-        if (rb.velocity.y <= 0f) isJumping = false;
+        if (rb.velocity.y <= 0f)
+            isJumping = false;
         bool wasGrounded = grounded;
         groundNormal = Vector2.zero;
 
@@ -78,13 +79,16 @@ public class PlayerMovement : MonoBehaviour
         {
             int count = rb.GetContacts(walkableGround, contacts);
             for (int i = 0; i < count; i++)
-                if (contacts[i].normal.y > groundNormal.y) groundNormal = contacts[i].normal;
+                if (contacts[i].normal.y > groundNormal.y)
+                    groundNormal = contacts[i].normal;
 
             if (groundNormal == Vector2.zero && wasGrounded)
             {
                 float step = Mathf.Abs(moveSpeed * xInput) * Time.fixedDeltaTime;
                 float drop = step * Mathf.Tan(maxSlopeAngle * Mathf.Deg2Rad);
-                float reach = Mathf.Min(slopeCheckDistance, drop + Physics2D.defaultContactOffset);
+                float reach = drop + Physics2D.defaultContactOffset;
+                if (reach > slopeCheckDistance)
+                    reach = slopeCheckDistance;
                 if (rb.Cast(Vector2.down, walkableGround, groundHits, reach) > 0)
                 {
                     groundNormal = groundHits[0].normal;
@@ -99,7 +103,8 @@ public class PlayerMovement : MonoBehaviour
 
     private void movement()
     {
-        if (!canMove) return;
+        if (!canMove)
+            return;
         float speed = moveSpeed * xInput;
         if (grounded)
         {
@@ -123,7 +128,8 @@ public class PlayerMovement : MonoBehaviour
         {
             xInput = Input.GetAxisRaw("Horizontal");
             // Hallucination: swap left and right before facing and movement read the input.
-            if (controlsInverted) xInput = -xInput;
+            if (controlsInverted)
+                xInput = -xInput;
             if (xInput == 1 && facingDirection == -1)
                 Flip();
             else if (xInput == -1 && facingDirection == 1)

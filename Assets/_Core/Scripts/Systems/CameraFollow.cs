@@ -12,7 +12,7 @@ public class CameraFollow : MonoBehaviour
     private Vector3 velocity; // This is where the velocity is kept track of
     Camera cam;
 
-    void Awake()
+    void Start()
     {
         // Grabs the camera
         cam = GetComponent<Camera>();

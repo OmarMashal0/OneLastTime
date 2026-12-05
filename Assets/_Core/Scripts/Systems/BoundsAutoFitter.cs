@@ -16,7 +16,8 @@ public class BoundsAutoFitter : MonoBehaviour
     void Fit()
     {
         renderers = levelRoot.GetComponentsInChildren<Renderer>();
-        if (renderers.Length == 0) return;
+        if (renderers.Length == 0)
+            return;
 
         Bounds b = renderers[0].bounds;
         foreach (Renderer r in renderers)

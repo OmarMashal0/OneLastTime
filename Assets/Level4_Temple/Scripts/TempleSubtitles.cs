@@ -17,7 +17,7 @@ public class TempleSubtitles : MonoBehaviour
 
     public bool Showing => speaker != null;
 
-    void Awake()
+    void Start()
     {
         if (!caption)
         {

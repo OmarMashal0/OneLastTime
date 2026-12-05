@@ -241,7 +241,7 @@ public class EnemyCombat : MonoBehaviour, IDamageable
     void UpdateStagger()
     {
         body.velocity = new Vector2(0, body.velocity.y);
-        HurtPose(Mathf.Min(elapsed, LastHurtPose));
+        HurtPose(elapsed < LastHurtPose ? elapsed : LastHurtPose);
         if (elapsed >= staggerTime)
             ChangeState(State.Chase);
     }

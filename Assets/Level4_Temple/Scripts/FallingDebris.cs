@@ -325,15 +325,20 @@ public class FallingDebris : MonoBehaviour
         Bounds hazard = visual.bounds;
         float radius = .325f; // Preserve the original fall path as the visual size changes.
         float top = view.ViewportToWorldPoint(new Vector3(.5f, 1f, platform.transform.position.z - view.transform.position.z)).y;
-        float y = Mathf.Min(top - radius, hazard.min.y);
+        float y = top - radius;
+        if (hazard.min.y < y)
+            y = hazard.min.y;
         float distance = y - (target.max.y + radius);
         if (distance <= 0)
             return;
 
         // The leading grains reach the landing before release, even at the shortest warning.
-        float lifetime = Mathf.Min(.45f, Mathf.Sqrt(distance / WarningDustGravity));
+        float lifetime = Mathf.Sqrt(distance / WarningDustGravity);
+        if (lifetime > .45f)
+            lifetime = .45f;
         float speed = distance / lifetime - .5f * WarningDustGravity * lifetime;
-        float halfWidth = Mathf.Max(0, Mathf.Min(target.extents.x, hazard.extents.x) - radius);
+        float half = target.extents.x < hazard.extents.x ? target.extents.x : hazard.extents.x;
+        float halfWidth = Mathf.Max(0, half - radius);
         for (int i = 0; i < count; i++)
         {
             ParticleSystem.EmitParams grain = new ParticleSystem.EmitParams();

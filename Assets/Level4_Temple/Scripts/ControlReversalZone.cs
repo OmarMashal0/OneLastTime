@@ -1,17 +1,22 @@
 using UnityEngine;
 using UnityEngine.Events;
 
+// Asks the hallucination system for a control reversal while Ryu stands inside the trigger.
+// The system owns the sequence, so an ask made during a cue or a reversal is ignored.
 public class ControlReversalZone : MonoBehaviour
 {
+    [Header("Cue")]
     [SerializeField] Animator cueAnimator;
     [SerializeField] AnimationClip cueClip;
+    [SerializeField] float askInterval = 1f;
+
     public UnityEvent OnCueStarted, OnReversed, OnRestored;
 
     BoxCollider2D zone;
     PlayerMovement player;
     HallucinationSystem system;
     Vector2 previous;
-    bool fired;
+    float nextAsk;
 
     void Start()
     {
@@ -29,14 +34,20 @@ public class ControlReversalZone : MonoBehaviour
 
     void Update()
     {
-        if (fired || !player || !player.isActiveAndEnabled || !system || Time.timeScale == 0f)
+        if (!player || !player.isActiveAndEnabled || !system || Time.timeScale == 0f)
             return;
+
         Vector2 position = player.transform.position;
-        if (zone.OverlapPoint(position) || Crossed(position))
-            EnterZone();
+        bool inside = zone.OverlapPoint(position) || Crossed(position);
         previous = position;
+        if (!inside || Time.time < nextAsk)
+            return;
+
+        nextAsk = Time.time + askInterval;
+        EnterZone();
     }
 
+    // A dash can cross the whole trigger between two frames, so the path is checked too.
     bool Crossed(Vector2 position)
     {
         Vector2 travel = position - previous;
@@ -48,9 +59,9 @@ public class ControlReversalZone : MonoBehaviour
 
     void EnterZone()
     {
-        fired = true;
         if (!system.StartControlReversal())
             return;
+
         if (cueAnimator && cueClip)
         {
             cueAnimator.enabled = true;
@@ -75,11 +86,9 @@ public class ControlReversalZone : MonoBehaviour
 
     public void ResetZone()
     {
+        nextAsk = 0f;
         if (player)
             previous = player.transform.position;
-        if (!fired)
-            return;
-        fired = false;
         if (cueAnimator && cueClip)
             cueAnimator.enabled = false;
         if (!system)
@@ -90,8 +99,6 @@ public class ControlReversalZone : MonoBehaviour
 
     void OnDisable()
     {
-        bool wasFired = fired;
         ResetZone();
-        fired = wasFired;
     }
 }
