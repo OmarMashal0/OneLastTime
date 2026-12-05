@@ -10,7 +10,7 @@ public class PlayerAttackPlaceholder : MonoBehaviour
     [SerializeField] float activeTime = .1f;
     [SerializeField] float damage = 1;
 
-    PlayerMovement movement;
+    Level4PlayerMovement movement;
     Rigidbody2D body;
     BoxCollider2D swing;
     readonly HashSet<EnemyCombat> hits = new HashSet<EnemyCombat>();
@@ -21,7 +21,7 @@ public class PlayerAttackPlaceholder : MonoBehaviour
 
     void Start()
     {
-        movement = GetComponentInParent<PlayerMovement>();
+        movement = GetComponentInParent<Level4PlayerMovement>();
         body = GetComponentInParent<Rigidbody2D>();
         swing = GetComponent<BoxCollider2D>();
         if (!movement || !swing || !body)

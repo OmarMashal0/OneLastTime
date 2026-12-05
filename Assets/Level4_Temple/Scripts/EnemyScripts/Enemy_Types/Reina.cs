@@ -58,7 +58,7 @@ public class Reina : Enemy, ILevel4Damageable
         anim = GetComponent<Animator>();
         sprite = GetComponent<SpriteRenderer>();
         solid = GetComponent<BoxCollider2D>();
-        PlayerMovement movement = FindObjectOfType<PlayerMovement>();
+        Level4PlayerMovement movement = FindObjectOfType<Level4PlayerMovement>();
         if (!movement || !RB || !anim || !sprite || !solid || !arenaEntry || !movement.TryGetComponent(out player))
         {
             Debug.LogWarning("Reina needs her animator, sprite, body, collider, arena entry and Ryu's movement and body.", this);

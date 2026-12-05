@@ -75,7 +75,7 @@ public class FakeEnemy : Enemy, ILevel4Damageable
         RB = GetComponent<Rigidbody2D>();
         anim = GetComponent<Animator>();
         sprite = GetComponent<SpriteRenderer>();
-        PlayerMovement movement = FindObjectOfType<PlayerMovement>();
+        Level4PlayerMovement movement = FindObjectOfType<Level4PlayerMovement>();
         if (!RB || !anim || !sprite || !hitbox || !hurtbox || !movement || !movement.TryGetComponent(out player))
         {
             Debug.LogWarning("FakeEnemy needs a Rigidbody2D, an Animator, two trigger boxes and Ryu's body.", this);

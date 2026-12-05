@@ -10,7 +10,7 @@ public class FlashbackTriggered : MonoBehaviour
     [SerializeField] float warningDuration = .5f;
     public UnityEvent OnFlashbackStarted, OnFlashbackEnded;
 
-    [SerializeField] string endThought = "These enemies... can't really hurt me, can they?";
+    [SerializeField] string endThought = "These enemies... can't really kill me, can they?";
     [SerializeField]
     float endThoughtDelay = 1.1f;
     [SerializeField] TempleSubtitles subtitles;
@@ -27,7 +27,7 @@ public class FlashbackTriggered : MonoBehaviour
     enum Phase { Armed, Warning, Playing, Fading, Done }
     Phase phase;
     BoxCollider2D zone;
-    PlayerMovement player;
+    Level4PlayerMovement player;
     HallucinationSystem system;
     Vector2 previous;
     float until;
@@ -36,7 +36,7 @@ public class FlashbackTriggered : MonoBehaviour
     void Start()
     {
         zone = GetComponent<BoxCollider2D>();
-        player = FindObjectOfType<PlayerMovement>();
+        player = FindObjectOfType<Level4PlayerMovement>();
         system = FindObjectOfType<HallucinationSystem>();
         if (!zone || !zone.isTrigger || !player || !system || !FlashbackEnv || !currentBackground)
         {
@@ -131,9 +131,13 @@ public class FlashbackTriggered : MonoBehaviour
 
     void Finish()
     {
-        FlashbackEnv.SetActive(oldFlashback);
-        currentBackground.SetActive(oldBackground);
         phase = Phase.Done;
+
+        // Either background may already be destroyed when the scene unloads.
+        if (FlashbackEnv)
+            FlashbackEnv.SetActive(oldFlashback);
+        if (currentBackground)
+            currentBackground.SetActive(oldBackground);
         OnFlashbackEnded?.Invoke();
     }
 
@@ -141,11 +145,12 @@ public class FlashbackTriggered : MonoBehaviour
     {
         if (!ready)
             return;
-        if (phase == Phase.Playing)
+        if (phase == Phase.Playing && system)
             system.EndFlashback();
         if (phase == Phase.Warning || phase == Phase.Playing || phase == Phase.Fading)
             Finish();
-        flashbackEffects.SnapTo(0f);
+        if (flashbackEffects)
+            flashbackEffects.SnapTo(0f);
         if (subtitles)
             subtitles.Hide(this);
         sawVision = false;

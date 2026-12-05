@@ -123,7 +123,7 @@ public class HallucinationSystem : MonoBehaviour
     float rampDuration, swarmStart, swarmMin, swarmMax, nextWindUp;
     GameObject warningSign;
     float warningHideAt;
-    PlayerMovement player;
+    Level4PlayerMovement player;
     Collider2D[] playerShapes;
     float nextSpawn, checkpointSanity, originalWeight;
     bool savedCheckpoint, playerWasActive;
@@ -163,7 +163,7 @@ public class HallucinationSystem : MonoBehaviour
         EnsureVolume();
         groundMask = LayerMask.GetMask("ground");
         viewCamera = Camera.main;
-        player = FindObjectOfType<PlayerMovement>();
+        player = FindObjectOfType<Level4PlayerMovement>();
         if (player)
         {
             playerWasActive = player.isActiveAndEnabled;
