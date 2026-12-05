@@ -6,6 +6,23 @@ public class Cam_Follow : MonoBehaviour
     public float yOffSet = 1f;
     public Transform target;
 
+    [SerializeField, Min(1f)] private float dialogueZoom = 1.3f;
+    [SerializeField] private float dialogueDrop = 0.85f;
+    private Camera lens;
+    private float normalSize;
+    private float normalFov;
+    private float framing;
+    private bool speaking;
+
+    private void Awake()
+    {
+        lens = GetComponent<Camera>();
+        normalSize = lens.orthographicSize;
+        normalFov = lens.fieldOfView;
+    }
+
+    public void FrameDialogue(bool active) => speaking = active;
+
     private const float PanDuration = 0.85f;
     private Transform focus;
     private Vector3 panStart;
@@ -24,6 +41,16 @@ public class Cam_Follow : MonoBehaviour
         Vector3 targetPosition = focus != null
             ? new Vector3(focus.position.x, focus.position.y, -10f)
             : new Vector3(target.position.x, target.position.y + yOffSet, -10f);
+
+        if (speaking || framing > 0f)
+        {
+            framing = Mathf.MoveTowards(framing, speaking ? 1f : 0f, Time.unscaledDeltaTime * 2.8f);
+            float ease = Mathf.SmoothStep(0f, 1f, framing);
+            float zoom = Mathf.Lerp(1f, dialogueZoom, ease);
+            if (lens.orthographic) lens.orthographicSize = normalSize / zoom;
+            else lens.fieldOfView = 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(normalFov * 0.5f * Mathf.Deg2Rad) / zoom);
+            targetPosition.y -= dialogueDrop * ease;
+        }
 
         if (panElapsed < PanDuration)
         {
