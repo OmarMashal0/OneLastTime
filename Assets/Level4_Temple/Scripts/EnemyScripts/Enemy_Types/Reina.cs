@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Events;
 
-public class Reina : Enemy, IDamageable
+public class Reina : Enemy, ILevel4Damageable
 {
     [Header("Duel")]
     [SerializeField] float health = 12f;
@@ -42,7 +42,7 @@ public class Reina : Enemy, IDamageable
     BoxCollider2D solid, strike, hurtbox;
     Rigidbody2D player;
     Collider2D[] playerShapes;
-    IDamageable playerHealth;
+    ILevel4Damageable playerHealth;
     Vector2 spawn;
     Vector3 initialScale;
     Color tint;
@@ -66,7 +66,7 @@ public class Reina : Enemy, IDamageable
             return;
         }
         playerShapes = player.GetComponentsInChildren<Collider2D>();
-        playerHealth = player.GetComponent<IDamageable>();
+        playerHealth = player.GetComponent<ILevel4Damageable>();
         spawn = RB.position;
         initialScale = transform.localScale;
         tint = sprite.color;

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-[RequireComponent(typeof(Camera), typeof(CameraFollow))]
+[RequireComponent(typeof(Camera), typeof(Level4CameraFollow))]
 public class TempleIntroZoom : MonoBehaviour
 {
     [SerializeField] private Rigidbody2D player;
@@ -9,7 +9,7 @@ public class TempleIntroZoom : MonoBehaviour
     [SerializeField] private TempleIntroTrigger firstPillar;
 
     private Camera view;
-    private CameraFollow follow;
+    private Level4CameraFollow follow;
     private Vector3 gameplayOffset;
     private float progress;
     private enum Phase { Waiting, Overview, Returning, Finished }
@@ -18,7 +18,7 @@ public class TempleIntroZoom : MonoBehaviour
     void Awake()
     {
         view = GetComponent<Camera>();
-        follow = GetComponent<CameraFollow>();
+        follow = GetComponent<Level4CameraFollow>();
         gameplayOffset = follow.offset;
     }
 

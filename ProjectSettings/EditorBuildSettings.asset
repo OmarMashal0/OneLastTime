@@ -12,11 +12,14 @@ EditorBuildSettings:
     path: Assets/_Core/Scenes/01_IntroCutscene.unity
     guid: d15decd10ff2c4c45829af9986278bec
   - enabled: 1
-    path: Assets/Level1_Museum/Scenes/L1_A_MuseumStealth.unity
-    guid: 75d143b5f20525a49b711d4ff6ebf2a3
+    path: Assets/Level1_Museum/Scenes/01_MuseumApproach.unity
+    guid: 8afcb1ae4b405b3583a7dbd999324cf2
   - enabled: 1
-    path: Assets/Level1_Museum/Scenes/L1_B_DisplayRoom.unity
-    guid: 4d8325d567506844b9bda591754dc461
+    path: Assets/Level1_Museum/Scenes/02_MuseumStealth.unity
+    guid: 2868300238b6547085469a011564afea
+  - enabled: 1
+    path: Assets/Level1_Museum/Scenes/03_MuseumEscape.unity
+    guid: 2ccecfb7700c567381f106fd7bce5ae6
   - enabled: 1
     path: Assets/Level2_Village/Scenes/L2_A_VillageChase.unity
     guid: 8ca6293e642399a4486ed20111f2d31c
@@ -47,4 +50,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Core/Scenes/99_EndingChoice.unity
     guid: e7dba6d357f0ee54dab05be02bf2eb33
+  - enabled: 1
+    path: Assets/Level2_Village/Scenes/Hidden_Rabbit_Boss.unity
+    guid: 53d926e2a1f5f9944b94761da9d774fe
   m_configObjects: {}

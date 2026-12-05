@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Events;
 
-public class EnemyCombat : MonoBehaviour, IDamageable
+public class EnemyCombat : MonoBehaviour, ILevel4Damageable
 {
     enum State { Idle, Chase, WindUp, Attack, Recovery, Stagger, Dead }
     [Header("Scene references")]
@@ -38,7 +38,7 @@ public class EnemyCombat : MonoBehaviour, IDamageable
     Animator anim;
     SpriteRenderer sprite;
     Collider2D[] playerShapes;
-    IDamageable playerHealth;
+    ILevel4Damageable playerHealth;
     Vector3 spawn, scale;
     Quaternion rotation;
     Color tint;
@@ -72,7 +72,7 @@ public class EnemyCombat : MonoBehaviour, IDamageable
             return;
         }
         playerShapes = player.GetComponentsInChildren<Collider2D>(true);
-        playerHealth = player.GetComponentInParent<IDamageable>();
+        playerHealth = player.GetComponentInParent<ILevel4Damageable>();
         spawn = transform.position;
         rotation = transform.rotation;
         scale = transform.localScale;

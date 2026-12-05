@@ -3,7 +3,7 @@ using UnityEngine.Events;
 
 // The hallucinated enemy. It walks at Ryu and swipes at him like a normal enemy,
 // but the hits are ghost hits that never take his last health. Three distinct hits dissolve it.
-public class FakeEnemy : Enemy, IDamageable
+public class FakeEnemy : Enemy, ILevel4Damageable
 {
     [Header("Scene references")]
     [SerializeField] BoxCollider2D hitbox;
