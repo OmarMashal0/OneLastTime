@@ -8,7 +8,7 @@ TagManager:
   - Default
   - TransparentFX
   - Ignore Raycast
-  - 
+  - Ground
   - Water
   - UI
   - ground
@@ -43,6 +43,12 @@ TagManager:
     locked: 0
   - name: ground
     uniqueID: 1656736781
+    locked: 0
+  - name: BackFround
+    uniqueID: 926403449
+    locked: 0
+  - name: ForeGround
+    uniqueID: 3664101287
     locked: 0
   - name: UI
     uniqueID: 100901772
