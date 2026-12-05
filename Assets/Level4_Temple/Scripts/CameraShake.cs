@@ -5,7 +5,7 @@ public class CameraShake : MonoBehaviour
 {
     [Header("Pixel shake")]
     [SerializeField] bool enableShake = true;
-    [SerializeField, Min(1)] float pixelsPerUnit = 15;
+    [SerializeField] float pixelsPerUnit = 15;
     [SerializeField] float impactPixels = 2, landingPixels = 1;
     [SerializeField] float impactDuration = .2f, landingDuration = .15f;
     Camera target;
@@ -36,8 +36,10 @@ public class CameraShake : MonoBehaviour
     }
     void BeforeRender(ScriptableRenderContext context, Camera cam)
     {
-        if (!target) target = Camera.main;
-        if (cam != target || !enableShake || Time.time >= end || shifted) return;
+        if (!target)
+            target = Camera.main;
+        if (cam != target || !enableShake || Time.time >= end || shifted)
+            return;
         float t = (end - Time.time) / duration;
         float dx = Mathf.Round(Mathf.Cos(t * 23) * amplitude * t);
         float dy = Mathf.Round(Mathf.Sin(t * 19) * amplitude * t);
@@ -47,11 +49,16 @@ public class CameraShake : MonoBehaviour
     }
     void AfterRender(ScriptableRenderContext context, Camera cam)
     {
-        if (cam == target && shifted) { cam.transform.position = original; shifted = false; }
+        if (cam == target && shifted)
+        {
+            cam.transform.position = original;
+            shifted = false;
+        }
     }
     void OnDisable()
     {
-        if (shifted && target) target.transform.position = original;
+        if (shifted && target)
+            target.transform.position = original;
         shifted = false;
         RenderPipelineManager.beginCameraRendering -= BeforeRender;
         RenderPipelineManager.endCameraRendering -= AfterRender;

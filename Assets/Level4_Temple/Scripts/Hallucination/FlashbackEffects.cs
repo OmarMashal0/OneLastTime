@@ -8,7 +8,7 @@ using UnityEngine.Rendering.Universal;
 public class FlashbackEffects : MonoBehaviour
 {
     [Header("Volume")]
-    [SerializeField, Tooltip("Leave empty to build a runtime Volume from the settings below.")]
+    [SerializeField]
     Volume flashbackVolume;
     [SerializeField] int volumePriority = 20;
 

@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// PLACEHOLDER: delete this object and script when the real attack exists.
 public class PlayerAttackPlaceholder : MonoBehaviour
 {
     [Header("Temporary Fire1 swing")]
-    [SerializeField, Tooltip("Seconds between swing starts.")] float cooldown = .4f;
-    [SerializeField, Tooltip("Seconds the swing is active.")] float duration = .14f;
-    [SerializeField, Tooltip("Health removed per swing.")] float damage = 1;
+    [SerializeField] float cooldown = .4f;
+    [SerializeField] float duration = .3f;
+    [SerializeField] float activeTime = .1f;
+    [SerializeField] float damage = 1;
 
     PlayerMovement movement;
     Rigidbody2D body;
@@ -17,7 +19,7 @@ public class PlayerAttackPlaceholder : MonoBehaviour
     int attackID;
     bool locked;
 
-    void Awake()
+    void Start()
     {
         movement = GetComponentInParent<PlayerMovement>();
         body = GetComponentInParent<Rigidbody2D>();
@@ -33,10 +35,23 @@ public class PlayerAttackPlaceholder : MonoBehaviour
 
     void Update()
     {
-        if (Time.timeScale == 0) return;
-        if (locked && (Time.time >= swingEndsAt || !movement.isActiveAndEnabled)) EndSwing();
-        if (!movement.isActiveAndEnabled || !movement.canMove || Time.time < nextSwingAt) return;
-        if (Input.GetButtonDown("Fire1")) StartSwing();
+        if (Time.timeScale == 0 || !movement.isActiveAndEnabled)
+        {
+            EndSwing();
+            return;
+        }
+        if (locked && (Time.time >= swingEndsAt || !movement.isActiveAndEnabled))
+            EndSwing();
+        if (locked)
+        {
+            float remaining = swingEndsAt - Time.time;
+            swing.enabled = Mathf.Abs(remaining - duration / 2f) <= activeTime / 2f;
+            return;
+        }
+        if (!movement.canMove || Time.time < nextSwingAt)
+            return;
+        if (Input.GetButtonDown("Fire1"))
+            StartSwing();
     }
 
     void StartSwing()
@@ -48,29 +63,43 @@ public class PlayerAttackPlaceholder : MonoBehaviour
         locked = true;
         movement.canMove = false;
         body.velocity = new Vector2(0, body.velocity.y);
-        swing.enabled = true;
+        swing.enabled = false;
     }
 
     void OnTriggerEnter2D(Collider2D other)
     {
-        if (!locked || !other.isTrigger || other.attachedRigidbody == body) return;
+        if (!locked || !other.isTrigger || other.attachedRigidbody == body)
+            return;
         FakeEnemy ghost = other.GetComponentInParent<FakeEnemy>();
         if (ghost && ghost.IsHurtbox(other))
         {
-            ghost.TakeDamage(new DamageInfo { amount = damage, sourcePosition = body.position, attackID = attackID });
+            ghost.TakeHit(attackID);
             return;
         }
         EnemyCombat enemy = other.GetComponentInParent<EnemyCombat>();
-        if (!enemy || !enemy.IsHurtbox(other) || hits.Contains(enemy)) return;
+        if (!enemy || !enemy.IsHurtbox(other) || hits.Contains(enemy))
+            return;
         hits.Add(enemy);
         enemy.TakeDamage(new DamageInfo { amount = damage, sourcePosition = body.position, attackID = attackID });
     }
 
     void EndSwing()
     {
-        if (swing) swing.enabled = false;
-        if (locked && movement) movement.canMove = true;
+        if (swing)
+            swing.enabled = false;
+        if (locked && movement)
+            movement.canMove = true;
         locked = false;
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        BoxCollider2D box = GetComponent<BoxCollider2D>();
+        if (!box)
+            return;
+        Gizmos.matrix = transform.localToWorldMatrix;
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireCube(box.offset, box.size);
     }
 
     void OnDisable()

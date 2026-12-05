@@ -23,6 +23,11 @@ public class AxeTrap : MonoBehaviour
 
     void FixedUpdate()
     {
+        UpdateSwing();
+    }
+
+    void UpdateSwing()
+    {
         if (!triggered)
             return;
 

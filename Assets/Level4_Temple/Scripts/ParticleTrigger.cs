@@ -13,9 +13,9 @@ public class ParticleTrigger : MonoBehaviour
     [SerializeField] int chipCount;
 
     [Header("Debris")]
-    [SerializeField, Tooltip("Optional second system played with the dust. It is moved onto the dust emitter first, so both fall from the same spot.")]
+    [SerializeField]
     ParticleSystem debris;
-    [SerializeField, Tooltip("Seconds after the dust starts before the debris falls.")]
+    [SerializeField]
     float debrisDelay = .3f;
 
     bool played;

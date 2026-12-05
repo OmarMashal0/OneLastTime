@@ -24,26 +24,32 @@ public class TempleIntroZoom : MonoBehaviour
 
     void OnEnable()
     {
-        if (phase == Phase.Finished || !player || !torii || !firstPillar) return;
+        if (phase == Phase.Finished || !player || !torii || !firstPillar)
+            return;
         CheckPosition(player);
         ApplyZoom();
     }
 
     public void CheckPosition(Rigidbody2D body)
     {
-        if (!body || body != player || !torii || !firstPillar) return;
+        if (!body || body != player || !torii || !firstPillar)
+            return;
         float x = body.position.x;
         bool inside = x >= torii.transform.position.x && x < firstPillar.transform.position.x;
-        if (phase == Phase.Waiting && inside) phase = Phase.Overview;
-        else if (phase == Phase.Overview && !inside) phase = Phase.Returning;
+        if (phase == Phase.Waiting && inside)
+            phase = Phase.Overview;
+        else if (phase == Phase.Overview && !inside)
+            phase = Phase.Returning;
     }
 
     void Update()
     {
-        if (phase == Phase.Finished || !player || !torii || !firstPillar) return;
+        if (phase == Phase.Finished || !player || !torii || !firstPillar)
+            return;
         // A dash or checkpoint teleport can cross an entire trigger between physics steps.
         CheckPosition(player);
-        if (phase == Phase.Waiting) return;
+        if (phase == Phase.Waiting)
+            return;
         bool overview = phase == Phase.Overview;
         float duration = overview ? torii.duration : firstPillar.duration;
         progress = Mathf.MoveTowards(progress, overview ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, duration));
@@ -75,7 +81,9 @@ public class TempleIntroZoom : MonoBehaviour
 
     void OnDisable()
     {
-        if (follow) follow.offset = gameplayOffset;
-        if (view && firstPillar) view.orthographicSize = firstPillar.targetSize;
+        if (follow)
+            follow.offset = gameplayOffset;
+        if (view && firstPillar)
+            view.orthographicSize = firstPillar.targetSize;
     }
 }

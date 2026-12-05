@@ -7,13 +7,14 @@ public class TempleIntroTrigger : MonoBehaviour
     [SerializeField] private ReinaStats reina;
     private bool walkTriggered = false;
 
-    [Min(0.01f)] public float targetSize = 7f;
-    [Min(0.01f)] public float duration = 0.8f;
+    public float targetSize = 7f;
+    public float duration = 0.8f;
 
     void OnTriggerEnter2D(Collider2D other)
     {
         Rigidbody2D body = other.attachedRigidbody;
-        if (intro) intro.CheckPosition(body);
+        if (intro)
+            intro.CheckPosition(body);
         if (reina && !walkTriggered && other.tag == "Player")
         {
             walkTriggered = true;

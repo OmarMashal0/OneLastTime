@@ -5,7 +5,7 @@ public class AxeLandingZone : MonoBehaviour
 {
     AxeTrap trap;
 
-    void Awake()
+    void Start()
     {
         trap = FindObjectOfType<AxeTrap>();
     }

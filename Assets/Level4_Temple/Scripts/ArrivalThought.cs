@@ -7,7 +7,7 @@ public class ArrivalThought : MonoBehaviour
 {
     [SerializeField] TempleSubtitles subtitles;
     [SerializeField] string thought = "Only way is ahead.";
-    [SerializeField, Tooltip("Seconds after the scene starts before the thought appears. Covers the fade-in from the previous scene.")]
+    [SerializeField]
     float delay = 1f;
     [SerializeField] float duration = 2.5f;
 

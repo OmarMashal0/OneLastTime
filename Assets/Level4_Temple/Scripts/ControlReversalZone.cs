@@ -5,14 +5,13 @@ public class ControlReversalZone : MonoBehaviour
 {
     [SerializeField] Animator cueAnimator;
     [SerializeField] AnimationClip cueClip;
-    [SerializeField] float cueDuration = 1.5f;
     public UnityEvent OnCueStarted, OnReversed, OnRestored;
 
     BoxCollider2D zone;
     PlayerMovement player;
     HallucinationSystem system;
     Vector2 previous;
-    bool inside;
+    bool fired;
 
     void Start()
     {
@@ -30,35 +29,28 @@ public class ControlReversalZone : MonoBehaviour
 
     void Update()
     {
-        if (!player || !system || !system.isActiveAndEnabled || system.PoweredDown || !player.isActiveAndEnabled)
-        {
-            ResetZone();
-            return;
-        }
-        if (Time.timeScale == 0f)
+        if (fired || !player || !player.isActiveAndEnabled || !system || Time.timeScale == 0f)
             return;
         Vector2 position = player.transform.position;
-        bool occupied = zone.OverlapPoint(position);
-        if (!inside && (occupied || Crossed(position)))
+        if (zone.OverlapPoint(position) || Crossed(position))
             EnterZone();
-        if (inside && !occupied)
-            ResetZone();
         previous = position;
     }
 
     bool Crossed(Vector2 position)
     {
         Vector2 travel = position - previous;
-        if (travel == Vector2.zero) return false;
+        if (travel == Vector2.zero)
+            return false;
         Vector3 origin = new Vector3(previous.x, previous.y, zone.bounds.center.z);
         return zone.bounds.IntersectRay(new Ray(origin, travel), out float distance) && distance <= travel.magnitude;
     }
 
     void EnterZone()
     {
-        inside = true;
-        system.BeginZoneCue(cueClip ? cueClip.length : cueDuration);
-        if (system.IsControlsReversed) return;
+        fired = true;
+        if (!system.StartControlReversal())
+            return;
         if (cueAnimator && cueClip)
         {
             cueAnimator.enabled = true;
@@ -66,27 +58,40 @@ public class ControlReversalZone : MonoBehaviour
         }
         OnCueStarted?.Invoke();
         system.OnControlsReversed.AddListener(NotifyReversed);
+        system.OnControlsRestored.AddListener(NotifyRestored);
     }
 
     void NotifyReversed()
     {
+        system.OnControlsReversed.RemoveListener(NotifyReversed);
         OnReversed?.Invoke();
+    }
+
+    void NotifyRestored()
+    {
+        system.OnControlsRestored.RemoveListener(NotifyRestored);
+        OnRestored?.Invoke();
     }
 
     public void ResetZone()
     {
-        if (player) previous = player.transform.position;
-        if (!inside) return;
-        inside = false;
-        if (cueAnimator && cueClip) cueAnimator.enabled = false;
-        if (!system) return;
+        if (player)
+            previous = player.transform.position;
+        if (!fired)
+            return;
+        fired = false;
+        if (cueAnimator && cueClip)
+            cueAnimator.enabled = false;
+        if (!system)
+            return;
         system.OnControlsReversed.RemoveListener(NotifyReversed);
-        if (system.IsControlsReversed) OnRestored?.Invoke();
-        system.StopControlReversal();
+        system.OnControlsRestored.RemoveListener(NotifyRestored);
     }
 
     void OnDisable()
     {
+        bool wasFired = fired;
         ResetZone();
+        fired = wasFired;
     }
 }

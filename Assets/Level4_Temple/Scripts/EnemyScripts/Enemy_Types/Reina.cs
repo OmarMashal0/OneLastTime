@@ -5,16 +5,16 @@ public class Reina : Enemy, IDamageable
 {
     [Header("Duel")]
     [SerializeField] float health = 12f;
-    [SerializeField, Tooltip("Matches Ryu's moveSpeed on the player prefab.")] float walkSpeed = 10f;
+    [SerializeField] float walkSpeed = 10f;
     [SerializeField] BoxCollider2D arenaEntry;
     [SerializeField] float firstAttackDelay = 0.3f;
     [SerializeField] float attackCooldown = 0.35f;
     public UnityEvent OnFightStarted;
     public UnityEvent OnFightReset;
     [SerializeField] float reach = 3f;
-    [SerializeField, Tooltip("Attack range as the gap between her collider edge and Ryu's collider edge. Must stay above the stop distance.")] float attackRange = 0.25f;
-    [SerializeField, Tooltip("Gap between the colliders where she stops walking. Must stay below the attack range by about one walk step.")] float stopDistance = 0.05f;
-    [SerializeField, Tooltip("Seconds she may stand out of range without attacking before she attacks anyway.")] float stuckLimit = 2f;
+    [SerializeField] float attackRange = 0.25f;
+    [SerializeField] float stopDistance = 0.05f;
+    [SerializeField] float stuckLimit = 2f;
     [SerializeField] float damage = 10f;
     [SerializeField] float windUp = 0.6f;
     [SerializeField] float recovery = 0.8f;

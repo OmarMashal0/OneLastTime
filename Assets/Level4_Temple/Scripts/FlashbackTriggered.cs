@@ -11,14 +11,14 @@ public class FlashbackTriggered : MonoBehaviour
     public UnityEvent OnFlashbackStarted, OnFlashbackEnded;
 
     [SerializeField] string endThought = "These enemies... can't really hurt me, can they?";
-    [SerializeField, Tooltip("Seconds after the flashback clears before Ryu's thought appears.")]
+    [SerializeField]
     float endThoughtDelay = 1.1f;
     [SerializeField] TempleSubtitles subtitles;
     [Header("Scene C ghost swarm")]
-    [SerializeField, Tooltip("Ground positions available to ghosts during this flashback.")] Transform[] spawnMarkers;
-    [SerializeField, Tooltip("Most ghosts alive together during this flashback.")] int flashbackMaxAlive = 3;
-    [SerializeField, Tooltip("Shortest time between replacement ghosts.")] float flashbackSpawnIntervalMin = 3f;
-    [SerializeField, Tooltip("Longest time between replacement ghosts.")] float flashbackSpawnIntervalMax = 4f;
+    [SerializeField] Transform[] spawnMarkers;
+    [SerializeField] int flashbackMaxAlive = 3;
+    [SerializeField] float flashbackSpawnIntervalMin = 3f;
+    [SerializeField] float flashbackSpawnIntervalMax = 4f;
 
     bool sawVision;
     bool thoughtPending;

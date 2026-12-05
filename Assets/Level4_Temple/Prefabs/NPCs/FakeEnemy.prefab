@@ -211,13 +211,12 @@ MonoBehaviour:
   detectRange: 12
   attackRange: 0.2
   stopDistance: 0.01
-  stuckLimit: 2
+  maxStepHeight: 1.25
   walkSpeed: 5
-  roamRange: 8
+  roamRange: 18
   spriteFacesRight: 1
-  swordWindUpPose: 0.4
   swordStrikePose: 0.62
-  swordEndPose: 0.97
+  swordEndPose: 0.82
   hallucinations: {fileID: 0}
   OnGhostHit:
     m_PersistentCalls:

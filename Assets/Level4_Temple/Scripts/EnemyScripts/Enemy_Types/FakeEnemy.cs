@@ -14,7 +14,7 @@ public class FakeEnemy : Enemy, IDamageable
     [SerializeField] float ghostDamage = 2f;
 
     [Header("Ghost look")]
-    [SerializeField, Range(0f, 1f), Tooltip("How solid the vision looks. 1 is the original sprite; lower lets the room show through it.")]
+    [SerializeField, Range(0f, 1f)]
     float opacity = .45f;
 
     [Header("Attack timing (seconds)")]
@@ -28,17 +28,15 @@ public class FakeEnemy : Enemy, IDamageable
     [SerializeField] float detectRange = 12f;
     [SerializeField] float attackRange = .2f;
     [SerializeField] float stopDistance = .05f;
-    [SerializeField] float stuckLimit = 2f;
+    [SerializeField] float maxStepHeight = 1.25f;
     [SerializeField] float walkSpeed = 2.5f;
     [SerializeField] float roamRange = 8f;
     [SerializeField] bool spriteFacesRight = true;
 
     [Header("Attack animation (normalised clip time)")]
-    [SerializeField, Range(0f, 1f), Tooltip("Sword attacks: frame held during the wind-up, where the strike starts and where the swing ends.")]
-    float swordWindUpPose = .40f;
     [SerializeField, Range(0f, 1f)] float swordStrikePose = .62f;
     [SerializeField, Range(0f, 1f)] float swordEndPose = .97f;
-    [SerializeField, Tooltip("Found in the scene when left empty.")] HallucinationSystem hallucinations;
+    [SerializeField] HallucinationSystem hallucinations;
     [Header("Events")]
     public UnityEvent<int> OnGhostHit;
     public UnityEvent OnDissolved;
@@ -66,7 +64,7 @@ public class FakeEnemy : Enemy, IDamageable
     string movementPose;
     bool ready, awake, struck, attacking;
     float attackClipLength = 1f;
-    float wakeAt, dissolveAt, nextAttack, stuckSince;
+    float wakeAt, dissolveAt, nextAttack;
     int lastHit;
 
     public override float WindUp => Mathf.Max(.4f, windUp);
@@ -173,7 +171,6 @@ public class FakeEnemy : Enemy, IDamageable
         attacking = false;
         movementPose = "";
         nextAttack = 0f;
-        stuckSince = Time.time;
         lastHit = 0;
         dissolveAt = 0f;
         awake = wakeDelay <= 0f;
@@ -216,7 +213,8 @@ public class FakeEnemy : Enemy, IDamageable
 
         FacePlayer();
         float gap = GapToPlayer();
-        if (gap <= attackRange && Time.time >= nextAttack)
+        if (gap <= attackRange && hurtbox.bounds.min.y <= player.position.y + hurtbox.bounds.size.y &&
+            hurtbox.bounds.max.y >= player.position.y && Time.time >= nextAttack)
         {
             TryStartAttack();
             return;
@@ -225,11 +223,7 @@ public class FakeEnemy : Enemy, IDamageable
         float step = 0f;
         if (gap > stopDistance)
             step = Mathf.Min(gap - stopDistance, walkSpeed * Time.fixedDeltaTime) * Mathf.Sign(player.position.x - RB.position.x);
-        float moved = MoveInRoam(step);
-        if (moved != 0f || gap <= attackRange)
-            stuckSince = Time.time;
-        else if (Time.time - stuckSince >= stuckLimit)
-            TryStartAttack();
+        MoveInRoam(step);
     }
 
     void TryStartAttack()
@@ -248,19 +242,27 @@ public class FakeEnemy : Enemy, IDamageable
         return Mathf.Max(0f, Mathf.Abs(player.position.x - RB.position.x) - hurtbox.bounds.extents.x - playerHalf);
     }
 
-    float MoveInRoam(float step)
+    void MoveInRoam(float step)
     {
         float nextX = RB.position.x + step;
-        Vector2 foot = new Vector2(nextX + Mathf.Sign(step) * hurtbox.bounds.extents.x, hurtbox.bounds.min.y + .2f);
-        if (nextX < spawn.x - roamRange || nextX > spawn.x + roamRange || !Physics2D.Raycast(foot, Vector2.down, .8f, ground))
-            step = 0f;
-
-        RB.velocity = new Vector2(step / Time.fixedDeltaTime, 0f);
-        if (step == 0f)
+        if (step == 0f || Mathf.Abs(nextX - spawn.x) > roamRange)
+        {
+            StopWalking();
             PlayIdlePose();
-        else
-            PlayChasePose();
-        return step;
+            return;
+        }
+
+        // Probe above the next tread so a raised step can be found from below.
+        Vector2 origin = new Vector2(nextX, RB.position.y + maxStepHeight + .05f);
+        RaycastHit2D floor = Physics2D.Raycast(origin, Vector2.down, maxStepHeight + .85f, ground);
+        if (!floor || floor.normal.y < .5f)
+        {
+            StopWalking();
+            PlayIdlePose();
+            return;
+        }
+        RB.MovePosition(new Vector2(nextX, floor.point.y + .04f));
+        PlayChasePose();
     }
 
     public override void FacePlayer()
@@ -288,13 +290,7 @@ public class FakeEnemy : Enemy, IDamageable
 
     public override void PlayIdlePose()
     {
-        if (!awake)
-            PlayPose(IdlePose);
-        else
-        {
-            PlayPose(AttackPose);
-            anim.speed = 0f;
-        }
+        PlayPose(IdlePose);
     }
 
     public override void PlayChasePose()
@@ -320,12 +316,12 @@ public class FakeEnemy : Enemy, IDamageable
         attacking = true;
         movementPose = AttackPose;
         anim.speed = 1f;
-        anim.Play(AttackPose, 0, swordWindUpPose);
+        anim.Play(AttackPose, 0, 0f);
         anim.Update(0f);
         attackClipLength = Mathf.Max(.001f, anim.GetCurrentAnimatorStateInfo(0).length);
 
-        // Hold the raised frame until the gameplay wind-up timer releases the swing.
-        anim.speed = 0f;
+        // Play the wind-up frames before the hitbox opens.
+        anim.speed = swordStrikePose * attackClipLength / WindUp;
         return SwingWindow();
     }
 
@@ -427,29 +423,31 @@ public class FakeEnemy : Enemy, IDamageable
 
     public void TakeDamage(DamageInfo info)
     {
-        if (!ready || !hurtbox.enabled || CurrentHealth <= 0 || info.amount <= 0 || (info.attackID != 0 && info.attackID == lastHit))
-            return;
-        if (info.attackID != 0)
-            lastHit = info.attackID;
-        if (info.attackID == 0)
-            TakeHit();
-        else
-            CountHit();
+        if (info.amount > 0)
+            TakeHit(info.attackID);
     }
 
-    [ContextMenu("Take Hit")]
-    public void TakeHit()
+    public void TakeHit(int swingId)
     {
-        if (!ready || !hurtbox.enabled || Time.time < nextHit)
+        if (!ready || !hurtbox.enabled || CurrentHealth <= 0)
             return;
+        if (swingId != 0 && swingId == lastHit)
+            return;
+        if (swingId == 0 && Time.time < nextHit)
+            return;
+        if (swingId != 0)
+            lastHit = swingId;
         nextHit = Time.time + .2f;
         CountHit();
     }
 
+    [ContextMenu("Take Hit")]
+    void TestHit() { TakeHit(0); }
+
     public override void Damage(float amount)
     {
         if (amount > 0)
-            TakeHit();
+            TakeHit(0);
     }
 
     void CountHit()
