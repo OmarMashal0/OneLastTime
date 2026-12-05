@@ -3,7 +3,10 @@
 --- !u!78 &1
 TagManager:
   serializedVersion: 2
-  tags: []
+  tags:
+  - ground
+  - Reina
+  - Enemy
   layers:
   - Default
   - TransparentFX
@@ -52,4 +55,28 @@ TagManager:
     locked: 0
   - name: UI
     uniqueID: 100901772
+    locked: 0
+  - name: New Layer 2
+    uniqueID: 1517639239
+    locked: 0
+  - name: 3_sky
+    uniqueID: 299849049
+    locked: 0
+  - name: 4_farMountains
+    uniqueID: 2117895725
+    locked: 0
+  - name: 5_nearMountains
+    uniqueID: 21711463
+    locked: 0
+  - name: Structure
+    uniqueID: 2223159731
+    locked: 0
+  - name: player_ryu
+    uniqueID: 1103035807
+    locked: 0
+  - name: Foreground
+    uniqueID: 2347188659
+    locked: 0
+  - name: Ground
+    uniqueID: 468746879
     locked: 0
