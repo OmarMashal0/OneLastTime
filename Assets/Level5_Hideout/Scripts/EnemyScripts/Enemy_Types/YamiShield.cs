@@ -15,6 +15,10 @@ namespace Level5Hideout.Enemies
 
         public bool IsBroken { get; private set; }
         public bool CanTakeBomb => !IsBroken && !breaking;
+        [Min(1)] public int bossDurability = 9;
+        [Min(1)] public int bossShurikenDamage = 3;
+        public bool useBossDurability;
+        public float Durability { get; private set; }
         public int HitsRemaining { get; private set; }
 
         private bool breaking;
@@ -24,6 +28,7 @@ namespace Level5Hideout.Enemies
         public void ResetShield()
         {
             HitsRemaining = Mathf.Max(1, bombHitsRequired);
+            Durability = useBossDurability ? bossDurability : HitsRemaining;
             IsBroken = false;
             breaking = false;
             activatedAt = Time.time;
@@ -69,7 +74,17 @@ namespace Level5Hideout.Enemies
             if (!CanTakeBomb || !barrier.OverlapPoint(position))
                 return false;
 
-            HitsRemaining--;
+            ApplyDamage(useBossDurability ? bossShurikenDamage : 1f);
+            return true;
+        }
+
+        public void ApplyDamage(float amount)
+        {
+            if (!CanTakeBomb || amount <= 0f)
+                return;
+
+            Durability = Mathf.Max(0f, Durability - amount);
+            HitsRemaining = Mathf.CeilToInt(Durability);
             flashUntil = Time.time + 0.22f;
             if (HitsRemaining == 0)
             {
@@ -80,11 +95,10 @@ namespace Level5Hideout.Enemies
             }
             else
             {
-                animationController.Play(HitsRemaining > 1 ? "Crack" : "Weakened", 0, 0f);
+                animationController.Play(Durability > (useBossDurability ? bossDurability / 3f : 1f) ? "Crack" : "Weakened", 0, 0f);
                 if (crackSound)
                     sound.PlayOneShot(crackSound, 0.27f);
             }
-            return true;
         }
     }
 }

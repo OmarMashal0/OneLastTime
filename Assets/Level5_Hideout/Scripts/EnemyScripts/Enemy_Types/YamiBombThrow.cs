@@ -8,6 +8,8 @@ namespace Level5Hideout.Enemies
     public class YamiBombThrow : MonoBehaviour
     {
         public PlayerHealth player;
+        public Yami boss;
+        public KeyCode katanaSlashKey = KeyCode.K;
         public YamiShield shield;
         public Sprite shurikenSprite;
         public SpriteRenderer[] floorPickups;
@@ -30,7 +32,7 @@ namespace Level5Hideout.Enemies
             if (player.IsDead)
                 HasShuriken = false;
 
-            bool available = shield.CanTakeBomb && !player.IsDead;
+            bool available = shield.CanTakeBomb && !player.IsDead && (!boss || !boss.IsDead);
             SpriteRenderer nearest = null;
             float nearestDistance = pickupRange;
             for (int i = 0; i < floorPickups.Length; i++)
@@ -58,6 +60,16 @@ namespace Level5Hideout.Enemies
 
             if (Time.timeScale <= 0f || OneLastTime.GameInput.Blocked)
                 return;
+            if (boss && boss.CanReceiveKatanaSlash)
+            {
+                prompt.enabled = true;
+                prompt.text = katanaSlashKey + "  KATANA SLASH";
+                prompt.transform.position = boss.transform.position + Vector3.up * 3.6f;
+                if (Input.GetKeyDown(katanaSlashKey))
+                    boss.TryKatanaSlash();
+                return;
+            }
+
             if (nearest && Input.GetKeyDown(pickupKey))
                 PickUp(nearest);
             else if (canThrow && Input.GetKeyDown(throwKey))
@@ -87,7 +99,7 @@ namespace Level5Hideout.Enemies
             Vector2 start = (Vector2)player.transform.position + Vector2.right * facing * 0.46f;
             var bomb = new GameObject("Explosive Shuriken in Flight").AddComponent<SpriteRenderer>();
             bomb.sprite = shurikenSprite;
-            bomb.sortingLayerName = "ground";
+            bomb.sortingLayerID = floorPickups[0].sortingLayerID;
             bomb.sortingOrder = 15;
             bomb.color = new Color(0.85f, 0.95f, 0.76f);
             bomb.transform.localScale = Vector3.one * (0.52f / shurikenSprite.bounds.size.x);
@@ -119,7 +131,7 @@ namespace Level5Hideout.Enemies
             var flash = new GameObject("Shuriken Impact Flash").AddComponent<SpriteRenderer>();
             flash.sprite = shield.glow.sprite;
             flash.sharedMaterial = shield.glow.sharedMaterial;
-            flash.sortingLayerName = "ground";
+            flash.sortingLayerID = floorPickups[0].sortingLayerID;
             flash.sortingOrder = 17;
             flash.transform.position = position;
             float scale = 0.65f / flash.sprite.bounds.size.x;

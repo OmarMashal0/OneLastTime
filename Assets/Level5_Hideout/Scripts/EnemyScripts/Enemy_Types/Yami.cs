@@ -10,6 +10,9 @@ namespace Level5Hideout.Enemies
         public PlayerHealth player;
         public LayerMask ground;
         public YamiShield shield;
+        public bool useBossRules;
+        [Min(1)] public int katanaSlashDamage = 8;
+        public bool CanReceiveKatanaSlash => useBossRules && shield.IsBroken && !IsDead && !player.IsDead;
 
         [Header("Duel Settings")]
         public int health = 24;
@@ -100,7 +103,7 @@ namespace Level5Hideout.Enemies
 
         internal void CheckShield()
         {
-            if (!shield.IsBroken)
+            if (!shield.IsBroken || useBossRules)
                 return;
             RB.constraints = RigidbodyConstraints2D.FreezeRotation;
             nextAttack = Time.time + attackCooldown;
@@ -209,11 +212,19 @@ namespace Level5Hideout.Enemies
                 return;
 
             hitThisSwing = true;
+            ApplyEncounterDamage(attackDamage, swordCenter);
+        }
+
+        public void ApplyEncounterDamage(int damage, Vector3 hitPoint)
+        {
+            if (player.IsDead || IsDead || damage <= 0)
+                return;
+
             AudioManager.Play(Sfx.SwordHit);
             // Core Ryu only exposes a fatal-hit API. This duel owns the damage counter.
-            PlayerHealthRemaining = Mathf.Max(0, PlayerHealthRemaining - attackDamage);
+            PlayerHealthRemaining = Mathf.Max(0, PlayerHealthRemaining - damage);
             if (PlayerHealthRemaining == 0)
-                player.TakeFatalHit(swordCenter);
+                player.TakeFatalHit(hitPoint);
         }
 
         public override void CloseHitbox()
@@ -238,15 +249,37 @@ namespace Level5Hideout.Enemies
 
             if (!shield.IsBroken)
             {
-                shield.DeflectSword();
+                if (useBossRules)
+                    shield.ApplyDamage(amount);
+                else
+                    shield.DeflectSword();
                 return;
             }
+
+            if (useBossRules)
+                return;
 
             base.Damage(amount);
             if (CurrentHealth <= 0f)
                 return;
 
             StateMachine.ChangeState(hurtState);
+        }
+
+        public bool TryKatanaSlash()
+        {
+            if (!CanReceiveKatanaSlash || DistanceToPlayer() > swordReach)
+                return false;
+
+            AudioManager.Play(Sfx.SwordSwing);
+            AudioManager.Play(Sfx.SwordHit);
+            base.Damage(katanaSlashDamage);
+            if (!IsDead)
+            {
+                shield.ResetShield();
+                StateMachine.ChangeState(hurtState);
+            }
+            return true;
         }
 
         internal void BeginHurt()
@@ -261,7 +294,7 @@ namespace Level5Hideout.Enemies
         internal void CheckHurt()
         {
             if (Time.time >= hurtUntil)
-                StateMachine.ChangeState(ChaseState);
+                StateMachine.ChangeState(useBossRules ? (EnemyState)shieldedState : ChaseState);
         }
 
         public override void Die()
