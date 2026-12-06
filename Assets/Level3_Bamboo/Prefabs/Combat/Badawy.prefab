@@ -101,10 +101,19 @@ MonoBehaviour:
   artwork: {fileID: 7836404032099066059}
   animator: {fileID: 3575504018643495258}
   healthBar: {fileID: 3151527301342807875}
-  cage: {fileID: 0}
   maxHealth: 100
   contactDamage: 18
-  katanaDamage: 10
+  audioSource: {fileID: 0}
+  attackSound: {fileID: 0}
+  hitEffect: {fileID: 0}
+  hitColor: {r: 1, g: 1, b: 1, a: 1}
+  hitAccent: {r: 1, g: 1, b: 1, a: 1}
+  hitSounds:
+  - {fileID: 0}
+  - {fileID: 0}
+  hurtSound: {fileID: 0}
+  deathSound: {fileID: 0}
+  katanaDamage: 1
   moveSpeed: 2.25
   attackSpeed: 8
   detectionRange: 9
@@ -112,7 +121,6 @@ MonoBehaviour:
   recoverySeconds: 0.65
   attackDistance: 3
   pursuitLimit: 16
-  patrolRadius: 2
   hurtSeconds: 0.43
   deathSeconds: 0.68
 --- !u!1 &7018396777216435026

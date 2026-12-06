@@ -4,11 +4,13 @@ using OneLastTime.Systems;
 
 namespace OneLastTime.Player
 {
-    public class PlayerHealth : MonoBehaviour
+    public class PlayerHealth : MonoBehaviour, ILevel4Damageable
     {
         [Header("Death Settings")]
         public float holdDeadPoseDuration = 0.8f;
 
+        public event System.Action RespawnRequested;
+        private Vector3 initialSpawn;
         private Rigidbody2D rb;
         private Animator anim;
         private PlayerMovement playerMovement;
@@ -36,6 +38,7 @@ namespace OneLastTime.Player
 
         void Awake()
         {
+            initialSpawn = transform.position;
             combatHealth = previousMaxHealth = MaxHealth;
             OneLastTime.PlayerProgression.Changed += ApplyUpgrades;
             rb = GetComponent<Rigidbody2D>();
@@ -77,12 +80,45 @@ namespace OneLastTime.Player
             if (combatHealth == 0) TakeFatalHit(hitPoint);
         }
 
+        public void TakeDamage(DamageInfo info) => TakeCombatHit(Mathf.CeilToInt(info.amount), info.sourcePosition, info.attacker);
+
+        public void TakeCombatHit(int amount, Vector3 point, Component attacker)
+        {
+            if (isDead || amount <= 0 || Time.time < protectedUntil ||
+                (playerMovement != null && (!playerMovement.isActiveAndEnabled || !playerMovement.canMove || playerMovement.IsDashing))) return;
+            var parry = GetComponent<PlayerParry>();
+            if (parry != null)
+            {
+                amount = parry.ResolveHit(amount, point, out bool perfect);
+                if (perfect)
+                {
+                    var enemy = attacker != null ? attacker.GetComponentInParent<EnemyCombat>() : null;
+                    if (enemy != null) enemy.OnParried(true);
+                    parry.Counter(attacker);
+                    var temple = FindObjectOfType<HallucinationSystem>();
+                    if (temple != null) temple.PerfectParry();
+                }
+            }
+            amount = PlayerProgression.IncomingDamage(amount);
+            if (amount <= 0) return;
+            int before = combatHealth;
+            combatHealth = Mathf.Max(0, combatHealth - amount);
+            ShowDamageTaken(before - combatHealth);
+            var healing = GetComponent<PlayerHealing>(); if (healing != null) healing.Cancel();
+            if (combatHealth == 0) { TakeFatalHit(point); return; }
+            protectedUntil = Time.time + 0.75f;
+            var sprite = GetComponent<SpriteRenderer>();
+            if (sprite != null) OneLastTime.Effects.ActionFeedback.HitFlash(sprite, 0.12f);
+            OneLastTime.Effects.ActionFeedback.HitStop(0.05f);
+        }
+
         public void TakeFatalHit(Vector3 hitPoint)
         {
             if (isDead) return;
             ShowDamageTaken(combatHealth);
             combatHealth = 0;
             isDead = true;
+            var attack = GetComponent<PlayerAttack>(); if (attack != null) attack.CancelAttack();
             var healing = GetComponent<PlayerHealing>();
             if (healing != null) healing.Cancel();
             var parry = GetComponent<PlayerParry>();
@@ -124,6 +160,8 @@ namespace OneLastTime.Player
             // play death animation
             if (anim != null)
             {
+                anim.ResetTrigger("respawn");
+                anim.enabled = true;
                 anim.SetTrigger("die");
             }
 
@@ -138,9 +176,13 @@ namespace OneLastTime.Player
             yield return new WaitForSeconds(holdDeadPoseDuration);
 
             // respawn at last checkpoint
-            if (CheckpointManager.Instance != null)
+            if (RespawnRequested != null) RespawnRequested();
+            else if (CheckpointManager.Instance != null) CheckpointManager.Instance.RespawnPlayer();
+            else
             {
-                CheckpointManager.Instance.RespawnPlayer();
+                transform.position = initialSpawn;
+                if (rb != null) rb.position = initialSpawn;
+                RestorePlayer();
             }
         }
 

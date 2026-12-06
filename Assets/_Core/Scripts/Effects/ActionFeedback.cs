@@ -42,7 +42,7 @@ namespace OneLastTime.Effects
             fx.ghost = fx.gameObject.AddComponent<SpriteRenderer>();
             fx.ghost.sprite = Crescent();
             fx.ghost.color = fx.tint;
-            fx.ghost.sortingLayerName = "ground";
+            fx.ghost.sortingLayerName = SortingLayer.layers[SortingLayer.layers.Length - 1].name;
             fx.ghost.sortingOrder = 42;
             Ring(point, new Color(1f, 0.9f, 0.7f, 0.8f), heavy ? 1f : 0.7f);
             var camera = Camera.main;
@@ -117,7 +117,7 @@ namespace OneLastTime.Effects
             fx.ghost = fx.gameObject.AddComponent<SpriteRenderer>();
             fx.ghost.sprite = RingSprite();
             fx.ghost.color = color;
-            fx.ghost.sortingLayerName = "ground";
+            fx.ghost.sortingLayerName = SortingLayer.layers[SortingLayer.layers.Length - 1].name;
             fx.ghost.sortingOrder = 41;
         }
 
@@ -219,7 +219,7 @@ namespace OneLastTime.Effects
                 spark.transform.SetParent(fx.transform, false);
                 spark.sprite = pixel;
                 spark.color = color;
-                spark.sortingLayerName = "ground";
+                spark.sortingLayerName = SortingLayer.layers[SortingLayer.layers.Length - 1].name;
                 spark.sortingOrder = 40;
                 spark.transform.localScale = Vector3.one * Random.Range(0.035f, 0.065f);
                 fx.sparks[i] = spark;
@@ -247,7 +247,7 @@ namespace OneLastTime.Effects
             fx.transform.position = point;
             fx.tint = Color.white;
             fx.text = fx.gameObject.AddComponent<TextMeshPro>();
-            fx.text.font = MenuKit.Font;
+            fx.text.font = MenuKit.CombatFont;
             fx.text.text = message;
             fx.text.fontSize = 4.6f;
             fx.text.fontStyle = FontStyles.Normal;
@@ -257,7 +257,7 @@ namespace OneLastTime.Effects
             fx.text.alignment = TextAlignmentOptions.Center;
             fx.text.rectTransform.sizeDelta = new Vector2(4.6f, 0.7f);
             var renderer = fx.text.GetComponent<MeshRenderer>();
-            renderer.sortingLayerName = "ground";
+            renderer.sortingLayerName = SortingLayer.layers[SortingLayer.layers.Length - 1].name;
             renderer.sortingOrder = 46;
             if (pixel == null) pixel = Sprite.Create(Texture2D.whiteTexture,
                 new Rect(0, 0, 1, 1), Vector2.one * 0.5f, 1f);
@@ -266,7 +266,7 @@ namespace OneLastTime.Effects
             fx.noticeBack.sprite = pixel;
             fx.noticeBack.transform.localScale = new Vector3(4.2f, 0.72f, 1f);
             fx.noticeBack.color = new Color(0.07f, 0.055f, 0.045f, 0.9f);
-            fx.noticeBack.sortingLayerName = "ground";
+            fx.noticeBack.sortingLayerName = SortingLayer.layers[SortingLayer.layers.Length - 1].name;
             fx.noticeBack.sortingOrder = 45;
         }
 
@@ -285,11 +285,11 @@ namespace OneLastTime.Effects
             fx.tint = received ? new Color32(255, 111, 105, 255)
                 : critical || heavy ? new Color32(255, 195, 86, 255) : new Color32(255, 245, 214, 255);
             fx.text = fx.gameObject.AddComponent<TextMeshPro>();
-            fx.text.font = MenuKit.Font;
+            fx.text.font = MenuKit.CombatFont;
             fx.text.text = critical ? "<size=45%>CRITICAL!</size>\n" + damage
                 : (received ? "-" : "") + damage;
             fx.text.fontStyle = FontStyles.Normal;
-            fx.text.fontSize = 4f * fx.numberWorldScale;
+            fx.text.fontSize = 2.6f * fx.numberWorldScale;
             fx.text.alignment = TextAlignmentOptions.Center;
             fx.text.enableWordWrapping = false;
             fx.text.rectTransform.sizeDelta = new Vector2(4, critical ? 2.3f : 1.5f) * fx.numberWorldScale;
@@ -299,7 +299,7 @@ namespace OneLastTime.Effects
             fx.text.colorGradient = new VertexGradient(Color.white, Color.white, fx.tint, fx.tint);
             fx.text.color = fx.tint;
             var renderer = fx.text.GetComponent<MeshRenderer>();
-            renderer.sortingLayerName = "UI";
+            renderer.sortingLayerName = SortingLayer.layers[SortingLayer.layers.Length - 1].name;
             renderer.sortingOrder = 100;
             if (critical)
             {
@@ -323,7 +323,7 @@ namespace OneLastTime.Effects
             text.color = color;
         }
 
-        public static void Popup(Vector3 point, string message, Color color)
+        public static void Popup(Vector3 point, string message, Color color, TMP_FontAsset font = null)
         {
             var fx = new GameObject("Feedback").AddComponent<ActionFeedback>();
             fx.duration = 0.65f;
@@ -331,17 +331,17 @@ namespace OneLastTime.Effects
             fx.transform.position = point;
             fx.tint = color;
             fx.text = fx.gameObject.AddComponent<TextMeshPro>();
-            fx.text.font = MenuKit.Font;
+            fx.text.font = MenuKit.CombatFont;
             fx.text.text = message;
             fx.text.color = color;
-            fx.text.fontSize = 3.5f;
+            fx.text.fontSize = 2.2f;
             fx.text.fontStyle = FontStyles.Normal;
             fx.text.enableWordWrapping = false;
             fx.text.outlineWidth = 0.18f;
             fx.text.outlineColor = new Color32(36, 21, 19, 255);
             fx.text.alignment = TextAlignmentOptions.Center;
             fx.text.rectTransform.sizeDelta = new Vector2(8f, 1f);
-            fx.text.GetComponent<MeshRenderer>().sortingLayerName = "ground";
+            fx.text.GetComponent<MeshRenderer>().sortingLayerName = SortingLayer.layers[SortingLayer.layers.Length - 1].name;
             fx.text.GetComponent<MeshRenderer>().sortingOrder = 45;
         }
 

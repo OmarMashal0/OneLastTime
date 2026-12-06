@@ -8,6 +8,7 @@ using OneLastTime.Effects;
 
 namespace OneLastTime.Player
 {
+    [DisallowMultipleComponent]
     [RequireComponent(typeof(SpriteRenderer), typeof(PlayerMovement))]
     public class PlayerAttack : MonoBehaviour
     {
@@ -44,11 +45,15 @@ namespace OneLastTime.Player
         private float comboTimer = 0f;
         private bool hasAirAttacked = false;
         private Coroutine attackRoutine;
+        public event System.Action SwordStruck;
+        private readonly HashSet<Component> chapterTargets = new HashSet<Component>();
+        private int chapterSwingId;
         private readonly HashSet<IDamageable> hitTargets = new HashSet<IDamageable>();
         private readonly HashSet<SurfaceFeedback> hitSurfaces = new HashSet<SurfaceFeedback>();
 
         public bool AttacksUnlocked => attacksUnlocked;
         public bool IsAttacking => isAttacking;
+        public int BaseAttackDamage { get; private set; } = 1;
 
         void Awake()
         {
@@ -127,6 +132,8 @@ namespace OneLastTime.Player
 
         void Update()
         {
+            if (Time.timeScale <= 0f || OneLastTime.GameInput.Blocked ||
+                (playerMovement != null && (!playerMovement.isActiveAndEnabled || (!playerMovement.canMove && !isAttacking)))) return;
             if (!attacksUnlocked || (playerMovement != null && (playerMovement.IsDashing || playerMovement.IsParrying || playerMovement.IsHealing))) return;
             if (playerHealth != null && playerHealth.IsDead) return;
             if (playerMovement != null && playerMovement.IsClimbing) return;
@@ -173,6 +180,16 @@ namespace OneLastTime.Player
                     StartAirAttack();
                 }
             }
+        }
+
+        public void CancelAttack()
+        {
+            if (attackRoutine != null) StopCoroutine(attackRoutine);
+            attackRoutine = null;
+            isAttacking = false;
+            comboBuffered = false;
+            comboIndex = 0;
+            if (anim != null) anim.enabled = true;
         }
 
         public void UnlockAttacks()
@@ -260,6 +277,8 @@ namespace OneLastTime.Player
             comboBuffered = false;
             OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordSwing);
             hitTargets.Clear();
+            chapterTargets.Clear();
+            chapterSwingId = DamageInfo.NewAttackID();
             hitSurfaces.Clear();
 
             // disable animator so it does not overwrite attack sprites
@@ -268,6 +287,7 @@ namespace OneLastTime.Player
             Sprite[] frames = GetGroundAttackFrames(step);
             int hitFrame = GetGroundHitFrame(step);
             int damage = (step == 2) ? 2 : 1;
+            BaseAttackDamage = damage;
 
             if (frames != null && frames.Length > 0)
             {
@@ -281,7 +301,7 @@ namespace OneLastTime.Player
                     // execute hit detection on the active frames
                     if (i == hitFrame || (step > 0 && i == hitFrame + 1))
                     {
-                        if (i == hitFrame) MarkWallCut(SlashCenter(), 1.55f);
+                        if (i == hitFrame) { MarkWallCut(SlashCenter(), 1.55f); SwordStruck?.Invoke(); }
                         PerformHitDetection(damage);
                     }
 
@@ -320,12 +340,15 @@ namespace OneLastTime.Player
             hasAirAttacked = true;
             OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordSwing);
             hitTargets.Clear();
+            chapterTargets.Clear();
+            chapterSwingId = DamageInfo.NewAttackID();
             hitSurfaces.Clear();
 
             if (anim != null) anim.enabled = false;
 
             Sprite[] frames = airAttackFrames;
             int damage = 2;
+            BaseAttackDamage = damage;
 
             if (frames != null && frames.Length > 0)
             {
@@ -339,7 +362,7 @@ namespace OneLastTime.Player
                     // active hit detection on frames 2 and 3
                     if (i == 2 || i == 3)
                     {
-                        if (i == 2) MarkWallCut(SlashCenter(), 1.55f);
+                        if (i == 2) { MarkWallCut(SlashCenter(), 1.55f); SwordStruck?.Invoke(); }
                         PerformHitDetection(damage);
                     }
 
@@ -384,8 +407,15 @@ namespace OneLastTime.Player
 
             foreach (var col in hits)
             {
-                if (col == null || col.isTrigger) continue;
+                if (col == null) continue;
                 if (col.transform == transform || col.transform.IsChildOf(transform)) continue;
+                if (HitChapterEnemy(col, OneLastTime.PlayerProgression.SwordDamage(damage), origin))
+                {
+                    hitSomething = true;
+                    impactPoint = col.ClosestPoint(origin);
+                    continue;
+                }
+                if (col.isTrigger) continue;
                 var damageable = col.GetComponentInParent<IDamageable>();
                 var feedback = col.GetComponentInParent<SurfaceFeedback>();
                 if (damageable != null && !damageable.IsDead && hitTargets.Add(damageable))
@@ -411,6 +441,28 @@ namespace OneLastTime.Player
             {
                 OneLastTime.Effects.ActionFeedback.SwordHit(impactPoint, heavyHit);
             }
+        }
+
+        private bool HitChapterEnemy(Collider2D shape, int damage, Vector2 origin)
+        {
+            var village = shape.GetComponentInParent<VillageEnemy>();
+            Component enemy = village;
+            if (enemy == null) enemy = shape.GetComponentInParent<EnemyCombat>();
+            if (enemy == null) enemy = shape.GetComponentInParent<FakeEnemy>();
+            if (enemy == null) enemy = shape.GetComponentInParent<Reina>();
+            if (enemy == null) return false;
+            var ghost = enemy as FakeEnemy;
+            if (ghost != null && !ghost.IsHurtbox(shape)) return false;
+            var warrior = enemy as EnemyCombat;
+            if (warrior != null && !warrior.IsHurtbox(shape)) return false;
+            if (!chapterTargets.Add(enemy)) return false;
+            if (village != null) village.TakeDamage(damage);
+            else ((ILevel4Damageable)enemy).TakeDamage(new DamageInfo
+                { amount = damage, sourcePosition = transform.position, attackID = chapterSwingId, attacker = this });
+            Vector3 point = shape.ClosestPoint(origin);
+            OneLastTime.Effects.ActionFeedback.DamageNumber(point, damage);
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordHit);
+            return true;
         }
 
         Sprite[] GetGroundAttackFrames(int step)

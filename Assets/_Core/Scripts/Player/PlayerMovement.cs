@@ -16,8 +16,10 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private Texture2D dashSheet;
     [SerializeField] private float dashSpeed = 18f;
     [SerializeField] private float dashDuration = 0.24f;
-    [SerializeField] private float dashCooldown = 0.7f;
+    [SerializeField] private float dashCooldown = 0.35f;
     public bool IsDashing { get; private set; }
+    public bool DashRecharging => Time.time < nextDashTime;
+    public float DashRecharge => Mathf.Clamp01(1f - (nextDashTime - Time.time) / Mathf.Max(0.01f, dashDuration + dashCooldown));
     private float dashElapsed, nextDashTime, dashGravity, dashDirection;
     private float nextDashEcho;
     private Sprite[] dashFrames;
@@ -57,6 +59,8 @@ public class PlayerMovement : MonoBehaviour
     public bool canMove = true;
     public bool CombatActionLocked { get; set; }
     public bool controlsInverted = false;
+    public bool SneakOnStairs;
+    private bool onStairs;
 
     private OneLastTime.Player.PlayerHealing healing;
     public bool IsHealing => healing != null && healing.IsHealing;
@@ -140,12 +144,12 @@ public class PlayerMovement : MonoBehaviour
         if (OneLastTime.UI.GameMenu.IsPaused) return;
         if (IsDashing && (!canMove || OneLastTime.GameInput.Blocked)) EndDash();
         if (canMove && !CombatActionLocked && !IsHealing && !IsParrying && !IsClimbing && !IsDashing && Time.timeScale > 0f &&
-            Time.time >= nextDashTime && dashFrames != null && grounded &&
+            Time.time >= nextDashTime && dashFrames != null && grounded && !(SneakOnStairs && onStairs) &&
             (playerAttack == null || !playerAttack.IsAttacking) &&
             OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Dash))
             BeginDash();
         // check sneak input
-        isSneaking = canMove && OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak);
+        isSneaking = canMove && (OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak) || (SneakOnStairs && onStairs));
 
         // horizontal input
         bool attacking = playerAttack != null && playerAttack.IsAttacking;
@@ -440,6 +444,9 @@ public class PlayerMovement : MonoBehaviour
 
     private void OnDisable()
     {
+        if (playerAttack != null) playerAttack.CancelAttack();
+        if (healing != null) healing.Cancel();
+        if (parry != null) parry.Cancel();
         frontFlipActive = false;
         EndDash();
         EndClimb();
@@ -686,6 +693,7 @@ public class PlayerMovement : MonoBehaviour
 
         if (hit.collider != null && hit.collider.gameObject != gameObject && !hit.collider.isTrigger)
         {
+            onStairs = SneakOnStairs && (Vector2.Angle(hit.normal, Vector2.up) > 5f || hit.collider.name.ToLowerInvariant().Contains("stair"));
             slopeNormal = hit.normal;
             slopeAngle = Vector2.Angle(slopeNormal, Vector2.up);
 
@@ -703,6 +711,7 @@ public class PlayerMovement : MonoBehaviour
         else
         {
             grounded = false;
+            onStairs = false;
             isOnSlope = false;
             slopeNormal = Vector2.up;
             slopeAngle = 0f;

@@ -35,7 +35,8 @@ namespace OneLastTime.UI
         }
         public static void TogglePause()
         {
-            if (Instance == null || ProgressionMenu.IsOpen || ProgressionMenu.CloseFrame == Time.frameCount) return;
+            if (Instance == null || ProgressionMenu.IsOpen || ProgressionMenu.CloseFrame == Time.frameCount ||
+                (SceneFader.Instance != null && SceneFader.Instance.IsTransitioning)) return;
             if (OverlayOpen) Instance.Back();
             else if (!Instance.InMainMenuScene) Instance.SetPaused(true);
         }
@@ -138,6 +139,7 @@ namespace OneLastTime.UI
         public static void ApplyAudio()
         {
             AudioListener.volume = MasterVolume;
+            if (VillageAudioManager.Instance != null) VillageAudioManager.Instance.RefreshMusicMute();
             if (Systems.AudioManager.Instance != null) Systems.AudioManager.Instance.RefreshMusicVolume();
         }
 
@@ -494,7 +496,7 @@ namespace OneLastTime.UI
         void ApplyPauseFont()
         {
             if (pauseFontButton == null) return;
-            pauseFontButton.gameObject.SetActive(!InMainMenuScene);
+            pauseFontButton.gameObject.SetActive(!InMainMenuScene && !MenuKit.UsesPressStart);
             pauseFontButton.GetComponentInChildren<TextMeshProUGUI>().text = "Pause font: " + PauseFontNames[pauseFontIndex];
             bool museum = SceneManager.GetActiveScene().path.StartsWith("Assets/Level1_Museum/");
             if (museum)
@@ -502,7 +504,7 @@ namespace OneLastTime.UI
                 pauseFontIndex = Mathf.Clamp(PlayerPrefs.GetInt("pause_font_museum_rajdhani", 5), 0, PauseFontNames.Length - 1);
                 pauseFontButton.GetComponentInChildren<TextMeshProUGUI>().text = "Pause font: " + PauseFontNames[pauseFontIndex];
             }
-            var selectedFont = InMainMenuScene ? MenuKit.Font : Resources.Load<TMP_FontAsset>(PauseFontPaths[pauseFontIndex]);
+            var selectedFont = InMainMenuScene || MenuKit.UsesPressStart ? MenuKit.Font : Resources.Load<TMP_FontAsset>(PauseFontPaths[pauseFontIndex]);
             if (selectedFont == null) return;
             foreach (var text in overlay.GetComponentsInChildren<TextMeshProUGUI>(true)) text.font = selectedFont;
         }

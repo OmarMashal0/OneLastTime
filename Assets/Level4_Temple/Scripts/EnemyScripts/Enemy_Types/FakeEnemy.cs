@@ -5,6 +5,8 @@ using UnityEngine.Events;
 // but the hits are ghost hits that never take his last health. Three distinct hits dissolve it.
 public class FakeEnemy : Enemy, ILevel4Damageable
 {
+    public Collider2D CounterHurtbox => hurtbox;
+    public float CounterReach => hitbox != null ? Vector2.Distance(transform.position, hitbox.transform.TransformPoint(hitbox.offset)) + Vector2.Scale(hitbox.size, hitbox.transform.lossyScale).magnitude * 0.5f + 1f : 2.3f;
     [Header("Scene references")]
     [SerializeField] BoxCollider2D hitbox;
     [SerializeField] BoxCollider2D hurtbox;
@@ -150,7 +152,7 @@ public class FakeEnemy : Enemy, ILevel4Damageable
             return;
 
         gameObject.SetActive(true);
-        MaxHealth = Mathf.Max(1, hitsToKill);
+        MaxHealth = Mathf.Max(1, hitsToKill) * 10;
         appearedAt = Time.time;
         nextHit = flinchUntil = 0f;
         CurrentHealth = MaxHealth;
@@ -432,7 +434,18 @@ public class FakeEnemy : Enemy, ILevel4Damageable
         if (struck || !hitbox.IsTouching(other))
             return;
         struck = true;
-        OnGhostHit?.Invoke(Mathf.RoundToInt(ghostDamage));
+        int damage = Mathf.RoundToInt(ghostDamage);
+        var parry = player != null ? player.GetComponent<OneLastTime.Player.PlayerParry>() : null;
+        if (parry != null)
+        {
+            damage = parry.ResolveHit(damage, transform.position, out bool perfect);
+            if (perfect)
+            {
+                parry.Counter(this);
+                if (hallucinations != null) hallucinations.PerfectParry();
+            }
+        }
+        if (damage > 0) OnGhostHit?.Invoke(damage);
     }
 
     public void TakeDamage(DamageInfo info)
@@ -467,13 +480,13 @@ public class FakeEnemy : Enemy, ILevel4Damageable
     void CountHit()
     {
         OnFakeEnemyHit?.Invoke();
-        if (CurrentHealth <= 1)
+        if (CurrentHealth <= 10)
         {
             OnFakeEnemyDied?.Invoke();
             Die();
             return;
         }
-        CurrentHealth--;
+        CurrentHealth -= 10;
         flinchUntil = Time.time + flinchTime;
         if (interruptWindUp && attacking)
             CancelAttack();

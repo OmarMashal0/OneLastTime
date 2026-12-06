@@ -68,7 +68,7 @@ namespace OneLastTime.UI
             PlayerProgression.LeveledUp += OnLevelUp;
             Refresh();
         }
-        public bool CanOpen => movement != null && movement.canMove && !movement.CombatActionLocked &&
+        public bool CanOpen => movement != null && movement.isActiveAndEnabled && movement.canMove && !movement.CombatActionLocked &&
             !movement.IsDashing && !movement.IsClimbing && !movement.IsParrying && !movement.IsHealing &&
             (attack == null || !attack.IsAttacking) && !GameInput.Blocked && !GameMenu.OverlayOpen && Time.timeScale > 0f;
         private void Update()
@@ -361,8 +361,8 @@ namespace OneLastTime.UI
             var label = Label(image.transform, "Label", value, 20, 8, 0, width - 16, height);
             label.color = simple ? new Color32(255, 246, 223, 255) : Red;
             label.enableAutoSizing = true;
-            label.fontSizeMin = 15;
-            label.fontSizeMax = 20;
+            label.fontSizeMin = MenuKit.UsesPressStart ? 9 : 15;
+            label.fontSizeMax = MenuKit.UsesPressStart ? 13 : 20;
             label.enableWordWrapping = false;
             return button;
         }
@@ -608,7 +608,7 @@ namespace OneLastTime.UI
             button.colors = colors;
             var text = button.GetComponentInChildren<TextMeshProUGUI>();
             text.fontStyle = FontStyles.Bold;
-            text.fontSizeMax = 22;
+            text.fontSizeMax = MenuKit.UsesPressStart ? 14 : 22;
             text.characterSpacing = 0.5f;
             var light = MenuKit.NewImage(button.transform, "TopLight", null, new Color(1f, 1f, 1f, 0.16f));
             Place(light.rectTransform, 1, 1, 298, 1);

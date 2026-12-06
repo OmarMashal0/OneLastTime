@@ -14,7 +14,9 @@ namespace OneLastTime.UI
         TMP_FontAsset hudFont;
         Canvas canvas;
         CanvasGroup group;
-        RectTransform healthRow;
+        RectTransform healthRow, dashTrack;
+        Image dashFill;
+        Collider2D playerBody;
         Image hpFill, hpGhost, xpFill, xpShine, healKeyBack, skillsKeyBack, medicineIcon;
         Vector2 healKeyHome, skillsKeyHome;
         static Sprite plateSprite, badgeSprite, shadeSprite;
@@ -40,9 +42,10 @@ namespace OneLastTime.UI
             if (canvas != null) return;
             movement = GetComponent<PlayerMovement>();
             health = GetComponent<PlayerHealth>();
-            hudFont = Resources.Load<TMP_FontAsset>("Fonts/Lato SDF") ?? MenuKit.Font;
+            playerBody = GetComponent<Collider2D>();
+            hudFont = MenuKit.UsesPressStart ? MenuKit.CombatFont : Resources.Load<TMP_FontAsset>("Fonts/Lato SDF") ?? MenuKit.Font;
             // Level 1 and Level 3 own their health displays separately.
-            bool ownHealthBar = health != null && GetComponent<Level3Bamboo.BambooPlayerController>() == null
+            bool ownHealthBar = health != null && GetComponent<VillagePlayerController>() == null && GetComponent<Level3Bamboo.BambooPlayerController>() == null
                 && !gameObject.scene.path.StartsWith("Assets/Level1_Museum/");
 
             canvas = new GameObject("Player HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup)).GetComponent<Canvas>();
@@ -54,6 +57,17 @@ namespace OneLastTime.UI
             scaler.matchWidthOrHeight = 0.5f;
             group = canvas.GetComponent<CanvasGroup>();
             group.blocksRaycasts = false;
+
+            var dashBack = MenuKit.NewImage(canvas.transform, "DashRecharge", null, new Color32(23, 26, 25, 225));
+            dashBack.raycastTarget = false;
+            dashTrack = dashBack.rectTransform;
+            dashTrack.anchorMin = dashTrack.anchorMax = dashTrack.pivot = Vector2.one * 0.5f;
+            dashTrack.sizeDelta = new Vector2(64, 8);
+            dashFill = Bar(dashTrack, "Fill", new Color32(189, 205, 189, 255));
+            dashFill.raycastTarget = false;
+            dashFill.rectTransform.offsetMin = new Vector2(2, 2);
+            dashFill.rectTransform.offsetMax = new Vector2(-2, -2);
+            dashTrack.gameObject.SetActive(false);
 
             var panel = MenuKit.NewRect("Panel", canvas.transform);
             panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.zero;
@@ -76,8 +90,8 @@ namespace OneLastTime.UI
             gourdText = MenuKit.NewText(content, "Amount", "", 25, Ivory, TextAlignmentOptions.MidlineLeft);
             Place(gourdText.rectTransform, 68, 57, 46, 28);
             gourdText.enableAutoSizing = true;
-            gourdText.fontSizeMin = 16;
-            gourdText.fontSizeMax = 25;
+            gourdText.fontSizeMin = MenuKit.UsesPressStart ? 10 : 16;
+            gourdText.fontSizeMax = MenuKit.UsesPressStart ? 16 : 25;
             healKey = Keycap(content, "HealKey", 120, 72, 21, 20, out healKeyBack);
             healKeyHome = healKeyBack.rectTransform.anchoredPosition;
             Badge(content, "LevelBadge", 12, 5, 44, new Color32(109, 122, 113, 255));
@@ -201,8 +215,8 @@ namespace OneLastTime.UI
             var label = MenuKit.NewText(back.transform, "Key", "", 15, Ivory);
             MenuKit.Stretch(label.rectTransform);
             label.enableAutoSizing = true;
-            label.fontSizeMin = 12;
-            label.fontSizeMax = 15;
+            label.fontSizeMin = MenuKit.UsesPressStart ? 7 : 12;
+            label.fontSizeMax = MenuKit.UsesPressStart ? 10 : 15;
             return label;
         }
 
@@ -279,6 +293,18 @@ namespace OneLastTime.UI
         void LateUpdate()
         {
             if (canvas == null) return;
+            bool recharging = movement != null && movement.isActiveAndEnabled && movement.DashRecharging && !GameInput.Blocked;
+            dashTrack.gameObject.SetActive(recharging);
+            if (recharging && Camera.main != null)
+            {
+                Vector3 head = playerBody != null ? new Vector3(playerBody.bounds.center.x, playerBody.bounds.max.y, transform.position.z) : transform.position;
+                Vector3 screen = Camera.main.WorldToScreenPoint(head);
+                Vector2 local;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)canvas.transform, screen, null, out local);
+                dashTrack.anchoredPosition = local + Vector2.up * 24;
+                dashFill.fillAmount = movement.DashRecharge;
+                if (screen.z <= 0) dashTrack.gameObject.SetActive(false);
+            }
             pickupReveal = Mathf.Max(0, pickupReveal - GameMenu.GameplayDeltaTime);
             bool show = !GameInput.Blocked && movement != null && (movement.canMove || pickupReveal > 0);
             group.alpha = Mathf.MoveTowards(group.alpha, show ? 1f : 0f, Time.unscaledDeltaTime * 5f);

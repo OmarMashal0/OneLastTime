@@ -85,7 +85,7 @@ namespace OneLastTime
         public static float SpeedMultiplier => 1f + SkillBonus(Skill.Speed, Rank(Skill.Speed)) / 100f;
         public static float AttackSpeedMultiplier => 1f + SkillBonus(Skill.AttackSpeed, Rank(Skill.AttackSpeed)) / 100f;
         public static int HealthBonus => SkillBonus(Skill.Health, Rank(Skill.Health));
-        public static int SwordDamage(int basic) => basic + SkillBonus(Skill.Damage, Rank(Skill.Damage));
+        public static int SwordDamage(int basic) => basic * 10 + SkillBonus(Skill.Damage, Rank(Skill.Damage));
         public static int IncomingDamage(int basic) => basic <= 0 ? 0 : Mathf.Max(1, Mathf.CeilToInt(basic * (1f - SkillBonus(Skill.Armor, Rank(Skill.Armor)) / 100f)));
         public static bool HasDoubleJump => Rank(Skill.DoubleJump) > 0;
         public static int SpentSkillPoints

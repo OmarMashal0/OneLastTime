@@ -74,13 +74,18 @@ namespace Level3Bamboo
         [Header("Vitals")]
         public int maxHealth = 100;
         private int baseMaxHealth;
+        private OneLastTime.Player.PlayerAttack sharedAttack;
         private void ApplyUpgrades()
         {
             int oldMax = maxHealth;
             maxHealth = baseMaxHealth + OneLastTime.PlayerProgression.HealthBonus;
             if (!IsDead) Health = Mathf.Clamp(Health + maxHealth - oldMax, 1, maxHealth);
         }
-        private void OnDestroy() => OneLastTime.PlayerProgression.Changed -= ApplyUpgrades;
+        private void OnDestroy()
+        {
+            OneLastTime.PlayerProgression.Changed -= ApplyUpgrades;
+            if (sharedAttack != null) sharedAttack.SwordStruck -= SendStrike;
+        }
         public int maxSanity = 100;
 
         public int Health { get; private set; }
@@ -93,6 +98,7 @@ namespace Level3Bamboo
         // Ryu faces left by flipping his transform (team PlayerMovement), not SpriteRenderer.flipX.
         public bool FacingLeft => transform.lossyScale.x < 0f;
         public float Facing => FacingLeft ? -1f : 1f;
+        public int SwordDamage => OneLastTime.PlayerProgression.SwordDamage(sharedAttack != null ? sharedAttack.BaseAttackDamage : 1);
         // Number of the latest swing (0, 1, 2...). Read by the project's shared editor test tool.
         public int LastAttackIndex { get; private set; } = -1;
 
@@ -149,6 +155,8 @@ namespace Level3Bamboo
         // Start is called before the first frame update
         void Start()
         {
+            sharedAttack = GetComponent<OneLastTime.Player.PlayerAttack>();
+            if (sharedAttack != null) { sharedAttack.UnlockAttacks(); sharedAttack.SwordStruck += SendStrike; }
             feetOffset = Mathf.Max(0f, transform.position.y - body.bounds.min.y);
             spawnFeetPosition = transform.position + Vector3.down * feetOffset;
             UpdateGroundCheck();
@@ -183,12 +191,13 @@ namespace Level3Bamboo
             }
 
             UpdateGroundCheck();
-            UpdateAttack();
+            if (sharedAttack != null) IsAttacking = sharedAttack.IsAttacking;
+            else UpdateAttack();
             // Shared PlayerMovement owns jump, landing and footstep sounds.
 
             bool attackPressed = testAttackQueued || OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Attack);
             testAttackQueued = false;
-            if (attackPressed && !IsAttacking && !ControlsLocked && !movement.IsDashing && !movement.IsParrying && !movement.IsHealing)
+            if (sharedAttack == null && attackPressed && !IsAttacking && !ControlsLocked && !movement.IsDashing && !movement.IsParrying && !movement.IsHealing)
                 StartAttack();
 
             UpdateMovementLock();
@@ -238,7 +247,7 @@ namespace Level3Bamboo
 
             if (!IsDead)
             {
-                if (IsAttacking)
+                if (sharedAttack == null && IsAttacking)
                     ShowFrame(currentSwing, attackClock / attackFrameSeconds);
                 else if (Time.time < hurtPoseUntil)
                 {
@@ -420,6 +429,7 @@ namespace Level3Bamboo
                 return;
 
             IsDead = true;
+            if (sharedAttack != null) sharedAttack.CancelAttack();
             OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Death);
             ShowDamageTaken(Health);
             Health = 0;

@@ -175,6 +175,7 @@ namespace OneLastTime.UI
             var titleFont = HasUsableAtlas(speakerFont) ? speakerFont
                 : subtitleText != null && HasUsableAtlas(subtitleText.font) ? subtitleText.font : fallbackFont;
             var bodyFont = HasUsableAtlas(dialogueFont) ? dialogueFont : fallbackFont;
+            if (MenuKit.UsesPressStart) { titleFont = MenuKit.CombatFont; bodyFont = MenuKit.CombatFont; }
             illustratedTitleFont = titleFont;
             illustratedBodyFont = bodyFont;
             var ink = new Color32(49, 33, 31, 255);
@@ -244,8 +245,8 @@ namespace OneLastTime.UI
         private static void StyleLine(TextMeshProUGUI line)
         {
             line.enableAutoSizing = true;
-            line.fontSizeMin = 22f;
-            line.fontSizeMax = 33f;
+            line.fontSizeMin = MenuKit.UsesPressStart ? 14f : 22f;
+            line.fontSizeMax = MenuKit.UsesPressStart ? 22f : 33f;
             line.alignment = TextAlignmentOptions.Left;
             line.useMaxVisibleDescender = false;
         }
@@ -277,7 +278,8 @@ namespace OneLastTime.UI
         {
             var text = CreateRect(label, parent, low, high, insetLow, insetHigh).gameObject.AddComponent<TextMeshProUGUI>();
             text.font = font;
-            text.fontSize = size;
+            text.fontSize = MenuKit.UsesPressStart ? size * 0.65f : size;
+            if (MenuKit.UsesPressStart) { text.enableAutoSizing = true; text.fontSizeMin = Mathf.Min(10, size * 0.65f); text.fontSizeMax = size * 0.65f; }
             text.color = tint;
             text.alignment = TextAlignmentOptions.MidlineLeft;
             text.raycastTarget = false;
@@ -737,11 +739,11 @@ namespace OneLastTime.UI
                     illustratedName.text = name;
                     bool usePixelFont = isRyu && HasUsableAtlas(pressStartFont);
                     illustratedName.font = usePixelFont ? pressStartFont : illustratedTitleFont;
-                    illustratedName.fontSize = 30f;
+                    illustratedName.fontSize = MenuKit.UsesPressStart ? 20f : 30f;
                     illustratedName.characterSpacing = usePixelFont ? 0f : 5f;
                     illustratedLine.font = usePixelFont ? pressStartFont : illustratedBodyFont;
-                    illustratedLine.fontSizeMin = 20f;
-                    illustratedLine.fontSizeMax = 30f;
+                    illustratedLine.fontSizeMin = MenuKit.UsesPressStart ? 13f : 20f;
+                    illustratedLine.fontSizeMax = MenuKit.UsesPressStart ? 20f : 30f;
                 }
             }
             if (plainCard != null)

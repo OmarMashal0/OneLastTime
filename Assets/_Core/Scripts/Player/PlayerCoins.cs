@@ -94,8 +94,8 @@ namespace OneLastTime.Player
                 label.fontStyle = FontStyles.Normal;
             }
             countLabel.enableAutoSizing = true;
-            countLabel.fontSizeMin = 21;
-            countLabel.fontSizeMax = 32;
+            countLabel.fontSizeMin = MenuKit.UsesPressStart ? 12 : 21;
+            countLabel.fontSizeMax = MenuKit.UsesPressStart ? 21 : 32;
             displayedCount = Count;
         }
 

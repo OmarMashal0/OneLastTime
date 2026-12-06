@@ -7,6 +7,6 @@ public sealed class FallZone : MonoBehaviour
         Rigidbody2D body = other.attachedRigidbody;
         if (body == null || body.position.y >= transform.position.y) return;
         if (body.TryGetComponent(out VillagePlayerController player) && player.isActiveAndEnabled)
-            player.Respawn();
+            player.GetComponent<OneLastTime.Player.PlayerHealth>().TakeFatalHit(body.position);
     }
 }

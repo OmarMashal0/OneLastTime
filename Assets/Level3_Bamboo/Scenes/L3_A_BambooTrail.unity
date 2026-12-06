@@ -495,7 +495,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -423185654995888848, guid: bee6f66db83b71f49b3e584faf016802, type: 2}
+  - {fileID: 2100000, guid: 05351fc7185b91e4f9c0591bf5a36484, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -17415,10 +17415,6 @@ PrefabInstance:
       propertyPath: m_LocalPosition.y
       value: -5.1
       objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952824, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: m_Controller
-      value: 
-      objectReference: {fileID: 9100000, guid: 8d9b44fadae64997a29561469235b8bb, type: 2}
     - target: {fileID: 7475819811607952829, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
       propertyPath: m_Sprite
       value: 
@@ -17428,19 +17424,23 @@ PrefabInstance:
       value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: dashSpeed
-      value: 12.6
-      objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
       propertyPath: moveSpeed
-      value: 5.5
+      value: 4.5
       objectReference: {fileID: 0}
     - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
       propertyPath: jumpVelocity
-      value: 11.5
+      value: 10.253048
+      objectReference: {fileID: 0}
+    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
+      propertyPath: wallJumpForce.y
+      value: 10.253048
       objectReference: {fileID: 0}
     - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
       propertyPath: whatIsGround.m_Bits
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7475819811607952832, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
+      propertyPath: attacksUnlocked
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7475819812304172865, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
@@ -25217,7 +25217,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -423185654995888848, guid: bee6f66db83b71f49b3e584faf016802, type: 2}
+  - {fileID: 2100000, guid: 05351fc7185b91e4f9c0591bf5a36484, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -65448,6 +65448,10 @@ PrefabInstance:
       value: 0.86
       objectReference: {fileID: 0}
     - target: {fileID: 5384417278225074696, guid: b5a926e28f71a2c4d8a65ec63b18d43d, type: 3}
+      propertyPath: katanaDamage
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5384417278225074696, guid: b5a926e28f71a2c4d8a65ec63b18d43d, type: 3}
       propertyPath: contactDamage
       value: 18
       objectReference: {fileID: 0}
@@ -67426,7 +67430,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -423185654995888848, guid: bee6f66db83b71f49b3e584faf016802, type: 2}
+  - {fileID: 2100000, guid: 05351fc7185b91e4f9c0591bf5a36484, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

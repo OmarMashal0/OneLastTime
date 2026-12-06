@@ -9,6 +9,7 @@ namespace OneLastTime.Player
     public sealed class PlayerParry : MonoBehaviour
     {
         [SerializeField] private Texture2D defendSheet;
+        [SerializeField] private TMPro.TMP_FontAsset feedbackFont;
         [SerializeField] private float perfectWindow = 0.1f;
         [SerializeField] private float regularWindow = 0.28f;
         [SerializeField] private float recoveryTime = 0.22f;
@@ -64,7 +65,7 @@ namespace OneLastTime.Player
                     Time.time - pressedAt >= regularWindow + recoveryTime) Cancel();
                 return;
             }
-            if (frames == null || Time.timeScale <= 0f || !movement.canMove || movement.CombatActionLocked ||
+            if (frames == null || Time.timeScale <= 0f || !movement.isActiveAndEnabled || !movement.canMove || movement.CombatActionLocked ||
                 movement.IsClimbing || movement.IsDashing || movement.IsHealing ||
                 (!KatanaAvailable && (attack == null || !attack.AttacksUnlocked)) ||
                 (attack != null && attack.IsAttacking) || !GameInput.Down(GameInput.Action.Parry)) return;
@@ -110,7 +111,7 @@ namespace OneLastTime.Player
             if (perfect) OneLastTime.Effects.ActionFeedback.SlowMotion(perfectSlowSeconds, perfectSlowScale);
             else OneLastTime.Effects.ActionFeedback.HitStop(0.04f);
             OneLastTime.Effects.ActionFeedback.Popup(transform.position + Vector3.up * 0.9f,
-                perfect ? "PERFECT" : "PARRY", color);
+                perfect ? "PERFECT" : "PARRY", color, feedbackFont);
             impactFrame = Mathf.Clamp((int)(elapsed / (regularWindow + recoveryTime) * frames.Length), 0, frames.Length - 1);
             holdPoseUntil = Time.time + (perfect ? 0.055f : 0.025f);
             var camera = FindObjectOfType<OneLastTime.Systems.CameraFollow>();
@@ -152,12 +153,17 @@ namespace OneLastTime.Player
         {
             if (attacker == null || !attacker.gameObject.activeInHierarchy) return;
             var forest = attacker.GetComponentInParent<Level3Bamboo.ForestEnemy>();
-            var body = attacker.GetComponent<Collider2D>();
+            var guard = attacker.GetComponentInParent<EnemyCombat>();
+            var ghost = attacker.GetComponentInParent<FakeEnemy>();
+            var reina = attacker.GetComponentInParent<Reina>();
+            var body = guard != null ? guard.CounterHurtbox : ghost != null ? ghost.CounterHurtbox :
+                reina != null ? reina.CounterHurtbox : attacker.GetComponent<Collider2D>();
             Vector3 point = forest != null && forest.damageCollider != null ?
                 (Vector3)forest.damageCollider.ClosestPoint(transform.position) :
                 body != null ? (Vector3)body.ClosestPoint(transform.position) : attacker.transform.position;
             // Riposte only the attacker in sword reach; do not damage a distant shooter.
-            if (Vector2.Distance(transform.position, point) > 2.3f) return;
+            float reach = guard != null ? guard.CounterReach : ghost != null ? ghost.CounterReach : reina != null ? reina.CounterReach : 2.3f;
+            if (Vector2.Distance(transform.position, point) > Mathf.Max(2.3f, reach)) return;
             // Multiply the upgraded regular hit once; whole-number health rounds fractions up.
             int regularDamage = PlayerProgression.SwordDamage(forest != null ? forest.katanaDamage : 1);
             int damage = Mathf.CeilToInt(regularDamage * 2.5f);
@@ -168,10 +174,21 @@ namespace OneLastTime.Player
             }
             else
             {
+                var village = attacker.GetComponentInParent<VillageEnemy>();
+                var temple = attacker.GetComponentInParent<ILevel4Damageable>();
+                if (village != null || temple != null)
+                {
+                    if (village != null) village.TakeDamage(damage);
+                    else temple.TakeDamage(new DamageInfo { amount = damage, attackID = DamageInfo.NewAttackID(), sourcePosition = transform.position, attacker = this });
+                    OneLastTime.Effects.ActionFeedback.DamageNumber(point, damage, critical: true);
+                    OneLastTime.Effects.ActionFeedback.SwordHit(point, true);
+                    OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordHit, 0.8f);
+                    return;
+                }
                 var enemy = attacker.GetComponentInParent<IDamageable>();
                 if (enemy == null || enemy.IsDead) return;
-                var guard = attacker.GetComponentInParent<OneLastTime.Enemies.MuseumGuard>();
-                if (guard != null) guard.TakeCriticalDamage(damage);
+                var museumGuard = attacker.GetComponentInParent<OneLastTime.Enemies.MuseumGuard>();
+                if (museumGuard != null) museumGuard.TakeCriticalDamage(damage);
                 else enemy.TakeDamage(damage);
             }
             OneLastTime.Effects.ActionFeedback.SwordHit(point, true);

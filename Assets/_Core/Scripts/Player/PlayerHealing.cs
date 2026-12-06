@@ -62,7 +62,7 @@ namespace OneLastTime.Player
             UpdateHealthNotice();
             if (OneLastTime.UI.GameMenu.IsPaused) return;
             bool healPressed = GameInput.Down(GameInput.Action.Heal);
-            if (!IsHealing && healPressed && movement.canMove && !movement.CombatActionLocked &&
+            if (!IsHealing && healPressed && movement.isActiveAndEnabled && movement.canMove && !movement.CombatActionLocked &&
                 !movement.IsDashing && !movement.IsParrying && !movement.IsClimbing &&
                 (Count <= 0 || !NeedsHealing))
             {
@@ -98,7 +98,7 @@ namespace OneLastTime.Player
                 }
                 return;
             }
-            if (frames == null || Count <= 0 || !NeedsHealing || !movement.canMove ||
+            if (frames == null || Count <= 0 || !NeedsHealing || !movement.isActiveAndEnabled || !movement.canMove ||
                 movement.CombatActionLocked || movement.IsDashing || movement.IsParrying ||
                 movement.IsClimbing || !movement.IsGrounded || GameInput.Blocked || Time.timeScale <= 0f ||
                 (attack != null && attack.IsAttacking) || !healPressed) return;
@@ -156,8 +156,8 @@ namespace OneLastTime.Player
                 message.rectTransform.offsetMax = new Vector2(-28, -8);
                 message.enableWordWrapping = false;
                 message.enableAutoSizing = true;
-                message.fontSizeMin = 24;
-                message.fontSizeMax = 32;
+                message.fontSizeMin = MenuKit.UsesPressStart ? 14 : 24;
+                message.fontSizeMax = MenuKit.UsesPressStart ? 21 : 32;
             }
             // Refresh the same banner instead of stacking notices when H is pressed repeatedly.
             bool alreadyVisible = noticeRemaining > 0f;

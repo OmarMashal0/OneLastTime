@@ -75,7 +75,7 @@ namespace OneLastTime.Enemies
         private Transform playerTransform;
 
         [Header("Health & Damage")]
-        private int currentHealth = 3;
+        private int currentHealth = 30;
         private bool isDead = false;
 
         public bool IsDead => isDead;

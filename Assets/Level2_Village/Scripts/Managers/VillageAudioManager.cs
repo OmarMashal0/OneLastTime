@@ -14,7 +14,15 @@ public sealed class VillageAudioManager : MonoBehaviour
             return;
         }
         Instance = this;
+        RefreshMusicMute();
         DontDestroyOnLoad(gameObject);
+    }
+
+    public void StopMusic() { if (music != null) music.Stop(); }
+
+    public void RefreshMusicMute()
+    {
+        if (music != null) music.mute = !OneLastTime.UI.GameMenu.MusicOn;
     }
 
     public void PlayEffect(AudioClip clip) => effects.PlayOneShot(clip);
@@ -23,6 +31,7 @@ public sealed class VillageAudioManager : MonoBehaviour
     {
         music.clip = clip;
         music.volume = volume;
+        RefreshMusicMute();
         music.Play();
         return music;
     }

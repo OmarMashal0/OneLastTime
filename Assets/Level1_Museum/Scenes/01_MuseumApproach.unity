@@ -1277,30 +1277,6 @@ PrefabInstance:
       value: 1656736781
       objectReference: {fileID: 0}
     - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: moveSpeed
-      value: 9
-      objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: coyoteTime
-      value: 0.15
-      objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: jumpVelocity
-      value: 14.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: fallMultiplier
-      value: 2.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: jumpBufferTime
-      value: 0.2
-      objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: lowJumpMultiplier
-      value: 2.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
       propertyPath: whatIsWall.m_Bits
       value: 64
       objectReference: {fileID: 0}
@@ -4723,8 +4699,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: Level 1 | The Return of The Greatest Samurai
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: bee6f66db83b71f49b3e584faf016802, type: 2}
-  m_sharedMaterial: {fileID: -423185654995888848, guid: bee6f66db83b71f49b3e584faf016802, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 4e4ebab87fb28b8468b7eca119191546, type: 2}
+  m_sharedMaterial: {fileID: 356173353151138117, guid: 4e4ebab87fb28b8468b7eca119191546, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -4748,12 +4724,12 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 34
+  m_fontSize: 22.099998
   m_fontSizeBase: 34
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 72
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 8
+  m_fontSizeMax: 22.099998
   m_fontStyle: 0
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
@@ -4784,7 +4760,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_margin: {x: 4, y: 2, z: 4, w: 2}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -5057,57 +5033,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   holdDeadPoseDuration: 0.8
---- !u!114 &1013320162
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1013320152}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b92365cf01ef4d75cca31c061ca09002, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  attacksUnlocked: 0
-  attack1Frames:
-  - {fileID: 1000548794, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000108389, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000280419, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000003475, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000008720, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000574030, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000375988, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  attack2Frames:
-  - {fileID: 1000152911, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000716791, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000163005, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000336221, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000405180, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000262367, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000870408, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  attack3Frames:
-  - {fileID: 1000793188, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  - {fileID: 1000381932, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  - {fileID: 1000867963, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  - {fileID: 1000270054, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  - {fileID: 1000811827, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  - {fileID: 1000421224, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  airAttackFrames:
-  - {fileID: 1000136805, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  - {fileID: 1000100981, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  - {fileID: 1000883560, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  - {fileID: 1000526056, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  - {fileID: 1000810371, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  - {fileID: 1000717478, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  wallCuts: {fileID: 0}
-  frameDuration: 0.065
-  comboResetDuration: 0.45
-  attackOffset: {x: 0.9, y: 0}
-  attackRadius: 1.1
-  enemyLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
 --- !u!1 &1031961064
 GameObject:
   m_ObjectHideFlags: 0
@@ -8903,10 +8828,10 @@ MonoBehaviour:
   - {fileID: 1977700109, guid: c80fc5fbd5e846edac2e6d462ffdde3a, type: 3}
   - {fileID: 1977700110, guid: c80fc5fbd5e846edac2e6d462ffdde3a, type: 3}
   - {fileID: 1977700111, guid: c80fc5fbd5e846edac2e6d462ffdde3a, type: 3}
-  ryuDialogueTypeface: {fileID: 12800000, guid: 427f8ce43f5b43b42be8902f8e4e5cf3, type: 3}
+  ryuDialogueTypeface: {fileID: 12800000, guid: 9ecc2bb9fa67454595c5466a55f4b3d5, type: 3}
   villagerDialogueArtwork: {fileID: 21300000, guid: 0347d9d6600f498f91eb7926140379be, type: 3}
-  dialogueFont: {fileID: 11400000, guid: bee6f66db83b71f49b3e584faf016802, type: 2}
-  speakerFont: {fileID: 11400000, guid: bee6f66db83b71f49b3e584faf016802, type: 2}
+  dialogueFont: {fileID: 11400000, guid: 4e4ebab87fb28b8468b7eca119191546, type: 2}
+  speakerFont: {fileID: 11400000, guid: 4e4ebab87fb28b8468b7eca119191546, type: 2}
   audioSource: {fileID: 2021690571}
   wordAppearClip: {fileID: 8300000, guid: cbeae746ab9bbbb42a2f12184d1440d6, type: 3}
   wordFinalClimaxClip: {fileID: 8300000, guid: 8ecd8ee351b8f3043aad5cd0e38b4bad, type: 3}

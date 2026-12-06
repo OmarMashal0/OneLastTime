@@ -35,14 +35,17 @@ namespace OneLastTime.UI
     public static class MenuKit
     {
         static TMP_FontAsset font;
+        static TMP_FontAsset combatFont;
+        public static TMP_FontAsset CombatFont => combatFont != null ? combatFont : (combatFont = Resources.Load<TMP_FontAsset>("Fonts/PressStart2P-Regular SDF"));
+        public static bool UsesPressStart => UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level1_Museum/") || UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level4_Temple/");
         static TMP_FontAsset forestFont;
         public static TMP_FontAsset Font
         {
             get
             {
-                if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level1_Museum/"))
+                if (UsesPressStart)
                 {
-                    var museumFont = Resources.Load<TMP_FontAsset>("Fonts/Rajdhani SDF");
+                    var museumFont = CombatFont;
                     if (museumFont != null) return museumFont;
                 }
                 if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level3_Bamboo/"))
@@ -118,6 +121,7 @@ namespace OneLastTime.UI
             if (Font != null) t.font = Font;
             t.text = text;
             t.fontSize = size;
+            if (UsesPressStart) { t.enableAutoSizing = true; t.fontSize = size * 0.65f; t.fontSizeMin = Mathf.Min(8f, size * 0.65f); t.fontSizeMax = size * 0.65f; t.margin = new Vector4(2, 1, 2, 1); }
             t.color = color;
             t.alignment = align;
             t.raycastTarget = false;

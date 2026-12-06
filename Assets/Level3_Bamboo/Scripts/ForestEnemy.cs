@@ -30,7 +30,7 @@ namespace Level3Bamboo
         private int nextHitSound;
         public AudioClip hurtSound;     // when the katana hits
         public AudioClip deathSound;    // when health reaches 0
-        public int katanaDamage = 10;
+        public int katanaDamage = 1;
         public float moveSpeed = 2.25f;
         public float attackSpeed = 8f;
         public float detectionRange = 9f;
@@ -303,7 +303,7 @@ namespace Level3Bamboo
             if (offset.x * facing < -0.12f || Mathf.Abs(offset.x) > 1.22f || Mathf.Abs(offset.y) > 0.83f || Blocked(origin, target))
                 return;
 
-            ApplyDamage(OneLastTime.PlayerProgression.SwordDamage(katanaDamage), target);
+            ApplyDamage(player.SwordDamage, target);
             OneLastTime.Effects.ActionFeedback.SwordHit(target, Health == 0);
         }
 

@@ -31,7 +31,7 @@ public sealed class LevelManager : MonoBehaviour
         if (returningFromNoticeboard && noticeboardCheckpoint != null)
         {
             returningFromNoticeboard = false;
-            Collider2D hitbox = player.GetComponent<BoxCollider2D>();
+            Collider2D hitbox = player.GetComponent<Collider2D>();
             ActivateCheckpoint(noticeboardCheckpoint, player.position.y - hitbox.bounds.min.y);
         }
         if (currentCheckpoint != null)
