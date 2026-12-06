@@ -12,6 +12,9 @@ namespace Level5Hideout.Enemies
         public KeyCode katanaSlashKey = KeyCode.K;
         public YamiShield shield;
         public Sprite shurikenSprite;
+        [SerializeField] private AudioClip explosionSound;
+        [SerializeField] private GameObject explosionEffect;
+        [SerializeField, Min(0.1f)] private float explosionScale = 1.65f;
         public SpriteRenderer[] floorPickups;
         public SpriteRenderer[] floorGlows;
         public TMP_Text prompt;
@@ -110,20 +113,67 @@ namespace Level5Hideout.Enemies
             glow.sortingOrder = bomb.sortingOrder - 1;
             glow.enabled = true;
 
-            for (float time = 0f; time < throwSeconds && !player.IsDead; time += Time.deltaTime)
+            Vector2 previous = start;
+            for (float time = 0f; !player.IsDead; time += Time.deltaTime)
             {
-                float progress = time / throwSeconds;
+                float progress = Mathf.Clamp01(time / Mathf.Max(0.01f, throwSeconds));
                 Vector2 position = start + new Vector2(facing * throwDistance * progress, Mathf.Sin(progress * Mathf.PI) * 0.95f);
                 bomb.transform.position = position;
                 bomb.transform.rotation = Quaternion.Euler(0f, 0f, -facing * progress * 280f);
-                if (shield.TryBombHit(position))
+                if (TryHitAlongFlight(previous, position, out Vector2 impact))
                 {
-                    StartCoroutine(FlashAtImpact(position));
+                    Detonate(impact, true);
                     break;
                 }
+                if (progress >= 1f)
+                {
+                    Detonate(position, false);
+                    break;
+                }
+                previous = position;
                 yield return null;
             }
             Destroy(bomb.gameObject);
+        }
+
+        private void Detonate(Vector2 position, bool hitShield)
+        {
+            if (explosionSound && shield.sound)
+                shield.sound.PlayOneShot(explosionSound, 0.65f);
+
+            if (hitShield)
+                StartCoroutine(FlashAtImpact(position));
+
+            if (!explosionEffect)
+                return;
+
+            GameObject burst = Instantiate(explosionEffect, position, Quaternion.identity);
+            burst.transform.localScale *= explosionScale;
+            float lifetime = 0f;
+            foreach (var particles in burst.GetComponentsInChildren<ParticleSystem>())
+            {
+                var renderer = particles.GetComponent<ParticleSystemRenderer>();
+                renderer.sortingLayerID = floorPickups[0].sortingLayerID;
+                renderer.sortingOrder += 20;
+                var main = particles.main;
+                main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                lifetime = Mathf.Max(lifetime, main.duration + main.startDelay.constantMax + main.startLifetime.constantMax);
+            }
+            Destroy(burst, lifetime + 0.1f);
+        }
+
+        private bool TryHitAlongFlight(Vector2 from, Vector2 to, out Vector2 impact)
+        {
+            int samples = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(from, to) / 0.15f));
+            for (int i = 1; i <= samples; i++)
+            {
+                impact = Vector2.Lerp(from, to, (float)i / samples);
+                if (shield.TryBombHit(impact))
+                    return true;
+            }
+
+            impact = to;
+            return false;
         }
 
         private IEnumerator FlashAtImpact(Vector2 position)
@@ -134,12 +184,12 @@ namespace Level5Hideout.Enemies
             flash.sortingLayerID = floorPickups[0].sortingLayerID;
             flash.sortingOrder = 17;
             flash.transform.position = position;
-            float scale = 0.65f / flash.sprite.bounds.size.x;
-            for (float time = 0f; time < 0.2f; time += Time.deltaTime)
+            float scale = 0.95f / flash.sprite.bounds.size.x;
+            for (float time = 0f; time < 0.28f; time += Time.deltaTime)
             {
-                float progress = time / 0.2f;
-                flash.transform.localScale = Vector3.one * scale * (1f + progress);
-                flash.color = new Color(1f, 0.83f, 0.56f, 0.8f * (1f - progress));
+                float progress = time / 0.28f;
+                flash.transform.localScale = Vector3.one * scale * (1f + progress * 1.5f);
+                flash.color = new Color(1f, 0.76f, 0.38f, 1f - progress);
                 yield return null;
             }
             Destroy(flash.gameObject);

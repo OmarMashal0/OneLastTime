@@ -26,6 +26,8 @@ namespace Level5Hideout.Enemies
         public float recovery = 0.42f;
         public float attackCooldown = 0.26f;
         public float hurtTime = 0.17f;
+        [Min(0.1f)] public float pursuitJumpSpeed = 8f;
+        [Min(0.1f)] public float pursuitJumpCooldown = 3.5f;
 
         public override float WindUp => windUp;
         public override float Recovery => recovery;
@@ -43,6 +45,8 @@ namespace Level5Hideout.Enemies
         private bool swordActive;
         private bool hitThisSwing;
         private bool playerDied;
+        private bool pursuitJumping;
+        private float nextPursuitJump;
         private YamiShieldedState shieldedState;
         private YamiHurtState hurtState;
         private YamiDeathState deathState;
@@ -82,6 +86,12 @@ namespace Level5Hideout.Enemies
             if (playerDied)
                 ResetDuel();
 
+            if (useBossRules && !shield.CanTakeBomb && StateMachine.CurrentEnemyState != shieldedState)
+            {
+                pursuitJumping = false;
+                StateMachine.ChangeState(shieldedState);
+            }
+
             StateMachine.CurrentEnemyState.PhysicsUpdate();
         }
 
@@ -92,9 +102,12 @@ namespace Level5Hideout.Enemies
             PlayerHealthRemaining = playerDuelHealth;
             RB.position = spawn;
             RB.velocity = Vector2.zero;
-            RB.constraints = RigidbodyConstraints2D.FreezeRotation | RigidbodyConstraints2D.FreezePositionX;
+            RB.constraints = useBossRules ? RigidbodyConstraints2D.FreezeRotation :
+                RigidbodyConstraints2D.FreezeRotation | RigidbodyConstraints2D.FreezePositionX;
             nextAttack = 0f;
             hurtUntil = 0f;
+            nextPursuitJump = Time.time + 0.65f;
+            pursuitJumping = false;
             playerDied = false;
             CloseHitbox();
             shield.ResetShield();
@@ -103,7 +116,7 @@ namespace Level5Hideout.Enemies
 
         internal void CheckShield()
         {
-            if (!shield.IsBroken || useBossRules)
+            if (useBossRules ? !shield.CanTakeBomb : !shield.IsBroken)
                 return;
             RB.constraints = RigidbodyConstraints2D.FreezeRotation;
             nextAttack = Time.time + attackCooldown;
@@ -124,10 +137,14 @@ namespace Level5Hideout.Enemies
                 return;
             }
 
+            var bounds = bodyCollider.bounds;
+            Vector2 offset = playerCollider.bounds.center - bounds.center;
+            float gap = Mathf.Abs(offset.x);
+            if (useBossRules && UpdatePursuitJump(bounds, offset, gap))
+                return;
+
             FacePlayer();
-            float gap = Mathf.Abs(playerCollider.bounds.center.x - bodyCollider.bounds.center.x);
-            bool playerInReach = gap <= attackRange &&
-                Mathf.Abs(playerCollider.bounds.center.y - bodyCollider.bounds.center.y) < 1.4f;
+            bool playerInReach = gap <= attackRange && Mathf.Abs(offset.y) < 1.4f;
             if (playerInReach && Time.time >= nextAttack)
             {
                 StateMachine.ChangeState(AttackState);
@@ -135,13 +152,46 @@ namespace Level5Hideout.Enemies
             }
 
             float direction = IsFacingRight ? 1f : -1f;
-            var bounds = bodyCollider.bounds;
             var frontFoot = new Vector2(bounds.center.x + direction * (bounds.extents.x + 0.18f), bounds.min.y + 0.3f);
             bool hasGroundAhead = Physics2D.Raycast(frontFoot, Vector2.down, 0.7f, ground);
-            float speed = !hasGroundAhead || gap <= attackRange ? 0f :
-                direction * Mathf.Min(moveSpeed, (gap - attackRange) / Time.fixedDeltaTime);
+            float pursuitSpeed = useBossRules && gap < 4f ? moveSpeed * 0.55f : moveSpeed;
+            float stoppingRange = useBossRules ? attackRange - 0.12f : attackRange;
+            float speed = !hasGroundAhead || gap <= stoppingRange ? 0f :
+                direction * Mathf.Min(pursuitSpeed, (gap - stoppingRange) / Time.fixedDeltaTime);
             MoveEnemy(new Vector2(speed, RB.velocity.y));
             animator.SetBool("Moving", speed != 0f);
+        }
+
+        private bool UpdatePursuitJump(Bounds bounds, Vector2 offset, float gap)
+        {
+            bool onGround = RB.velocity.y <= 0.05f &&
+                Physics2D.Raycast(new Vector2(bounds.center.x, bounds.min.y + 0.15f), Vector2.down, 0.32f, ground);
+            if (pursuitJumping)
+            {
+                if (!onGround)
+                    return true;
+
+                pursuitJumping = false;
+                PlayIdlePose();
+            }
+
+            bool canCloseGap = gap >= 5f && gap <= 9f && offset.y > -0.6f;
+            bool playerAbove = gap <= 7f && offset.y > 1.4f;
+            if (!onGround || Time.time < nextPursuitJump || (!canCloseGap && !playerAbove))
+                return false;
+
+            FacePlayer();
+            float speed = Mathf.Sign(offset.x) * Mathf.Min(moveSpeed * 0.8f, Mathf.Max(0f, gap - attackRange) * 1.55f);
+            if (!Physics2D.Raycast(new Vector2(bounds.center.x + speed * 0.55f, bounds.min.y + 0.2f),
+                    Vector2.down, 0.55f, ground))
+                return false;
+
+            pursuitJumping = true;
+            nextPursuitJump = Time.time + pursuitJumpCooldown;
+            animator.SetBool("Moving", false);
+            animator.Play("Jump", 0, 0f);
+            MoveEnemy(new Vector2(speed, pursuitJumpSpeed));
+            return true;
         }
 
         private float DistanceToPlayer()
@@ -195,6 +245,16 @@ namespace Level5Hideout.Enemies
         public override void ReleaseAttack()
         {
             animator.speed = 1f;
+            if (useBossRules)
+            {
+                float direction = IsFacingRight ? 1f : -1f;
+                Bounds body = bodyCollider.bounds;
+                Bounds target = playerCollider.bounds;
+                float clearance = (target.center.x - body.center.x) * direction
+                    - body.extents.x - target.extents.x - 0.15f;
+                float speed = Mathf.Min(moveSpeed * 0.55f, Mathf.Max(0f, clearance) / 0.225f);
+                RB.velocity = new Vector2(direction * speed, RB.velocity.y);
+            }
             hitTime = Time.time + 0.10f;
             swordActive = true;
             AudioManager.Play(Sfx.SwordSwing, 0.8f);
@@ -229,6 +289,8 @@ namespace Level5Hideout.Enemies
 
         public override void CloseHitbox()
         {
+            if (swordActive && useBossRules)
+                StopWalking();
             swordActive = false;
         }
 
