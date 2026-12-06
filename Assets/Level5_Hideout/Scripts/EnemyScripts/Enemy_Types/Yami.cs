@@ -7,6 +7,7 @@ namespace Level5Hideout.Enemies
     public class Yami : Enemy, OneLastTime.Combat.IDamageable
     {
         [Header("Scene References")]
+        public UnityEngine.Events.UnityEvent OnDefeated = new UnityEngine.Events.UnityEvent();
         public PlayerHealth player;
         public LayerMask ground;
         public YamiShield shield;
@@ -15,7 +16,7 @@ namespace Level5Hideout.Enemies
         public bool CanReceiveKatanaSlash => useBossRules && shield.IsBroken && !IsDead && !player.IsDead;
 
         [Header("Duel Settings")]
-        public int health = 24;
+        public int health = 240;
         public int playerDuelHealth = 100;
         public int attackDamage = 35;
         public float detectionRange = 18f;
@@ -372,6 +373,7 @@ namespace Level5Hideout.Enemies
             animator.SetTrigger("Die");
             bodyCollider.enabled = false;
             RB.simulated = false;
+            OnDefeated.Invoke();
         }
     }
 }

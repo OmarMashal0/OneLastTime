@@ -6,7 +6,7 @@ public sealed class WellBossEntrance : MonoBehaviour
     private static bool bossDefeated;
     public static bool Defeated => bossDefeated;
 
-    [SerializeField] private BoxCollider2D player;
+    [SerializeField] private Collider2D player;
     private BoxCollider2D well;
     private float standingTime;
 

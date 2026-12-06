@@ -93,12 +93,14 @@ namespace OneLastTime.Editor
             try
             {
                 Application.runInBackground = true;
-                EditorConfigurationCache.Instance.PinStdioForSession();
-                CommandRegistry.Initialize();
-                if (!StdioBridgeHost.IsRunning)
+                // Respect the transport selected in the MCP window; the file bridge does not need stdio.
+                EditorConfigurationCache.Instance.UnpinStdioForSession();
+                if (!SessionState.GetBool("OneLastTime.McpHttpRepair", false))
                 {
-                    StdioBridgeHost.StartAutoConnect();
+                    EditorConfigurationCache.Instance.SetUseHttpTransport(true);
+                    SessionState.SetBool("OneLastTime.McpHttpRepair", true);
                 }
+                CommandRegistry.Initialize();
 
                 var dispatcherType = typeof(StdioBridgeHost).Assembly.GetType("MCPForUnity.Editor.Services.Transport.TransportCommandDispatcher");
                 if (dispatcherType != null)
@@ -122,14 +124,7 @@ namespace OneLastTime.Editor
         {
             if (EditorApplication.isPlaying)
             {
-                if (EditorApplication.isPaused)
-                {
-                    EditorApplication.isPaused = false;
-                }
-                if (Time.timeScale <= 0.01f)
-                {
-                    Time.timeScale = 1f;
-                }
+                // Pump requests without overriding the user's editor pause or the game's time scale.
                 EditorApplication.QueuePlayerLoopUpdate();
             }
 
@@ -651,7 +646,7 @@ namespace OneLastTime.Editor
             }
 
             // 6. Save Prefab and connect scene instance
-            string prefabPath = $"{prefabDir}/Player_Ryu.prefab";
+            string prefabPath = $"{prefabDir}/Ryu.prefab";
             PrefabUtility.SaveAsPrefabAssetAndConnect(playerGo, prefabPath, InteractionMode.AutomatedAction);
 
             EditorSceneManager.MarkSceneDirty(activeScene);

@@ -23,6 +23,23 @@ namespace OneLastTime.UI
         public static float VoiceVolume => PlayerPrefs.GetFloat(VoiceKey, 1f);
         public static bool MusicOn => PlayerPrefs.GetInt(MusicOnKey, 1) == 1;
         public static bool IsPaused => Instance != null && Instance.paused;
+        public static float GameplayDeltaTime => IsPaused ? 0f : Time.unscaledDeltaTime;
+        public static System.Collections.IEnumerator WaitGameplayRealtime(float seconds)
+        {
+            float elapsed = 0f;
+            while (elapsed < seconds)
+            {
+                yield return null;
+                elapsed += GameplayDeltaTime;
+            }
+        }
+        public static void TogglePause()
+        {
+            if (Instance == null || ProgressionMenu.IsOpen || ProgressionMenu.CloseFrame == Time.frameCount ||
+                (SceneFader.Instance != null && SceneFader.Instance.IsTransitioning)) return;
+            if (OverlayOpen) Instance.Back();
+            else if (!Instance.InMainMenuScene) Instance.SetPaused(true);
+        }
         public static bool OverlayOpen => Instance != null && Instance.overlay != null && Instance.overlay.activeSelf;
 
         readonly MenuStyle style = MenuStyle.Scroll;
@@ -39,6 +56,10 @@ namespace OneLastTime.UI
         GameObject overlay, cornerRoot;
         RectTransform mainPage, settingsPage, controlsPage, confirmPage, current;
         Image musicSlash;
+        Button pauseFontButton;
+        int pauseFontIndex;
+        static readonly string[] PauseFontNames = { "Lato", "Cinzel Bold", "IM Fell English SC", "Marcellus", "Bitter Medium", "Rajdhani SemiBold" };
+        static readonly string[] PauseFontPaths = { "Fonts/Lato SDF", "Fonts/Cinzel-Bold SDF", "Fonts/IMFellEnglishSC-Regular SDF", "Fonts/Marcellus SDF", "Fonts/Bitter Medium SDF", "Fonts/Rajdhani SDF" };
         readonly List<SliderInfo> sliders = new List<SliderInfo>();
         readonly Dictionary<GameInput.Action, TextMeshProUGUI> keyTexts = new Dictionary<GameInput.Action, TextMeshProUGUI>();
         readonly Stack<RectTransform> history = new Stack<RectTransform>();
@@ -85,6 +106,7 @@ namespace OneLastTime.UI
 
         void Update()
         {
+            if (ProgressionMenu.IsOpen || ProgressionMenu.CloseFrame == Time.frameCount) return;
             EnsureEventSystem();
             if (rebinding.HasValue)
             {
@@ -96,6 +118,13 @@ namespace OneLastTime.UI
                 if (OverlayOpen) Back();
                 else if (!InMainMenuScene) SetPaused(true);
             }
+        }
+
+        void LateUpdate()
+        {
+            if (!paused) return;
+            Time.timeScale = 0f;
+            GameInput.Blocked = true;
         }
 
         void EnsureEventSystem()
@@ -110,6 +139,7 @@ namespace OneLastTime.UI
         public static void ApplyAudio()
         {
             AudioListener.volume = MasterVolume;
+            if (VillageAudioManager.Instance != null) VillageAudioManager.Instance.RefreshMusicMute();
             if (Systems.AudioManager.Instance != null) Systems.AudioManager.Instance.RefreshMusicVolume();
         }
 
@@ -148,7 +178,7 @@ namespace OneLastTime.UI
             GameInput.Blocked = paused;
             if (paused)
             {
-                timeScaleBeforePause = Time.timeScale > 0f ? Time.timeScale : 1f;
+                timeScaleBeforePause = Effects.ActionFeedback.UnpausedTimeScale > 0f ? Effects.ActionFeedback.UnpausedTimeScale : 1f;
                 Time.timeScale = 0f;
                 AudioListener.pause = true;
                 history.Clear();
@@ -158,7 +188,7 @@ namespace OneLastTime.UI
             }
             else
             {
-                Time.timeScale = timeScaleBeforePause;
+                Time.timeScale = Effects.ActionFeedback.ResumeTimeScale(timeScaleBeforePause);
                 AudioListener.pause = false;
                 overlay.SetActive(false);
             }
@@ -194,6 +224,7 @@ namespace OneLastTime.UI
 
         void Show(RectTransform page)
         {
+            ApplyPauseFont();
             bool underPause = page != mainPage && history.Contains(mainPage);
             foreach (var p in new[] { mainPage, settingsPage, controlsPage, confirmPage })
                 p.gameObject.SetActive(p == page || (p == mainPage && underPause));
@@ -450,8 +481,32 @@ namespace OneLastTime.UI
                 QualitySettings.vSyncCount = v ? 1 : 0;
                 PlayerPrefs.SetInt(VSyncKey, v ? 1 : 0);
             });
+            pauseFontIndex = Mathf.Clamp(PlayerPrefs.GetInt("pause_font", 0), 0, PauseFontNames.Length - 1);
+            pauseFontButton = MenuKit.AddButton(settingsPage, "Pause font: " + PauseFontNames[pauseFontIndex], 26f, 46f, style, () =>
+            {
+                pauseFontIndex = (pauseFontIndex + 1) % PauseFontNames.Length;
+                PlayerPrefs.SetInt(SceneManager.GetActiveScene().path.StartsWith("Assets/Level1_Museum/") ? "pause_font_museum_rajdhani" : "pause_font", pauseFontIndex);
+                PlayerPrefs.Save();
+                ApplyPauseFont();
+            });
             MenuKit.AddButton(settingsPage, "CONTROLS", 30f, 52f, style, () => Open(controlsPage));
             MenuKit.AddButton(settingsPage, "BACK", 30f, 52f, style, Back);
+        }
+
+        void ApplyPauseFont()
+        {
+            if (pauseFontButton == null) return;
+            pauseFontButton.gameObject.SetActive(!InMainMenuScene && !MenuKit.UsesPressStart);
+            pauseFontButton.GetComponentInChildren<TextMeshProUGUI>().text = "Pause font: " + PauseFontNames[pauseFontIndex];
+            bool museum = SceneManager.GetActiveScene().path.StartsWith("Assets/Level1_Museum/");
+            if (museum)
+            {
+                pauseFontIndex = Mathf.Clamp(PlayerPrefs.GetInt("pause_font_museum_rajdhani", 5), 0, PauseFontNames.Length - 1);
+                pauseFontButton.GetComponentInChildren<TextMeshProUGUI>().text = "Pause font: " + PauseFontNames[pauseFontIndex];
+            }
+            var selectedFont = InMainMenuScene || MenuKit.UsesPressStart ? MenuKit.Font : Resources.Load<TMP_FontAsset>(PauseFontPaths[pauseFontIndex]);
+            if (selectedFont == null) return;
+            foreach (var text in overlay.GetComponentsInChildren<TextMeshProUGUI>(true)) text.font = selectedFont;
         }
 
         void BuildControlsPage()
@@ -657,6 +712,7 @@ namespace OneLastTime.UI
         public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) { target = 1.08f; }
         void Update()
         {
+            if (ProgressionMenu.IsOpen || ProgressionMenu.CloseFrame == Time.frameCount) return;
             float s = Mathf.Lerp(transform.localScale.x, target, Time.unscaledDeltaTime * 18f);
             transform.localScale = new Vector3(s, s, 1f);
         }

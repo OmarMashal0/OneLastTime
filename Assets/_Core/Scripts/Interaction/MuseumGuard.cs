@@ -75,7 +75,7 @@ namespace OneLastTime.Enemies
         private Transform playerTransform;
 
         [Header("Health & Damage")]
-        private int currentHealth = 3;
+        private int currentHealth = 30;
         private bool isDead = false;
 
         public bool IsDead => isDead;
@@ -356,11 +356,11 @@ namespace OneLastTime.Enemies
 
             Vector3 shotPosition = transform.position;
             PlayGunshot(soundVolume);
-            yield return new WaitForSecondsRealtime(0.19f);
+            yield return OneLastTime.UI.GameMenu.WaitGameplayRealtime(0.19f);
             PlayGunshot(soundVolume * 0.42f);
-            yield return new WaitForSecondsRealtime(0.25f);
+            yield return OneLastTime.UI.GameMenu.WaitGameplayRealtime(0.25f);
             PlayGunshot(soundVolume * 0.17f);
-            yield return new WaitForSecondsRealtime(gunshotSound.length);
+            yield return OneLastTime.UI.GameMenu.WaitGameplayRealtime(gunshotSound.length);
         }
 
         // 2D so the shot is clearly heard wherever the camera is
@@ -729,11 +729,21 @@ namespace OneLastTime.Enemies
             }
         }
 
-        public void TakeDamage(int damage)
+        public void TakeDamage(int damage) => ApplyDamage(damage, false);
+
+        public void TakeCriticalDamage(int damage) => ApplyDamage(damage, true);
+
+        private void ApplyDamage(int damage, bool critical)
         {
             if (isDead) return;
 
+            int dealt = Mathf.Min(currentHealth, Mathf.Max(0, damage));
             currentHealth -= damage;
+            Vector3 numberPosition = sr != null
+                ? new Vector3(sr.bounds.center.x, sr.bounds.max.y, transform.position.z)
+                : transform.position + Vector3.up;
+            OneLastTime.Effects.ActionFeedback.DamageNumber(numberPosition, dealt,
+                currentHealth <= 0 || damage >= OneLastTime.PlayerProgression.SwordDamage(2), critical);
 
             // wake up if sleeping
             if (isSleeping)
@@ -765,6 +775,7 @@ namespace OneLastTime.Enemies
         void Die()
         {
             isDead = true;
+            OneLastTime.PlayerProgression.AwardXP(20, "guard:" + gameObject.scene.path + ":" + startPos.ToString("F3"));
             if (alertRoutine != null) StopCoroutine(alertRoutine);
             if (swordPickupReaction != null)
             {

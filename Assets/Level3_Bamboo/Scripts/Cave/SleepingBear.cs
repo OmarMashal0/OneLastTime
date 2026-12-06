@@ -96,8 +96,10 @@ namespace Level3Bamboo
             if (!introduction.Listening || !lowerPath.PlayerInside || escapeShaft.PlayerInside)
                 return false;
 
-            // Real speed, so pushing against a wall does not count. Shift-walking stays below this.
-            bool running = grounded && Mathf.Abs(playerBody.velocity.x) > movement.sneakSpeed + 0.5f;
+            // Check the held key directly: upgrades and leftover running velocity must not make sneaking noisy.
+            if (Input.GetKey(KeyCode.LeftShift) || OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak))
+                return false;
+            bool running = grounded && Mathf.Abs(playerBody.velocity.x) > 0.5f;
             return running || jumped;
         }
 

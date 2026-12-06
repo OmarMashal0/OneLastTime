@@ -82,7 +82,7 @@ namespace OneLastTime.Enemies
             if (health != null)
             {
                 hasHit = true;
-                health.TakeFatalHit(transform.position);
+                health.TakeProjectileHit(transform.position, firingGuardCollider);
                 DestroyBullet();
                 return;
             }

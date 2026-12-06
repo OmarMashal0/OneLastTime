@@ -24,6 +24,8 @@ namespace OneLastTime
 
         public static void ClearLast()
         {
+            OneLastTime.Player.PlayerHealing.ResetInventory();
+            PlayerProgression.Reset();
             PlayerPrefs.DeleteKey(LastKey);
             PlayerPrefs.Save();
         }

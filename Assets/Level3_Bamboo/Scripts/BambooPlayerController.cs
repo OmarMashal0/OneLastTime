@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace Level3Bamboo
 {
-    // Level 3 rules for the team's Ryu (Assets/_Core/Prefabs/Characters/Player_Ryu.prefab).
+    // Level 3 rules for the team's Ryu (Assets/_Core/Prefabs/Characters/Ryu.prefab).
     //
     // The team's PlayerMovement script does running, jumping and facing. This component adds what
     // Level 3 needs on top: health and sanity, taking damage, the katana attack (J), death, checkpoints
@@ -34,7 +34,6 @@ namespace Level3Bamboo
         public LayerMask whatIsGround = 1;
 
         [Header("Katana attack")]
-        [SerializeField] private KeyCode attackKey = KeyCode.J;
         [SerializeField] private float attackDuration = 0.5f;
         [Tooltip("Swings alternate between these two frame lists.")]
         [SerializeField] private Sprite[] firstSwingFrames = new Sprite[0];
@@ -62,7 +61,6 @@ namespace Level3Bamboo
         [Tooltip("Seconds from death to respawn (the death animation plays, then the screen fades to black).")]
         [SerializeField] private float respawnDelay = 2.5f;
         [SerializeField] private float fallDeathY = -12f;
-        [SerializeField] private KeyCode testDeathKey = KeyCode.K;
         public float respawnInvulnerability = 1.5f;
 
         [Header("Death fade")]
@@ -75,6 +73,19 @@ namespace Level3Bamboo
 
         [Header("Vitals")]
         public int maxHealth = 100;
+        private int baseMaxHealth;
+        private OneLastTime.Player.PlayerAttack sharedAttack;
+        private void ApplyUpgrades()
+        {
+            int oldMax = maxHealth;
+            maxHealth = baseMaxHealth + OneLastTime.PlayerProgression.HealthBonus;
+            if (!IsDead) Health = Mathf.Clamp(Health + maxHealth - oldMax, 1, maxHealth);
+        }
+        private void OnDestroy()
+        {
+            OneLastTime.PlayerProgression.Changed -= ApplyUpgrades;
+            if (sharedAttack != null) sharedAttack.SwordStruck -= SendStrike;
+        }
         public int maxSanity = 100;
 
         public int Health { get; private set; }
@@ -87,6 +98,7 @@ namespace Level3Bamboo
         // Ryu faces left by flipping his transform (team PlayerMovement), not SpriteRenderer.flipX.
         public bool FacingLeft => transform.lossyScale.x < 0f;
         public float Facing => FacingLeft ? -1f : 1f;
+        public int SwordDamage => OneLastTime.PlayerProgression.SwordDamage(sharedAttack != null ? sharedAttack.BaseAttackDamage : 1);
         // Number of the latest swing (0, 1, 2...). Read by the project's shared editor test tool.
         public int LastAttackIndex { get; private set; } = -1;
 
@@ -130,6 +142,11 @@ namespace Level3Bamboo
             animator = GetComponent<Animator>();
             if (movement == null)
                 movement = GetComponent<PlayerMovement>();
+            var parry = GetComponent<OneLastTime.Player.PlayerParry>();
+            if (parry != null) parry.KatanaAvailable = true;
+            baseMaxHealth = maxHealth;
+            maxHealth = baseMaxHealth + OneLastTime.PlayerProgression.HealthBonus;
+            OneLastTime.PlayerProgression.Changed += ApplyUpgrades;
             normalColor = spriteRenderer.color;
             Health = maxHealth;
             Sanity = maxSanity;
@@ -138,6 +155,8 @@ namespace Level3Bamboo
         // Start is called before the first frame update
         void Start()
         {
+            sharedAttack = GetComponent<OneLastTime.Player.PlayerAttack>();
+            if (sharedAttack != null) { sharedAttack.UnlockAttacks(); sharedAttack.SwordStruck += SendStrike; }
             feetOffset = Mathf.Max(0f, transform.position.y - body.bounds.min.y);
             spawnFeetPosition = transform.position + Vector3.down * feetOffset;
             UpdateGroundCheck();
@@ -151,6 +170,7 @@ namespace Level3Bamboo
         // Update is called once per frame
         void Update()
         {
+            movement.CombatActionLocked = IsDead || ControlsLocked || IsAttacking;
             if (Time.timeScale <= 0f)
             {
                 movement.canMove = false;
@@ -163,20 +183,21 @@ namespace Level3Bamboo
                 return;
             }
 
-            // Falling out of the level, or the K test key, kills Ryu.
-            if (transform.position.y < fallDeathY || Input.GetKeyDown(testDeathKey))
+            // Falling out of the level kills Ryu.
+            if (transform.position.y < fallDeathY)
             {
                 TriggerDeath();
                 return;
             }
 
             UpdateGroundCheck();
-            UpdateAttack();
-            UpdateMovementSounds();
+            if (sharedAttack != null) IsAttacking = sharedAttack.IsAttacking;
+            else UpdateAttack();
+            // Shared PlayerMovement owns jump, landing and footstep sounds.
 
-            bool attackPressed = testAttackQueued || Input.GetKeyDown(attackKey);
+            bool attackPressed = testAttackQueued || OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Attack);
             testAttackQueued = false;
-            if (attackPressed && !IsAttacking && !ControlsLocked)
+            if (sharedAttack == null && attackPressed && !IsAttacking && !ControlsLocked && !movement.IsDashing && !movement.IsParrying && !movement.IsHealing)
                 StartAttack();
 
             UpdateMovementLock();
@@ -226,7 +247,7 @@ namespace Level3Bamboo
 
             if (!IsDead)
             {
-                if (IsAttacking)
+                if (sharedAttack == null && IsAttacking)
                     ShowFrame(currentSwing, attackClock / attackFrameSeconds);
                 else if (Time.time < hurtPoseUntil)
                 {
@@ -250,12 +271,28 @@ namespace Level3Bamboo
 
         // ---------- Health, sanity and checkpoints ----------
 
-        public bool TakeDamage(int amount)
+        public bool TakeDamage(int amount, Component attacker = null)
         {
-            if (IsDead || amount <= 0 || Time.time < protectedUntil)
+            var mover = GetComponent<PlayerMovement>();
+            if (IsDead || amount <= 0 || Time.time < protectedUntil || (mover != null && mover.IsDashing))
                 return false;
 
+            if (attacker != null)
+            {
+                var parry = GetComponent<OneLastTime.Player.PlayerParry>();
+                if (parry != null)
+                {
+                    amount = parry.ResolveHit(amount, attacker.transform.position, out bool perfect);
+                    if (perfect) parry.Counter(attacker);
+                    if (amount == 0) { protectedUntil = Time.time + damageInvulnerability; return true; }
+                }
+            }
+            var healing = GetComponent<OneLastTime.Player.PlayerHealing>();
+            if (healing != null) healing.Cancel();
+            amount = OneLastTime.PlayerProgression.IncomingDamage(amount);
+            int before = Health;
             Health = Mathf.Max(0, Health - amount);
+            ShowDamageTaken(before - Health);
             protectedUntil = Time.time + damageInvulnerability;
             hurtFlashUntil = Time.time + 0.22f;
             hurtPoseUntil = Time.time + hurtPoseSeconds;
@@ -263,10 +300,31 @@ namespace Level3Bamboo
             CameraFollow2D cameraFollow = FindObjectOfType<CameraFollow2D>();
             if (cameraFollow != null)
                 cameraFollow.Shake(0.25f);
-            if (hurtAudio != null && hurtClip != null)
-                hurtAudio.PlayOneShot(hurtClip);
+            if (hurtClip != null)
+            {
+                if (OneLastTime.Systems.AudioManager.Instance != null)
+                    OneLastTime.Systems.AudioManager.Instance.PlaySFX(hurtClip, 0.6f);
+                else if (hurtAudio != null)
+                    hurtAudio.PlayOneShot(hurtClip, 0.6f * OneLastTime.UI.GameMenu.SfxVolume);
+            }
             if (Health == 0)
                 TriggerDeath();
+            return true;
+        }
+
+        private void ShowDamageTaken(int amount)
+        {
+            var body = GetComponent<Collider2D>();
+            Vector3 point = body != null
+                ? new Vector3(body.bounds.center.x, body.bounds.max.y, transform.position.z)
+                : transform.position + Vector3.up;
+            OneLastTime.Effects.ActionFeedback.DamageNumber(point, amount, received: true);
+        }
+
+        public bool HealHalf()
+        {
+            if (IsDead || Health >= maxHealth) return false;
+            Health = Mathf.Min(maxHealth, Health + Mathf.CeilToInt(maxHealth * 0.5f));
             return true;
         }
 
@@ -279,7 +337,8 @@ namespace Level3Bamboo
         internal void RestoreCarriedVitals(int health, int sanity, int carriedMaxHealth, int carriedMaxSanity)
         {
             if (carriedMaxHealth > 0)
-                maxHealth = carriedMaxHealth;
+                baseMaxHealth = Mathf.Max(baseMaxHealth, carriedMaxHealth - OneLastTime.PlayerProgression.HealthBonus);
+            maxHealth = baseMaxHealth + OneLastTime.PlayerProgression.HealthBonus;
             if (carriedMaxSanity > 0)
                 maxSanity = carriedMaxSanity;
             Health = Mathf.Clamp(health, 1, maxHealth);
@@ -297,7 +356,7 @@ namespace Level3Bamboo
         private void StartAttack()
         {
             IsAttacking = true;
-            swingLocksFeet = IsGrounded;
+            swingLocksFeet = true;
             attackTimer = attackDuration;
             attackClock = 0f;
             strikeSent = false;
@@ -312,6 +371,11 @@ namespace Level3Bamboo
         // Lab 7's PlayRandomSFX idea: pick a random clip, but never the same one twice in a row.
         private void PlaySwingSound()
         {
+            if (OneLastTime.Systems.AudioManager.Instance != null)
+            {
+                OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordSwing);
+                return;
+            }
             if (hurtAudio == null || swingSounds.Length == 0)
                 return;
             int index = Random.Range(0, swingSounds.Length);
@@ -327,8 +391,8 @@ namespace Level3Bamboo
             if (!IsAttacking)
                 return;
 
-            attackTimer -= Time.deltaTime;
-            attackClock += Time.deltaTime;
+            attackTimer -= Time.deltaTime * OneLastTime.PlayerProgression.AttackSpeedMultiplier;
+            attackClock += Time.deltaTime * OneLastTime.PlayerProgression.AttackSpeedMultiplier;
             if (!strikeSent && attackClock >= strikeFrame * attackFrameSeconds)
                 SendStrike();
 
@@ -365,6 +429,9 @@ namespace Level3Bamboo
                 return;
 
             IsDead = true;
+            if (sharedAttack != null) sharedAttack.CancelAttack();
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Death);
+            ShowDamageTaken(Health);
             Health = 0;
             IsAttacking = false;
             swingLocksFeet = false;

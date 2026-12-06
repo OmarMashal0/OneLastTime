@@ -4,8 +4,10 @@ using UnityEngine.Events;
 
 public class Reina : Enemy, ILevel4Damageable
 {
+    public Collider2D CounterHurtbox => hurtbox;
+    public float CounterReach => strike != null ? Vector2.Distance(transform.position, strike.transform.TransformPoint(strike.offset)) + Vector2.Scale(strike.size, strike.transform.lossyScale).magnitude * 0.5f + 1f : 2.3f;
     [Header("Duel")]
-    [SerializeField] float health = 12f;
+    [SerializeField] float health = 120f;
     [SerializeField] float walkSpeed = 10f;
     [SerializeField] BoxCollider2D arenaEntry;
     [SerializeField] float firstAttackDelay = 0.3f;
@@ -314,7 +316,7 @@ public class Reina : Enemy, ILevel4Damageable
             hit = true;
             AudioManager.Play(Sfx.SwordHit);
             if (playerHealth != null)
-                playerHealth.TakeDamage(new DamageInfo { amount = damage, attackID = attackID, sourcePosition = RB.position });
+                playerHealth.TakeDamage(new DamageInfo { amount = damage, attacker = this, attackID = attackID, sourcePosition = RB.position });
             else
             {
                 OnHitPlayer?.Invoke(damage);

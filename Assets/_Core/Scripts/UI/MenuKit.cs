@@ -35,13 +35,55 @@ namespace OneLastTime.UI
     public static class MenuKit
     {
         static TMP_FontAsset font;
+        static TMP_FontAsset combatFont;
+        public static TMP_FontAsset CombatFont => combatFont != null ? combatFont : (combatFont = Resources.Load<TMP_FontAsset>("Fonts/PressStart2P-Regular SDF"));
+        public static bool UsesPressStart => UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level1_Museum/") || UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level4_Temple/");
+        static TMP_FontAsset forestFont;
         public static TMP_FontAsset Font
         {
             get
             {
-                if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts/Cinzel-Bold SDF");
+                if (UsesPressStart)
+                {
+                    var museumFont = CombatFont;
+                    if (museumFont != null) return museumFont;
+                }
+                if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level3_Bamboo/"))
+                {
+                    if (forestFont == null)
+                        foreach (var candidate in Resources.FindObjectsOfTypeAll<TMP_FontAsset>())
+                            if (candidate.name == "IMFellEnglishSC-Regular SDF") { forestFont = candidate; break; }
+                    if (forestFont != null) return forestFont;
+                }
+                if (font == null) font = Resources.Load<TMP_FontAsset>("Fonts/Lato SDF");
                 return font;
             }
+        }
+
+        static Sprite rightRoundedBar;
+        public static Sprite RightRoundedBar => rightRoundedBar != null ? rightRoundedBar : (rightRoundedBar = CreateRightRoundedBar());
+
+        static Sprite CreateRightRoundedBar()
+        {
+            const int width = 128, height = 40;
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            texture.name = "CounterBar";
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            var pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    float radius = height * 0.5f;
+                    float dx = Mathf.Max(0f, x + 0.5f - (width - radius));
+                    float dy = y + 0.5f - radius;
+                    float alpha = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+                    pixels[y * width + x] = new Color(1, 1, 1, alpha);
+                }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, width, height), Vector2.one * 0.5f,
+                100f, 0, SpriteMeshType.FullRect, new Vector4(0, 0, height * 0.5f, 0));
         }
 
         // ---------------- builders ----------------
@@ -79,6 +121,7 @@ namespace OneLastTime.UI
             if (Font != null) t.font = Font;
             t.text = text;
             t.fontSize = size;
+            if (UsesPressStart) { t.enableAutoSizing = true; t.fontSize = size * 0.65f; t.fontSizeMin = Mathf.Min(8f, size * 0.65f); t.fontSizeMax = size * 0.65f; t.margin = new Vector4(2, 1, 2, 1); }
             t.color = color;
             t.alignment = align;
             t.raycastTarget = false;
