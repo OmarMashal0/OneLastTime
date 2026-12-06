@@ -1,0 +1,607 @@
+fileFormatVersion: 2
+guid: 5439f147630eef44193bda0c76e4e18f
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 12
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMasterTextureLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 16
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 3
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 8192
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Server
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Unsheath_0
+      rect:
+        serializedVersion: 2
+        x: 147
+        y: 16
+        width: 44
+        height: 53
+      alignment: 9
+      pivot: {x: 0.29545453, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b03a7085e59f24d4caca6a1ac20585aa
+      internalID: -2133079599
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_1
+      rect:
+        serializedVersion: 2
+        x: 390
+        y: 16
+        width: 41
+        height: 53
+      alignment: 9
+      pivot: {x: 0.24390244, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 563db99b4713798468f805376a407c7e
+      internalID: 1423349965
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_2
+      rect:
+        serializedVersion: 2
+        x: 631
+        y: 16
+        width: 40
+        height: 53
+      alignment: 9
+      pivot: {x: 0.225, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2a4bbe95d2f858346a9c18baef10bec0
+      internalID: -422344745
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_3
+      rect:
+        serializedVersion: 2
+        x: 871
+        y: 16
+        width: 40
+        height: 52
+      alignment: 9
+      pivot: {x: 0.225, y: 0.50961536}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ea90c53c7a4bf6246b6cf344ac7a28f1
+      internalID: 1924276549
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_4
+      rect:
+        serializedVersion: 2
+        x: 1111
+        y: 16
+        width: 40
+        height: 52
+      alignment: 9
+      pivot: {x: 0.225, y: 0.50961536}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 032a32b343dd0ed44aa9a1718c4757ac
+      internalID: -390802856
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_5
+      rect:
+        serializedVersion: 2
+        x: 1350
+        y: 16
+        width: 41
+        height: 52
+      alignment: 9
+      pivot: {x: 0.24390244, y: 0.50961536}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: df119bc1af5bd7e4894ea9c8a6d337ae
+      internalID: -1430821319
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_6
+      rect:
+        serializedVersion: 2
+        x: 1590
+        y: 16
+        width: 41
+        height: 52
+      alignment: 9
+      pivot: {x: 0.24390244, y: 0.50961536}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8d14b2eb4702d4a4f9a62d9c0e19bbd6
+      internalID: -1171798841
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_7
+      rect:
+        serializedVersion: 2
+        x: 1829
+        y: 16
+        width: 46
+        height: 52
+      alignment: 9
+      pivot: {x: 0.23913044, y: 0.50961536}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d3f3f91f264178a48a8283ef97db0df2
+      internalID: 868891986
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_8
+      rect:
+        serializedVersion: 2
+        x: 2063
+        y: 16
+        width: 58
+        height: 52
+      alignment: 9
+      pivot: {x: 0.29310346, y: 0.50961536}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5c24eaefc9a6f344ab3b38f104cc7338
+      internalID: 1767622055
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_9
+      rect:
+        serializedVersion: 2
+        x: 2294
+        y: 16
+        width: 69
+        height: 52
+      alignment: 9
+      pivot: {x: 0.3768116, y: 0.50961536}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fd15862c707f58c438119835260d63fa
+      internalID: 740733561
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_10
+      rect:
+        serializedVersion: 2
+        x: 2532
+        y: 16
+        width: 68
+        height: 52
+      alignment: 9
+      pivot: {x: 0.4117647, y: 0.50961536}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ef9f433feb594cb448edae361fcce075
+      internalID: 1841940285
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_11
+      rect:
+        serializedVersion: 2
+        x: 2779
+        y: 16
+        width: 56
+        height: 53
+      alignment: 9
+      pivot: {x: 0.375, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 51cc3a4496618e34d83254eba5fa21aa
+      internalID: -388316469
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_12
+      rect:
+        serializedVersion: 2
+        x: 3025
+        y: 16
+        width: 46
+        height: 53
+      alignment: 9
+      pivot: {x: 0.32608697, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3e8257a9d6eb3a742a91e51648e699d9
+      internalID: -1158420924
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_13
+      rect:
+        serializedVersion: 2
+        x: 3268
+        y: 16
+        width: 46
+        height: 57
+      alignment: 9
+      pivot: {x: 0.26086956, y: 0.4649123}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 21c2a259196ef4f43967b19f6e90eb5a
+      internalID: 1940956378
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_14
+      rect:
+        serializedVersion: 2
+        x: 3505
+        y: 16
+        width: 55
+        height: 53
+      alignment: 9
+      pivot: {x: 0.27272728, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1fc6bd12698831e45ba92aa8ba469cad
+      internalID: 154297849
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_15
+      rect:
+        serializedVersion: 2
+        x: 3744
+        y: 16
+        width: 58
+        height: 53
+      alignment: 9
+      pivot: {x: 0.27586207, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 97294c84029ffcc43a48bb9e4f9eb71c
+      internalID: -84333170
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_16
+      rect:
+        serializedVersion: 2
+        x: 3982
+        y: 16
+        width: 54
+        height: 53
+      alignment: 9
+      pivot: {x: 0.33333334, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0118f87c37f46584c82f88aced1ae3a8
+      internalID: -656961135
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_17
+      rect:
+        serializedVersion: 2
+        x: 4220
+        y: 16
+        width: 56
+        height: 53
+      alignment: 9
+      pivot: {x: 0.35714287, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: be68886475e889d40894136c49054c38
+      internalID: 1879363564
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_18
+      rect:
+        serializedVersion: 2
+        x: 4464
+        y: 16
+        width: 52
+        height: 53
+      alignment: 9
+      pivot: {x: 0.30769232, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: de6bb1d5514c1eb46a10cfd54ae1514e
+      internalID: 59642726
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_19
+      rect:
+        serializedVersion: 2
+        x: 4705
+        y: 16
+        width: 51
+        height: 64
+      alignment: 9
+      pivot: {x: 0.29411766, y: 0.4140625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ec848da33634251449d2858226869bec
+      internalID: 28009635
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_20
+      rect:
+        serializedVersion: 2
+        x: 4939
+        y: 16
+        width: 57
+        height: 62
+      alignment: 9
+      pivot: {x: 0.36842105, y: 0.42741936}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9cb049c850b94cf4fb614905701c57e7
+      internalID: 1906216068
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unsheath_21
+      rect:
+        serializedVersion: 2
+        x: 5166
+        y: 16
+        width: 70
+        height: 55
+      alignment: 9
+      pivot: {x: 0.4857143, y: 0.48181817}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: be10d9d0936969c418ec0a1018df4ac6
+      internalID: -1743488430
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      Unsheath_18: 59642726
+      Unsheath_5: -1430821319
+      Unsheath_19: 28009635
+      Unsheath_4: -390802856
+      Unsheath_2: -422344745
+      Unsheath_13: 1940956378
+      Unsheath_9: 740733561
+      Unsheath_12: -1158420924
+      Unsheath_20: 1906216068
+      Unsheath_1: 1423349965
+      Unsheath_15: -84333170
+      Unsheath_7: 868891986
+      Unsheath_3: 1924276549
+      Unsheath_16: -656961135
+      Unsheath_14: 154297849
+      Unsheath_0: -2133079599
+      Unsheath_10: 1841940285
+      Unsheath_17: 1879363564
+      Unsheath_21: -1743488430
+      Unsheath_11: -388316469
+      Unsheath_8: 1767622055
+      Unsheath_6: -1171798841
+  spritePackingTag: 
+  pSDRemoveMatte: 0
+  pSDShowRemoveMatteOption: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

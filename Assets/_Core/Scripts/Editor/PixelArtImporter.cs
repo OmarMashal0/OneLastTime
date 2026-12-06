@@ -7,10 +7,12 @@ namespace OneLastTime.EditorTools
 {
     public class PixelArtImporter : AssetPostprocessor
     {
+        public override uint GetVersion() => 1;
+
         void OnPreprocessTexture()
         {
-            // Level 3 textures already have per-asset scale and import settings.
-            if (assetPath.StartsWith("Assets/Level3_Bamboo/"))
+            // These levels already have per-asset scale and import settings.
+            if (assetPath.StartsWith("Assets/Level2_Village/") || assetPath.StartsWith("Assets/Level3_Bamboo/") || assetPath.StartsWith("Assets/Level4_Temple/"))
                 return;
 
             if (assetPath.StartsWith("Assets/Level") || assetPath.StartsWith("Assets/_Core/Art"))

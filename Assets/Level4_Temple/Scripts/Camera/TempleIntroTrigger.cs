@@ -1,0 +1,24 @@
+using UnityEngine;
+
+
+public class TempleIntroTrigger : MonoBehaviour
+{
+    [SerializeField] private TempleIntroZoom intro;
+    [SerializeField] private ReinaStats reina;
+    private bool walkTriggered = false;
+
+    public float targetSize = 7f;
+    public float duration = 0.8f;
+
+    void OnTriggerEnter2D(Collider2D other)
+    {
+        Rigidbody2D body = other.attachedRigidbody;
+        if (intro)
+            intro.CheckPosition(body);
+        if (reina && !walkTriggered && other.tag == "Player")
+        {
+            walkTriggered = true;
+            reina.Invoke(nameof(ReinaStats.StartWalking), 1.5f);
+        }
+    }
+}
