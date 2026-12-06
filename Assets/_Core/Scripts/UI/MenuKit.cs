@@ -40,6 +40,11 @@ namespace OneLastTime.UI
         {
             get
             {
+                if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level1_Museum/"))
+                {
+                    var museumFont = Resources.Load<TMP_FontAsset>("Fonts/Rajdhani SDF");
+                    if (museumFont != null) return museumFont;
+                }
                 if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level3_Bamboo/"))
                 {
                     if (forestFont == null)

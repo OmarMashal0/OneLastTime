@@ -31,7 +31,6 @@ public class PlayerMovement : MonoBehaviour
     [Header("Sneak")]
     public float sneakSpeed = 3.2f;
     public KeyCode sneakKey = KeyCode.LeftShift;
-    public KeyCode altSneakKey = KeyCode.LeftControl;
 
     [Header("Jump Physics")]
     public float fallMultiplier = 2.2f;
@@ -146,7 +145,7 @@ public class PlayerMovement : MonoBehaviour
             OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Dash))
             BeginDash();
         // check sneak input
-        isSneaking = canMove && (OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak) || (!OneLastTime.GameInput.Blocked && Input.GetKey(altSneakKey)));
+        isSneaking = canMove && OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak);
 
         // horizontal input
         bool attacking = playerAttack != null && playerAttack.IsAttacking;

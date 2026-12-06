@@ -22,8 +22,8 @@ namespace OneLastTime.UI
         [SerializeField] private Sprite skillPointIcon;
         private static readonly string[] Names = { "Movement Speed", "Sword Damage", "Attack Speed", "Max Health", "Armor", "Double Jump" };
         private static readonly string[] Descriptions = {
-            "Move 5% faster per upgrade.", "Sword hits deal +2 damage per upgrade.", "Attack 8% faster per upgrade.",
-            "Gain 20 maximum health per upgrade.", "Take 8% less damage per upgrade.", "Unlock one extra jump in the air." };
+            "Move 12% faster per rank (up to +36%).", "Each rank adds +2, +4, then +5 damage.", "Attack speed bonuses: 8%, 20%, then 35%.",
+            "Gain 20 maximum health per upgrade.", "Damage reduction: 12%, 30%, then 50%.", "Unlock one extra jump in the air." };
         private static readonly Color Ink = new Color32(57, 36, 30, 255);
         private static readonly Color Red = new Color32(145, 45, 33, 255);
         private PlayerMovement movement;
@@ -216,13 +216,14 @@ namespace OneLastTime.UI
 
         private static string SkillValue(int index, int rank)
         {
+            int bonus = PlayerProgression.SkillBonus((PlayerProgression.Skill)index, rank);
             switch (index)
             {
-                case 0: return "+" + rank * 5 + "%";
-                case 1: return "+" + rank * 2 + " damage";
-                case 2: return "+" + rank * 8 + "%";
-                case 3: return "+" + rank * 20 + " HP";
-                case 4: return rank * 8 + "% less";
+                case 0: return "+" + bonus + "%";
+                case 1: return "+" + bonus + " damage";
+                case 2: return "+" + bonus + "%";
+                case 3: return "+" + bonus + " HP";
+                case 4: return bonus + "% less";
                 default: return rank > 0 ? "2 jumps" : "1 jump";
             }
         }

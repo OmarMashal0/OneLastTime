@@ -25,7 +25,7 @@ namespace OneLastTime
                 case Action.Interact: return KeyCode.E;
                 case Action.Attack:
                 case Action.AirAttack: return KeyCode.J;
-                case Action.Dash: return KeyCode.L;
+                case Action.Dash: return KeyCode.LeftControl;
                 case Action.Parry: return KeyCode.K;
                 case Action.Heal: return KeyCode.H;
                 case Action.Skills: return KeyCode.Tab;
@@ -61,9 +61,19 @@ namespace OneLastTime
             if (PlayerPrefs.GetInt("combat_bindings_jkl_v1", 0) == 1) return;
             PlayerPrefs.SetInt("key_Attack", (int)KeyCode.J);
             PlayerPrefs.SetInt("key_Parry", (int)KeyCode.K);
-            PlayerPrefs.SetInt("key_Dash", (int)KeyCode.L);
+            PlayerPrefs.SetInt("key_Dash", (int)KeyCode.LeftControl);
             PlayerPrefs.DeleteKey("key_AirAttack");
             PlayerPrefs.SetInt("combat_bindings_jkl_v1", 1);
+            PlayerPrefs.Save();
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void MigrateDashSneakBindings()
+        {
+            if (PlayerPrefs.GetInt("dash_ctrl_sneak_shift_v1", 0) == 1) return;
+            PlayerPrefs.SetInt("key_Dash", (int)KeyCode.LeftControl);
+            PlayerPrefs.SetInt("key_Sneak", (int)KeyCode.LeftShift);
+            PlayerPrefs.SetInt("dash_ctrl_sneak_shift_v1", 1);
             PlayerPrefs.Save();
         }
 

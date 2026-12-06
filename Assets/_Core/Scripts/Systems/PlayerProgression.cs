@@ -69,11 +69,24 @@ namespace OneLastTime
         public static int Rank(Skill skill) => Data.ranks[(int)skill];
         public static int MaxRank(Skill skill) => skill == Skill.DoubleJump ? 1 : 3;
         public static int Cost(Skill skill) => skill == Skill.DoubleJump ? 2 : Rank(skill) + 1;
-        public static float SpeedMultiplier => 1f + Rank(Skill.Speed) * 0.05f;
-        public static float AttackSpeedMultiplier => 1f + Rank(Skill.AttackSpeed) * 0.08f;
-        public static int HealthBonus => Rank(Skill.Health) * 20;
-        public static int SwordDamage(int basic) => basic + Rank(Skill.Damage) * 2;
-        public static int IncomingDamage(int basic) => basic <= 0 ? 0 : Mathf.Max(1, Mathf.CeilToInt(basic * (1f - Rank(Skill.Armor) * 0.08f)));
+        public static int SkillBonus(Skill skill, int rank)
+        {
+            rank = Mathf.Clamp(rank, 0, MaxRank(skill));
+            switch (skill)
+            {
+                case Skill.Speed: return rank * 12;
+                case Skill.Damage: return rank == 3 ? 11 : rank == 2 ? 6 : rank == 1 ? 2 : 0;
+                case Skill.AttackSpeed: return rank == 3 ? 35 : rank == 2 ? 20 : rank == 1 ? 8 : 0;
+                case Skill.Armor: return rank == 3 ? 50 : rank == 2 ? 30 : rank == 1 ? 12 : 0;
+                case Skill.Health: return rank * 20;
+                default: return rank;
+            }
+        }
+        public static float SpeedMultiplier => 1f + SkillBonus(Skill.Speed, Rank(Skill.Speed)) / 100f;
+        public static float AttackSpeedMultiplier => 1f + SkillBonus(Skill.AttackSpeed, Rank(Skill.AttackSpeed)) / 100f;
+        public static int HealthBonus => SkillBonus(Skill.Health, Rank(Skill.Health));
+        public static int SwordDamage(int basic) => basic + SkillBonus(Skill.Damage, Rank(Skill.Damage));
+        public static int IncomingDamage(int basic) => basic <= 0 ? 0 : Mathf.Max(1, Mathf.CeilToInt(basic * (1f - SkillBonus(Skill.Armor, Rank(Skill.Armor)) / 100f)));
         public static bool HasDoubleJump => Rank(Skill.DoubleJump) > 0;
         public static int SpentSkillPoints
         {

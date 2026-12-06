@@ -66,7 +66,7 @@ namespace OneLastTime.Player
             scaler.matchWidthOrHeight = 0.5f;
             counterPanel = MenuKit.NewRect("Wallet", coinCounter.transform);
             counterPanel.anchorMin = counterPanel.anchorMax = counterPanel.pivot = new Vector2(0, 1);
-            counterPanel.anchoredPosition = new Vector2(30, -30);
+            counterPanel.anchoredPosition = new Vector2(30, -112);
             counterPanel.sizeDelta = new Vector2(230, 72);
             var back = MenuKit.NewImage(counterPanel, "CounterBar", MenuKit.RightRoundedBar, new Color32(53, 39, 31, 205));
             back.type = Image.Type.Sliced;
