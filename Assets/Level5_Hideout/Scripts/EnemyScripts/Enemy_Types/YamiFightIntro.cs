@@ -28,7 +28,7 @@ namespace Level5Hideout.Enemies
             "Jade shows how much shield is left.",
             "The broken crest means Yami is exposed.",
             "E picks up a shuriken. B throws it. Three hits break the shield.",
-            "Move close and press L to slash. Three slashes defeat Yami."
+            "When the shield breaks, move close and press J to attack. K parries; Left Ctrl dashes."
         };
 
         [SerializeField] private RawImage healthBar, jadeBar;
@@ -153,12 +153,12 @@ namespace Level5Hideout.Enemies
             var boss = barrage.boss;
             var shield = boss.shield;
             ResizeFill(healthBar, healthWidth, boss.CurrentHealth / Mathf.Max(1f, boss.MaxHealth));
-            ResizeFill(jadeBar, jadeWidth, shield.Durability / Mathf.Max(1, shield.bossDurability));
+            ResizeFill(jadeBar, jadeWidth, shield.Durability / Mathf.Max(1, shield.useBossDurability ? shield.bossDurability : shield.bombHitsRequired));
             shieldStatus.text = boss.IsDead ? "YAMI DEFEATED" : shield.IsBroken ? "SHIELD BROKEN" : "JADE SHIELD";
             crest.sprite = shield.IsBroken ? brokenShieldIcon : shieldIcon;
             crest.color = new Color(1, 1, 1, 0.72f + 0.28f * Mathf.Cos(Time.time * 3));
-            throwsRemaining.text = Mathf.CeilToInt(shield.Durability / Mathf.Max(1, shield.bossShurikenDamage)) + " hits";
-            slashesRemaining.text = Mathf.CeilToInt(boss.CurrentHealth / Mathf.Max(1, boss.katanaSlashDamage)) + " slashes";
+            throwsRemaining.text = Mathf.CeilToInt(shield.Durability / Mathf.Max(1, shield.useBossDurability ? shield.bossShurikenDamage : 1)) + " hits";
+            slashesRemaining.text = Mathf.CeilToInt(boss.CurrentHealth) + " HP";
             rocketWarning.enabled = barrage.WarningActive && !OneLastTime.GameInput.Blocked;
             rocketWarning.color = Color.Lerp(new Color(1f, 0.66f, 0.28f), new Color(1f, 0.95f, 0.82f),
                 Mathf.PingPong(Time.unscaledTime * 4f, 1f));
