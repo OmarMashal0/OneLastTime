@@ -1,3 +1,4 @@
+using OneLastTime.Systems;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -28,6 +29,7 @@ public class Level4PlayerMovement : MonoBehaviour
     private bool grounded;
     private bool canJump;
     private bool isJumping;
+    private float nextFootstep;
 
     private float xInput; // Horizontal input recorded;
 
@@ -73,6 +75,7 @@ public class Level4PlayerMovement : MonoBehaviour
         if (rb.velocity.y <= 0f)
             isJumping = false;
         bool wasGrounded = grounded;
+        float fallSpeed = -rb.velocity.y;
         groundNormal = Vector2.zero;
 
         if (!isJumping)
@@ -99,6 +102,11 @@ public class Level4PlayerMovement : MonoBehaviour
 
         grounded = groundNormal.y > 0f;
         canJump = grounded;
+        if (grounded && !wasGrounded && fallSpeed > 1.5f)
+        {
+            AudioManager.Play(Sfx.Land);
+            nextFootstep = Time.time + 0.24f;
+        }
     }
 
     private void movement()
@@ -110,6 +118,11 @@ public class Level4PlayerMovement : MonoBehaviour
         {
             Vector2 tangent = new Vector2(groundNormal.y, -groundNormal.x);
             rb.velocity = tangent * speed;
+            if (Mathf.Abs(speed) > 0.1f && Time.time >= nextFootstep)
+            {
+                AudioManager.Play(Sfx.Footstep);
+                nextFootstep = Time.time + 0.32f;
+            }
             rb.sharedMaterial = speed == 0f ? fullFriction : noFriction;
             if (speed == 0f)
                 rb.AddForce(-tangent * Vector2.Dot(Physics2D.gravity, tangent) * rb.gravityScale * rb.mass);
@@ -158,6 +171,7 @@ public class Level4PlayerMovement : MonoBehaviour
             isJumping = true;
             grounded = false;
             rb.velocity = Vector2.up * (jumpForce / rb.mass);
+            AudioManager.Play(Sfx.Jump);
         }
     }
 

@@ -9,7 +9,8 @@ namespace OneLastTime.Systems
         DoorOpen, Lever, GateRise, ButtonPress, DrawerOpen, KeyPickup,
         PiecePickup, PiecePlace, PotteryShatter, BarricadeHit, BarricadeBreak,
         WallHit, WallBreak, GuardAlert,
-        Footstep, GuardWake, Hide, RaccoonChirp, FloorSlide, BarsRaise, Climb
+        Footstep, GuardWake, Hide, RaccoonChirp, FloorSlide, BarsRaise, Climb,
+        AxeWindUp, AxeSwing, DebrisWarning, DebrisImpact, TempleCollapse, ControlReversal, DialogueCue
     }
 
     public class AudioManager : MonoBehaviour

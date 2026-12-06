@@ -1,3 +1,4 @@
+using OneLastTime.Systems;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -127,10 +128,12 @@ public class EnemyCombat : MonoBehaviour, ILevel4Damageable
         {
             case State.WindUp:
                 AttackPose(0);
+                AudioManager.Play(Sfx.AxeWindUp);
                 OnWindUpStarted?.Invoke();
                 break;
             case State.Attack:
                 AttackPose(StrikeStart);
+                AudioManager.Play(Sfx.AxeSwing);
                 attackID = DamageInfo.NewAttackID();
                 struck = false;
                 break;
@@ -304,6 +307,7 @@ public class EnemyCombat : MonoBehaviour, ILevel4Damageable
                 Debug.Log("Axe warrior hit Ryu for " + damage, this);
                 OnHitPlayer?.Invoke(damage);
             }
+            AudioManager.Play(Sfx.SwordHit);
             OnAttackHit?.Invoke();
             break;
         }
@@ -320,6 +324,7 @@ public class EnemyCombat : MonoBehaviour, ILevel4Damageable
         if (state == State.Stagger)
             damageTaken *= staggerDamageMultiplier;
         health -= damageTaken;
+        AudioManager.Play(Sfx.SwordHit);
         if (health <= 0)
         {
             ChangeState(State.Dead);

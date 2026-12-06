@@ -1,3 +1,4 @@
+using OneLastTime.Systems;
 using System.Collections;
 using TMPro;
 using UnityEngine;
@@ -80,6 +81,7 @@ public class ReinaCutsceneDialogue : MonoBehaviour
             return;
         }
 
+        AudioManager.Play(Sfx.DialogueCue);
         typing = StartCoroutine(TypeDialogue());
     }
 

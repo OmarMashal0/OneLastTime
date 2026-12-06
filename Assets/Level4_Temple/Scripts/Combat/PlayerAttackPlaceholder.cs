@@ -1,3 +1,4 @@
+using OneLastTime.Systems;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -56,6 +57,7 @@ public class PlayerAttackPlaceholder : MonoBehaviour
 
     void StartSwing()
     {
+        AudioManager.Play(Sfx.SwordSwing);
         hits.Clear();
         attackID = DamageInfo.NewAttackID();
         swingEndsAt = Time.time + duration;

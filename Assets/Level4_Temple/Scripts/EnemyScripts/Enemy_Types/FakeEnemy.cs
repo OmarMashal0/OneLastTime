@@ -1,3 +1,4 @@
+using OneLastTime.Systems;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -342,6 +343,7 @@ public class FakeEnemy : Enemy, ILevel4Damageable
     public override void ReleaseAttack()
     {
         PlayAttackSegment(swordStrikePose, swordEndPose);
+        AudioManager.Play(Sfx.SwordSwing, 0.65f);
         hitbox.enabled = true;
     }
 
@@ -432,6 +434,7 @@ public class FakeEnemy : Enemy, ILevel4Damageable
         if (struck || !hitbox.IsTouching(other))
             return;
         struck = true;
+        AudioManager.Play(Sfx.SwordHit, 0.65f);
         OnGhostHit?.Invoke(Mathf.RoundToInt(ghostDamage));
     }
 
@@ -466,6 +469,7 @@ public class FakeEnemy : Enemy, ILevel4Damageable
 
     void CountHit()
     {
+        AudioManager.Play(Sfx.SwordHit, 0.65f);
         OnFakeEnemyHit?.Invoke();
         if (CurrentHealth <= 1)
         {

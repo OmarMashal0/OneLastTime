@@ -1,3 +1,4 @@
+using OneLastTime.Systems;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -189,6 +190,7 @@ public class FallingDebris : MonoBehaviour
             dustTimer = 0;
             timer = Mathf.Max(.6f, warningTime);
             WarningDust(warningPuffsPerTick);
+            AudioManager.Play(Sfx.DebrisWarning);
             OnWarning.Invoke();
         }
         else if (phase == Phase.Falling)
@@ -285,6 +287,7 @@ public class FallingDebris : MonoBehaviour
         Puff(new Vector2(support.position.x, pitBottomY), Mathf.RoundToInt(5 * solid.bounds.size.x), landingDustScale);
         if (shake != null)
             shake.Play(false);
+        AudioManager.Play(Sfx.TempleCollapse);
         OnLanded.Invoke();
     }
 
@@ -314,6 +317,7 @@ public class FallingDebris : MonoBehaviour
         Puff(collision.GetContact(0).point, 10, landingDustScale);
         if (shake != null)
             shake.Play(true);
+        AudioManager.Play(Sfx.DebrisImpact);
         OnImpact.Invoke();
     }
 

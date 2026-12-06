@@ -53,6 +53,7 @@ public class HallucinationSystem : MonoBehaviour
     [SerializeField] AudioSource auditorySource;
     [SerializeField] AudioClip auditoryClip;
     [SerializeField, Range(0f, 1f)] float auditoryVolume = .5f;
+    [SerializeField, Min(0f)] float auditoryRepeatInterval;
 
     [Header("Feedback (state transitions only)")]
     [SerializeField] AudioSource feedbackSource;
@@ -73,6 +74,7 @@ public class HallucinationSystem : MonoBehaviour
     [SerializeField] float spawnMinDistance = 4f;
     [SerializeField] float spawnMaxDistance = 8f;
     [SerializeField] float spawnRetryDelay = 2f;
+    [SerializeField, Min(0f)] float ambientGhostDespawnDistance;
 
     [Header("Control reversal warning")]
     [SerializeField] GameObject warningPrefab;
@@ -90,6 +92,9 @@ public class HallucinationSystem : MonoBehaviour
     public UnityEvent OnControlReversalCue = new UnityEvent(), OnControlsReversed = new UnityEvent(), OnControlsRestored = new UnityEvent();
 
     [Header("Control reversal")]
+    [SerializeField] bool repeatControlReversal;
+    [SerializeField, Range(0f, 100f)] float reversalOnBelow = 50f;
+    [SerializeField] AudioClip reversalWarningCue;
     [SerializeField] float reversalDelay = 2.5f;
     [SerializeField] float reversalDuration = 8f;
     [SerializeField] float reversalCooldown = 10f;
@@ -133,6 +138,7 @@ public class HallucinationSystem : MonoBehaviour
     [SerializeField, Range(0f, 100f)] float sanity;
     float visualWeight;
     float auditoryWeight;
+    float nextAuditoryAt;
     bool auditoryOn, visualOn, poweredDown;
     VolumeProfile runtimeProfile;
 
@@ -169,6 +175,8 @@ public class HallucinationSystem : MonoBehaviour
             playerWasActive = player.isActiveAndEnabled;
             playerShapes = player.GetComponentsInChildren<Collider2D>();
             playerBody = player.GetComponent<Rigidbody2D>();
+            if (player.whatIsGround.value != 0)
+                groundMask = player.whatIsGround.value;
         }
         EnsureAuditorySource();
 
@@ -217,8 +225,13 @@ public class HallucinationSystem : MonoBehaviour
         }
 
         StepThresholds();
-        if (visualOn && Time.timeScale > 0)
-            StepSpawns();
+        if (Time.timeScale > 0f)
+        {
+            if (repeatControlReversal)
+                StartControlReversal();
+            if (visualOn)
+                StepSpawns();
+        }
 
         // SET EFFECT INTENSITY, then fade the visuals and the bed toward it.
         float intensity = Intensity;
@@ -253,12 +266,22 @@ public class HallucinationSystem : MonoBehaviour
         if (effectsVolume)
             effectsVolume.weight = visualWeight;
         if (auditorySource)
+        {
             auditorySource.volume = auditoryVolume * auditoryWeight;
+            if (auditoryRepeatInterval > 0f && auditoryOn && !auditorySource.isPlaying &&
+                Time.time >= nextAuditoryAt && Time.timeScale > 0f)
+            {
+                auditorySource.Play();
+                nextAuditoryAt = Time.time + auditoryRepeatInterval;
+            }
+        }
     }
 
     void SetAuditory(bool on)
     {
         auditoryOn = on;
+        if (on)
+            nextAuditoryAt = Time.time + 0.4f;
         PlayFeedback(on ? auditoryOnCue : auditoryOffCue);
         if (on)
             OnAuditoryStarted?.Invoke();
@@ -442,10 +465,13 @@ public class HallucinationSystem : MonoBehaviour
     {
         for (int i = ghosts.Count - 1; i >= 0; i--)
         {
-            if (ghosts[i] && ghosts[i].gameObject.activeSelf)
+            FakeEnemy ghost = ghosts[i];
+            bool distantAmbientGhost = swarmMarkers == null && ambientGhostDespawnDistance > 0f && player && ghost &&
+                Vector2.Distance(ghost.transform.position, player.transform.position) > ambientGhostDespawnDistance;
+            if (ghost && ghost.gameObject.activeSelf && !distantAmbientGhost)
                 continue;
-            if (ghosts[i])
-                Destroy(ghosts[i].gameObject);
+            if (ghost)
+                Destroy(ghost.gameObject);
             ghosts.RemoveAt(i);
         }
     }
@@ -482,6 +508,10 @@ public class HallucinationSystem : MonoBehaviour
     void TrySpawnNearPlayer()
     {
         Vector2 feet = player.transform.position;
+        foreach (var shape in playerShapes)
+            if (shape && shape.enabled && !shape.isTrigger)
+                feet.y = Mathf.Min(feet.y, shape.bounds.min.y);
+
         int facing = player.transform.localScale.x < 0f ? -1 : 1;
         if (playerBody && Mathf.Abs(playerBody.velocity.x) > .1f)
             facing = playerBody.velocity.x < 0f ? -1 : 1;
@@ -563,7 +593,7 @@ public class HallucinationSystem : MonoBehaviour
     {
         ground = feet.y;
         RaycastHit2D hit = Physics2D.Raycast(new Vector2(x, feet.y + 3f), Vector2.down, 8f, groundMask);
-        if (!hit.collider || hit.collider.isTrigger || hit.normal.y < .9f)
+        if (!hit.collider || hit.collider.isTrigger || hit.normal.y < .7f)
             return false;
         if (Mathf.Abs(hit.point.y - feet.y) > 1.5f)
             return false;
@@ -616,15 +646,17 @@ public class HallucinationSystem : MonoBehaviour
 
     public bool StartControlReversal()
     {
-        if (!isActiveAndEnabled || poweredDown || reversalCue || IsControlsReversed || !player || !player.isActiveAndEnabled)
+        if (!isActiveAndEnabled || poweredDown || sanity >= reversalOnBelow || reversalCue ||
+            IsControlsReversed || !player || !player.isActiveAndEnabled)
             return false;
         if (Time.time < nextReversalAt)
             return false;
         reversalCue = true;
-        TriggerScriptedEvent();
         reversalOwnsScreenEffect = true;
         warningHideAt = Time.time + reversalDelay;
         BeginReversalWarning();
+        if (reversalWarningCue)
+            PlayFeedback(reversalWarningCue);
         OnControlReversalCue?.Invoke();
         return true;
     }
@@ -651,6 +683,7 @@ public class HallucinationSystem : MonoBehaviour
     void RestoreControls()
     {
         EndReversalWarning();
+        reversalOwnsScreenEffect = false;
         if (!IsControlsReversed)
             return;
         player.controlsInverted = false;
@@ -849,11 +882,12 @@ public class HallucinationSystem : MonoBehaviour
 
         auditorySource = gameObject.AddComponent<AudioSource>();
         auditorySource.clip = auditoryClip;
-        auditorySource.loop = true;
+        auditorySource.loop = auditoryRepeatInterval <= 0f;
         auditorySource.playOnAwake = false;
         auditorySource.spatialBlend = 0f;
         auditorySource.volume = 0f;
-        auditorySource.Play();
+        if (auditorySource.loop)
+            auditorySource.Play();
     }
 
     void EnsureVolume()

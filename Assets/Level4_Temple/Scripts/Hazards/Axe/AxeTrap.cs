@@ -1,3 +1,4 @@
+using OneLastTime.Systems;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -41,6 +42,7 @@ public class AxeTrap : MonoBehaviour
             if (!blade.enabled)
             {
                 blade.enabled = true;
+                AudioManager.Play(Sfx.AxeSwing);
                 OnSwingStarted.Invoke();
             }
             float t = (timer - warn) / swingDuration;
@@ -60,6 +62,7 @@ public class AxeTrap : MonoBehaviour
         triggered = true;
         hasHit = false;
         timer = 0f;
+        AudioManager.Play(Sfx.AxeWindUp);
         OnWarning.Invoke();
     }
 
@@ -77,6 +80,7 @@ public class AxeTrap : MonoBehaviour
         if (hasHit || other.tag != "Player")
             return;
         hasHit = true;
+        AudioManager.Play(Sfx.SwordHit);
         OnHitPlayer.Invoke();
     }
 }

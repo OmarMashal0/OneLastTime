@@ -1,3 +1,4 @@
+using OneLastTime.Systems;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -294,6 +295,7 @@ public class Reina : Enemy, ILevel4Damageable
     {
         anim.speed = 1;
         strike.enabled = true;
+        AudioManager.Play(Sfx.SwordSwing);
     }
 
     public override void CloseHitbox()
@@ -310,6 +312,7 @@ public class Reina : Enemy, ILevel4Damageable
             if (shape.isTrigger || !shape.enabled || !strike.Distance(shape).isOverlapped)
                 continue;
             hit = true;
+            AudioManager.Play(Sfx.SwordHit);
             if (playerHealth != null)
                 playerHealth.TakeDamage(new DamageInfo { amount = damage, attackID = attackID, sourcePosition = RB.position });
             else
@@ -335,6 +338,7 @@ public class Reina : Enemy, ILevel4Damageable
             return;
         sprite.color = Color.Lerp(tint, Color.red, 0.5f);
         flashUntil = Time.time + 0.15f;
+        AudioManager.Play(Sfx.SwordHit);
         base.Damage(amount);
     }
 
