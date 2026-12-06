@@ -23,6 +23,22 @@ namespace OneLastTime.UI
         public static float VoiceVolume => PlayerPrefs.GetFloat(VoiceKey, 1f);
         public static bool MusicOn => PlayerPrefs.GetInt(MusicOnKey, 1) == 1;
         public static bool IsPaused => Instance != null && Instance.paused;
+        public static float GameplayDeltaTime => IsPaused ? 0f : Time.unscaledDeltaTime;
+        public static System.Collections.IEnumerator WaitGameplayRealtime(float seconds)
+        {
+            float elapsed = 0f;
+            while (elapsed < seconds)
+            {
+                yield return null;
+                elapsed += GameplayDeltaTime;
+            }
+        }
+        public static void TogglePause()
+        {
+            if (Instance == null || ProgressionMenu.IsOpen || ProgressionMenu.CloseFrame == Time.frameCount) return;
+            if (OverlayOpen) Instance.Back();
+            else if (!Instance.InMainMenuScene) Instance.SetPaused(true);
+        }
         public static bool OverlayOpen => Instance != null && Instance.overlay != null && Instance.overlay.activeSelf;
 
         readonly MenuStyle style = MenuStyle.Scroll;
@@ -85,6 +101,7 @@ namespace OneLastTime.UI
 
         void Update()
         {
+            if (ProgressionMenu.IsOpen || ProgressionMenu.CloseFrame == Time.frameCount) return;
             EnsureEventSystem();
             if (rebinding.HasValue)
             {
@@ -96,6 +113,13 @@ namespace OneLastTime.UI
                 if (OverlayOpen) Back();
                 else if (!InMainMenuScene) SetPaused(true);
             }
+        }
+
+        void LateUpdate()
+        {
+            if (!paused) return;
+            Time.timeScale = 0f;
+            GameInput.Blocked = true;
         }
 
         void EnsureEventSystem()
@@ -148,7 +172,7 @@ namespace OneLastTime.UI
             GameInput.Blocked = paused;
             if (paused)
             {
-                timeScaleBeforePause = Time.timeScale > 0f ? Time.timeScale : 1f;
+                timeScaleBeforePause = Effects.ActionFeedback.UnpausedTimeScale > 0f ? Effects.ActionFeedback.UnpausedTimeScale : 1f;
                 Time.timeScale = 0f;
                 AudioListener.pause = true;
                 history.Clear();
@@ -158,7 +182,7 @@ namespace OneLastTime.UI
             }
             else
             {
-                Time.timeScale = timeScaleBeforePause;
+                Time.timeScale = Effects.ActionFeedback.ResumeTimeScale(timeScaleBeforePause);
                 AudioListener.pause = false;
                 overlay.SetActive(false);
             }
@@ -657,6 +681,7 @@ namespace OneLastTime.UI
         public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) { target = 1.08f; }
         void Update()
         {
+            if (ProgressionMenu.IsOpen || ProgressionMenu.CloseFrame == Time.frameCount) return;
             float s = Mathf.Lerp(transform.localScale.x, target, Time.unscaledDeltaTime * 18f);
             transform.localScale = new Vector3(s, s, 1f);
         }

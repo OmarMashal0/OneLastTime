@@ -138,8 +138,8 @@ namespace OneLastTime.UI
                 && !screenFading && (health == null || !health.IsDead);
             bool inScene = cinematicLock || advanceOwner != null
                 || (subtitleCanvasGroup != null && subtitleCanvasGroup.alpha > 0.01f);
-            letterboxAmount = Mathf.MoveTowards(letterboxAmount, inScene ? 1f : 0f, Time.unscaledDeltaTime * 4.8f);
-            dramaticAmount = Mathf.MoveTowards(dramaticAmount, DramaticLetterbox ? 1f : 0f, Time.unscaledDeltaTime * (DramaticLetterbox ? 0.4f : 3.5f));
+            letterboxAmount = Mathf.MoveTowards(letterboxAmount, inScene ? 1f : 0f, OneLastTime.UI.GameMenu.GameplayDeltaTime * 4.8f);
+            dramaticAmount = Mathf.MoveTowards(dramaticAmount, DramaticLetterbox ? 1f : 0f, OneLastTime.UI.GameMenu.GameplayDeltaTime * (DramaticLetterbox ? 0.4f : 3.5f));
             float height = Mathf.SmoothStep(0f, 0.112f, letterboxAmount) + Mathf.SmoothStep(0f, 0.11f, dramaticAmount);
             topRail.anchorMin = new Vector2(0f, 1f - height);
             bottomRail.anchorMax = new Vector2(1f, height);
@@ -147,7 +147,7 @@ namespace OneLastTime.UI
             if (playingRyuPortrait && ryuDialogueFrames != null && ryuDialogueFrames.Length > 0)
             {
                 bool dialogueVisible = subtitleCanvasGroup.alpha > 0.01f;
-                portraitElapsed = dialogueVisible ? portraitElapsed + Time.unscaledDeltaTime : 0f;
+                portraitElapsed = dialogueVisible ? portraitElapsed + OneLastTime.UI.GameMenu.GameplayDeltaTime : 0f;
                 int frame = (int)(portraitElapsed * PortraitFramesPerSecond) % ryuDialogueFrames.Length;
                 Sprite sprite = ryuDialogueFrames[frame];
                 if (sprite != null && illustratedArtwork.sprite != sprite) illustratedArtwork.sprite = sprite;
@@ -382,7 +382,7 @@ namespace OneLastTime.UI
                         ShowWords(words, shown);
                     }
 
-                    if (Time.frameCount != firstFrame && ReferenceEquals(advanceOwner, this) &&
+                    if (!GameMenu.IsPaused && Time.frameCount != firstFrame && ReferenceEquals(advanceOwner, this) &&
                         (Input.GetKeyDown(KeyCode.Space) || advanceClicked))
                     {
                         if (Input.GetKeyDown(KeyCode.Space)) lastSpaceFrame = Time.frameCount;
@@ -429,10 +429,10 @@ namespace OneLastTime.UI
             try
             {
                 float elapsed = 0f;
-                while (elapsed < duration || (overlay != null && overlay.voiceSource != null && overlay.voiceSource.isPlaying))
+                while (GameMenu.IsPaused || elapsed < duration || (overlay != null && overlay.voiceSource != null && overlay.voiceSource.isPlaying))
                 {
                     bool ownsPrompt = overlay == null || ReferenceEquals(overlay.advanceOwner, token);
-                    if (Time.frameCount != firstFrame && ownsPrompt)
+                    if (!GameMenu.IsPaused && Time.frameCount != firstFrame && ownsPrompt)
                     {
                         bool space = Input.GetKeyDown(KeyCode.Space);
                         bool alternatePressed = alternate != KeyCode.None && Input.GetKeyDown(alternate);
@@ -566,9 +566,9 @@ namespace OneLastTime.UI
             while (parryPrompt.activeSelf)
             {
                 SetParryKeyPressed(true);
-                yield return new WaitForSecondsRealtime(0.12f);
+                yield return OneLastTime.UI.GameMenu.WaitGameplayRealtime(0.12f);
                 SetParryKeyPressed(false);
-                yield return new WaitForSecondsRealtime(0.18f);
+                yield return OneLastTime.UI.GameMenu.WaitGameplayRealtime(0.18f);
             }
         }
 
@@ -592,7 +592,7 @@ namespace OneLastTime.UI
             parryPrompt.transform.localScale = Vector3.one;
             ((RectTransform)parryPrompt.transform).anchoredPosition = Vector2.zero;
             parryFlash.gameObject.SetActive(true);
-            for (float elapsed = 0f; elapsed < 0.35f; elapsed += Time.unscaledDeltaTime)
+            for (float elapsed = 0f; elapsed < 0.35f; elapsed += OneLastTime.UI.GameMenu.GameplayDeltaTime)
             {
                 float progress = elapsed / 0.35f;
                 parryTop.anchoredPosition = new Vector2(18f, 100f) * progress;
@@ -737,11 +737,11 @@ namespace OneLastTime.UI
                     illustratedName.text = name;
                     bool usePixelFont = isRyu && HasUsableAtlas(pressStartFont);
                     illustratedName.font = usePixelFont ? pressStartFont : illustratedTitleFont;
-                    illustratedName.fontSize = usePixelFont ? 24f : 31f;
+                    illustratedName.fontSize = 30f;
                     illustratedName.characterSpacing = usePixelFont ? 0f : 5f;
                     illustratedLine.font = usePixelFont ? pressStartFont : illustratedBodyFont;
-                    illustratedLine.fontSizeMin = usePixelFont ? 16f : 22f;
-                    illustratedLine.fontSizeMax = usePixelFont ? 24f : 33f;
+                    illustratedLine.fontSizeMin = 20f;
+                    illustratedLine.fontSizeMax = 30f;
                 }
             }
             if (plainCard != null)
@@ -777,7 +777,7 @@ namespace OneLastTime.UI
             while (subtitleText != null && revealCount < lineCharacters)
             {
                 yield return null;
-                revealCount += Time.unscaledDeltaTime * revealRate;
+                revealCount += OneLastTime.UI.GameMenu.GameplayDeltaTime * revealRate;
                 subtitleText.maxVisibleCharacters = Mathf.Min(lineCharacters, (int)revealCount);
             }
             dialogueRoutine = null;

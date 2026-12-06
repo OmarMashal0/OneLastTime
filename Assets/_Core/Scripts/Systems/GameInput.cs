@@ -6,10 +6,10 @@ namespace OneLastTime
     // Bindings are saved in PlayerPrefs. Arrow keys always work for movement as well.
     public static class GameInput
     {
-        public enum Action { MoveLeft, MoveRight, Jump, Sneak, Interact, Attack, AirAttack }
+        public enum Action { MoveLeft, MoveRight, Jump, Sneak, Interact, Attack, AirAttack, Dash, Parry, Heal, Skills }
 
         public static readonly Action[] All =
-            { Action.MoveLeft, Action.MoveRight, Action.Jump, Action.Sneak, Action.Interact, Action.Attack, Action.AirAttack };
+            { Action.MoveLeft, Action.MoveRight, Action.Jump, Action.Sneak, Action.Interact, Action.Attack, Action.Dash, Action.Parry, Action.Heal, Action.Skills };
 
         // set by the pause menu so gameplay ignores keys while it is open
         public static bool Blocked { get; set; }
@@ -23,8 +23,13 @@ namespace OneLastTime
                 case Action.Jump: return KeyCode.Space;
                 case Action.Sneak: return KeyCode.LeftShift;
                 case Action.Interact: return KeyCode.E;
-                case Action.Attack: return KeyCode.J;
-                default: return KeyCode.K;
+                case Action.Attack:
+                case Action.AirAttack: return KeyCode.J;
+                case Action.Dash: return KeyCode.L;
+                case Action.Parry: return KeyCode.K;
+                case Action.Heal: return KeyCode.H;
+                case Action.Skills: return KeyCode.Tab;
+                default: return KeyCode.None;
             }
         }
 
@@ -37,12 +42,30 @@ namespace OneLastTime
                 case Action.Jump: return "Jump";
                 case Action.Sneak: return "Sneak";
                 case Action.Interact: return "Interact / Hide";
-                case Action.Attack: return "Attack";
+                case Action.Attack:
+                case Action.AirAttack: return "Attack (ground / air)";
+                case Action.Dash: return "Dash";
+                case Action.Parry: return "Parry";
+                case Action.Heal: return "Heal";
+                case Action.Skills: return "Skills";
                 default: return "Air Attack";
             }
         }
 
-        static string PrefKey(Action action) => "key_" + action;
+        // Keep the old AirAttack enum for compatibility, but use one attack binding everywhere.
+        static string PrefKey(Action action) => "key_" + (action == Action.AirAttack ? Action.Attack : action);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void MigrateCombatBindings()
+        {
+            if (PlayerPrefs.GetInt("combat_bindings_jkl_v1", 0) == 1) return;
+            PlayerPrefs.SetInt("key_Attack", (int)KeyCode.J);
+            PlayerPrefs.SetInt("key_Parry", (int)KeyCode.K);
+            PlayerPrefs.SetInt("key_Dash", (int)KeyCode.L);
+            PlayerPrefs.DeleteKey("key_AirAttack");
+            PlayerPrefs.SetInt("combat_bindings_jkl_v1", 1);
+            PlayerPrefs.Save();
+        }
 
         public static KeyCode Get(Action action) => (KeyCode)PlayerPrefs.GetInt(PrefKey(action), (int)Default(action));
 

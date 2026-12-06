@@ -27,6 +27,7 @@ namespace OneLastTime.Interaction
                 return;
             }
             IsDead = true;
+            OneLastTime.PlayerProgression.AwardXP(50, "museum.escape");
             OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.WallBreak);
             StartCoroutine(BreakWall());
         }

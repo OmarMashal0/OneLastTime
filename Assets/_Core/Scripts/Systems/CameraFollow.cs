@@ -56,6 +56,7 @@ namespace OneLastTime.Systems
         private Vector3 currentVelocity = Vector3.zero;
         private Camera cam;
         private Vector3 shakeOffset = Vector3.zero;
+        private int shakeRevision;
         private Transform savedTarget;
         private bool isFocusing = false;
         private Vector3 focusOffset = Vector3.zero;
@@ -121,7 +122,7 @@ namespace OneLastTime.Systems
             while (elapsed < duration)
             {
                 if (revision != zoomRevision) yield break;
-                elapsed += Time.unscaledDeltaTime;
+                elapsed += OneLastTime.UI.GameMenu.GameplayDeltaTime;
                 cam.orthographicSize = Mathf.SmoothStep(startSize, targetOrthoSize, elapsed / duration);
                 yield return null;
             }
@@ -130,16 +131,20 @@ namespace OneLastTime.Systems
 
         public IEnumerator Shake(float duration, float magnitude)
         {
+            int revision = ++shakeRevision;
             float elapsed = 0f;
             while (elapsed < duration)
             {
-                elapsed += Time.deltaTime;
-                float x = Random.Range(-1f, 1f) * magnitude;
-                float y = Random.Range(-1f, 1f) * magnitude;
-                shakeOffset = new Vector3(x, y, 0f);
+                if (revision != shakeRevision) yield break;
+                if (Time.timeScale > 0f)
+                {
+                    elapsed += OneLastTime.UI.GameMenu.GameplayDeltaTime;
+                    float strength = magnitude * (1f - Mathf.Clamp01(elapsed / duration));
+                    shakeOffset = new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), 0f) * strength;
+                }
                 yield return null;
             }
-            shakeOffset = Vector3.zero;
+            if (revision == shakeRevision) shakeOffset = Vector3.zero;
         }
 
         public void SetLimits(float newMinX, float newMaxX, float newMinY, float newMaxY)
@@ -219,7 +224,7 @@ namespace OneLastTime.Systems
 
         void LateUpdate()
         {
-            if (target == null) return;
+            if (OneLastTime.UI.GameMenu.IsPaused || target == null) return;
 
             float targetX;
             float targetY;
@@ -278,7 +283,7 @@ namespace OneLastTime.Systems
             Vector3 targetPosition = new Vector3(targetX + shakeOffset.x, targetY + shakeOffset.y, offset.z);
             if (focusEaseElapsed < focusEaseDuration)
             {
-                focusEaseElapsed += Time.unscaledDeltaTime;
+                focusEaseElapsed += OneLastTime.UI.GameMenu.GameplayDeltaTime;
                 float t = Mathf.SmoothStep(0f, 1f, focusEaseElapsed / focusEaseDuration);
                 transform.position = Vector3.Lerp(focusEaseStart, targetPosition, t);
                 currentVelocity = Vector3.zero;

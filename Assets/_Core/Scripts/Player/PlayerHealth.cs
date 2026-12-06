@@ -12,25 +12,93 @@ namespace OneLastTime.Player
         private Rigidbody2D rb;
         private Animator anim;
         private PlayerMovement playerMovement;
+        private int combatHealth = 100;
+        public int CurrentHealth => combatHealth;
+        public int MaxHealth => 100 + OneLastTime.PlayerProgression.HealthBonus;
+        private int previousMaxHealth;
+        private void ApplyUpgrades()
+        {
+            if (!isDead) combatHealth = Mathf.Clamp(combatHealth + MaxHealth - previousMaxHealth, 1, MaxHealth);
+            previousMaxHealth = MaxHealth;
+        }
+        private void OnDestroy() => OneLastTime.PlayerProgression.Changed -= ApplyUpgrades;
+        public bool HealHalf()
+        {
+            if (isDead || combatHealth >= MaxHealth) return false;
+            combatHealth = Mathf.Min(MaxHealth, combatHealth + Mathf.CeilToInt(MaxHealth * 0.5f));
+            return true;
+        }
         private bool isDead;
+        private float protectedUntil;
         private bool deathAnimComplete;
 
         public bool IsDead => isDead;
 
         void Awake()
         {
+            combatHealth = previousMaxHealth = MaxHealth;
+            OneLastTime.PlayerProgression.Changed += ApplyUpgrades;
             rb = GetComponent<Rigidbody2D>();
             anim = GetComponent<Animator>();
             playerMovement = GetComponent<PlayerMovement>();
         }
 
+        public void TakeProjectileHit(Vector3 hitPoint, Component attacker)
+        {
+            // Museum guard bullets are lethal, regardless of health, armor, dash or parry.
+            if (gameObject.scene.path.StartsWith("Assets/Level1_Museum/"))
+            {
+                TakeFatalHit(hitPoint);
+                return;
+            }
+            // dashing slips through shots; a hit grants a second of mercy so one volley can't chain-kill
+            if (isDead || Time.time < protectedUntil || (playerMovement != null && playerMovement.IsDashing)) return;
+            int damage = 50;
+            var parry = GetComponent<PlayerParry>();
+            if (parry != null)
+            {
+                damage = parry.ResolveHit(damage, hitPoint, out bool perfect);
+                if (perfect) parry.Counter(attacker);
+            }
+            damage = OneLastTime.PlayerProgression.IncomingDamage(damage);
+            int before = combatHealth;
+            combatHealth = Mathf.Max(0, combatHealth - damage);
+            ShowDamageTaken(before - combatHealth);
+            if (damage > 0) { var healing = GetComponent<PlayerHealing>(); if (healing != null) healing.Cancel(); }
+            if (damage > 0 && combatHealth > 0)
+            {
+                protectedUntil = Time.time + 1f;
+                var body = GetComponent<SpriteRenderer>();
+                if (body != null) OneLastTime.Effects.ActionFeedback.HitFlash(body, 0.15f);
+                OneLastTime.Effects.ActionFeedback.HitStop(0.06f);
+                var cam = Camera.main != null ? Camera.main.GetComponent<OneLastTime.Systems.CameraFollow>() : null;
+                if (cam != null) cam.StartCoroutine(cam.Shake(0.22f, 0.2f));
+            }
+            if (combatHealth == 0) TakeFatalHit(hitPoint);
+        }
+
         public void TakeFatalHit(Vector3 hitPoint)
         {
             if (isDead) return;
+            ShowDamageTaken(combatHealth);
+            combatHealth = 0;
             isDead = true;
+            var healing = GetComponent<PlayerHealing>();
+            if (healing != null) healing.Cancel();
+            var parry = GetComponent<PlayerParry>();
+            if (parry != null) parry.Cancel();
             OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Death);
 
             StartCoroutine(DeathRoutine());
+        }
+
+        private void ShowDamageTaken(int amount)
+        {
+            var body = GetComponent<Collider2D>();
+            Vector3 point = body != null
+                ? new Vector3(body.bounds.center.x, body.bounds.max.y, transform.position.z)
+                : transform.position + Vector3.up;
+            OneLastTime.Effects.ActionFeedback.DamageNumber(point, amount, received: true);
         }
 
         // animation event called at the end of the death clip
@@ -79,6 +147,7 @@ namespace OneLastTime.Player
         public void RestorePlayer()
         {
             isDead = false;
+            combatHealth = MaxHealth;
 
             if (rb != null)
             {

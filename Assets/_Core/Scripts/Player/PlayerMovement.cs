@@ -12,6 +12,22 @@ public class PlayerMovement : MonoBehaviour
     public float deceleration = 80f;
     public float jumpVelocity = 14.5f;
 
+    [Header("Dash")]
+    [SerializeField] private Texture2D dashSheet;
+    [SerializeField] private float dashSpeed = 18f;
+    [SerializeField] private float dashDuration = 0.24f;
+    [SerializeField] private float dashCooldown = 0.7f;
+    public bool IsDashing { get; private set; }
+    private float dashElapsed, nextDashTime, dashGravity, dashDirection;
+    private float nextDashEcho;
+    private Sprite[] dashFrames;
+    private SpriteRenderer dashRenderer;
+    private SpriteRenderer dashPose;
+    private bool rendererBeforeDash;
+    private Sprite spriteBeforeDash;
+    private bool animatorBeforeDash;
+    private readonly RaycastHit2D[] dashHits = new RaycastHit2D[8];
+
     [Header("Sneak")]
     public float sneakSpeed = 3.2f;
     public KeyCode sneakKey = KeyCode.LeftShift;
@@ -40,8 +56,13 @@ public class PlayerMovement : MonoBehaviour
     public float wallCheckDistance = 0.2f;
 
     public bool canMove = true;
+    public bool CombatActionLocked { get; set; }
     public bool controlsInverted = false;
 
+    private OneLastTime.Player.PlayerHealing healing;
+    public bool IsHealing => healing != null && healing.IsHealing;
+    private OneLastTime.Player.PlayerParry parry;
+    public bool IsParrying => parry != null && parry.IsBusy;
     private Rigidbody2D rb;
     private Collider2D col;
     private Animator anim;
@@ -49,6 +70,12 @@ public class PlayerMovement : MonoBehaviour
     private bool grounded;
     private float moveInput;
     private float coyoteCounter;
+    private bool airJumpAvailable = true;
+    [Header("Double-jump flip")]
+    [SerializeField] private Sprite[] frontFlipFrames;
+    [SerializeField] private float frontFlipDuration = 0.48f;
+    private bool frontFlipActive;
+    private float frontFlipElapsed;
     private float jumpBufferCounter;
 
     private bool isTouchingWall;
@@ -79,6 +106,8 @@ public class PlayerMovement : MonoBehaviour
 
     void Start()
     {
+        healing = GetComponent<OneLastTime.Player.PlayerHealing>();
+        parry = GetComponent<OneLastTime.Player.PlayerParry>();
         rb = GetComponent<Rigidbody2D>();
         col = GetComponent<Collider2D>();
         anim = GetComponent<Animator>();
@@ -92,6 +121,14 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
+        dashRenderer = GetComponent<SpriteRenderer>();
+        if (dashSheet != null)
+        {
+            dashFrames = new Sprite[8];
+            for (int i = 0; i < dashFrames.Length; i++)
+                dashFrames[i] = Sprite.Create(dashSheet, new Rect(i * 96, 0, 96, 96),
+                    new Vector2(0.5f, 0.33f), 16f, 0, SpriteMeshType.FullRect);
+        }
         playerAttack = GetComponent<OneLastTime.Player.PlayerAttack>();
         if (playerAttack == null)
         {
@@ -101,18 +138,26 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
+        if (OneLastTime.UI.GameMenu.IsPaused) return;
+        if (IsDashing && (!canMove || OneLastTime.GameInput.Blocked)) EndDash();
+        if (canMove && !CombatActionLocked && !IsHealing && !IsParrying && !IsClimbing && !IsDashing && Time.timeScale > 0f &&
+            Time.time >= nextDashTime && dashFrames != null && grounded &&
+            (playerAttack == null || !playerAttack.IsAttacking) &&
+            OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Dash))
+            BeginDash();
         // check sneak input
         isSneaking = canMove && (OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak) || (!OneLastTime.GameInput.Blocked && Input.GetKey(altSneakKey)));
 
         // horizontal input
-        moveInput = canMove ? OneLastTime.GameInput.Horizontal : 0f;
+        bool attacking = playerAttack != null && playerAttack.IsAttacking;
+        moveInput = canMove && !IsParrying && !IsHealing && !attacking ? OneLastTime.GameInput.Horizontal : 0f;
         if (controlsInverted) moveInput = -moveInput;
 
         // jump buffer lets players press jump slightly before hitting the ground
         bool spacePressed = OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Jump);
         bool jumpPressed = !(spacePressed && ConfrontationOverlay.SpaceAdvancesDialogue)
             && spacePressed;
-        if (canMove && !IsClimbing && jumpPressed)
+        if (canMove && !IsHealing && !IsParrying && !IsClimbing && !attacking && jumpPressed)
         {
             jumpBufferCounter = jumpBufferTime;
         }
@@ -155,6 +200,38 @@ public class PlayerMovement : MonoBehaviour
     {
         if (rb == null) return;
 
+        if (IsParrying || IsHealing) { rb.velocity = new Vector2(0f, rb.velocity.y); jumpBufferCounter = 0f; return; }
+        if (playerAttack != null && playerAttack.IsAttacking)
+        {
+            rb.velocity = new Vector2(0f, rb.velocity.y);
+            jumpBufferCounter = 0f;
+            CheckGrounded();
+            ApplyJumpGravity();
+            return;
+        }
+        if (IsDashing)
+        {
+            if (!canMove || OneLastTime.GameInput.Blocked) { EndDash(); return; }
+            CheckGroundedRays();
+            if (!grounded) { EndDash(); return; }
+            float distance = dashSpeed * Time.fixedDeltaTime;
+            var filter = new ContactFilter2D();
+            filter.SetLayerMask(Physics2D.GetLayerCollisionMask(gameObject.layer));
+            filter.useTriggers = false;
+            int count = rb.Cast(Vector2.right * dashDirection, filter, dashHits, distance + 0.04f);
+            for (int i = 0; i < count; i++)
+                if (Vector2.Dot(dashHits[i].normal, Vector2.right * dashDirection) < -0.5f)
+                { EndDash(); return; }
+            rb.velocity = new Vector2(dashDirection * dashSpeed, 0);
+            dashElapsed += Time.fixedDeltaTime;
+            if (dashElapsed >= nextDashEcho)
+            {
+                nextDashEcho = dashElapsed + 0.05f;
+                OneLastTime.Effects.ActionFeedback.Afterimage(dashPose);
+            }
+            if (dashElapsed >= dashDuration) EndDash();
+            return;
+        }
         if (IsClimbing)
         {
             if (canMove) AdvanceClimb();
@@ -169,7 +246,7 @@ public class PlayerMovement : MonoBehaviour
         {
             if (jumpBufferCounter <= 0f && TryStartClimb()) return;
 
-            float currentMaxSpeed = isSneaking ? sneakSpeed : moveSpeed;
+            float currentMaxSpeed = (isSneaking ? sneakSpeed : moveSpeed) * OneLastTime.PlayerProgression.SpeedMultiplier;
             float targetSpeed = moveInput * currentMaxSpeed;
             float rate = (moveInput != 0f) ? acceleration : deceleration;
 
@@ -204,6 +281,19 @@ public class PlayerMovement : MonoBehaviour
                     {
                         anim.SetTrigger("wallJump");
                     }
+                }
+                else if (!grounded && airJumpAvailable && OneLastTime.PlayerProgression.HasDoubleJump)
+                {
+                    airJumpAvailable = false;
+                    frontFlipActive = frontFlipFrames != null && frontFlipFrames.Length > 0;
+                    frontFlipElapsed = 0f;
+                    rb.velocity = new Vector2(rb.velocity.x, jumpVelocity);
+                    jumpBufferCounter = 0f;
+                    coyoteCounter = 0f;
+                    isWallSliding = false;
+                    OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Jump);
+                    OneLastTime.Effects.ActionFeedback.Burst(transform.position + Vector3.down * 0.4f,
+                        new Color(0.8f, 0.87f, 0.95f), 6);
                 }
             }
             else if (grounded && isOnSlope)
@@ -240,16 +330,7 @@ public class PlayerMovement : MonoBehaviour
                 }
                 else
                 {
-                    // faster fall and variable jump height
-                    bool jumpHeld = OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Jump);
-                    if (rb.velocity.y < 0)
-                    {
-                        rb.velocity += Vector2.up * Physics2D.gravity.y * (fallMultiplier - 1f) * Time.fixedDeltaTime;
-                    }
-                    else if (rb.velocity.y > 0 && !jumpHeld)
-                    {
-                        rb.velocity += Vector2.up * Physics2D.gravity.y * (lowJumpMultiplier - 1f) * Time.fixedDeltaTime;
-                    }
+                    ApplyJumpGravity();
                 }
             }
 
@@ -317,6 +398,7 @@ public class PlayerMovement : MonoBehaviour
     private static bool CanClimbSurface(Collider2D surface)
     {
         return surface != null
+            && surface.GetComponentInParent<NoClimbSurface>() == null
             && surface.GetComponentInParent<BreakableBarricade>() == null
             && surface.GetComponentInParent<JailBarLeverPuzzle>() == null;
     }
@@ -359,7 +441,95 @@ public class PlayerMovement : MonoBehaviour
 
     private void OnDisable()
     {
+        frontFlipActive = false;
+        EndDash();
         EndClimb();
+    }
+
+    private void LateUpdate()
+    {
+        if (frontFlipActive && Time.timeScale > 0f)
+        {
+            if (!canMove || CombatActionLocked || IsClimbing || IsDashing || IsParrying || IsHealing ||
+                (grounded && rb.velocity.y <= 0f) || (playerAttack != null && playerAttack.IsAttacking))
+                frontFlipActive = false;
+            else
+            {
+                frontFlipElapsed += Time.deltaTime;
+                if (frontFlipElapsed >= frontFlipDuration) frontFlipActive = false;
+                else if (dashRenderer != null)
+                    dashRenderer.sprite = frontFlipFrames[Mathf.Min(frontFlipFrames.Length - 1,
+                        (int)(frontFlipElapsed / frontFlipDuration * frontFlipFrames.Length))];
+            }
+        }
+        if (IsDashing && dashPose != null)
+        {
+            float progress = Mathf.Clamp01(dashElapsed / dashDuration);
+            float pose = Mathf.SmoothStep(0f, 1f, Mathf.Min(progress / 0.15f, (1f - progress) / 0.2f));
+            float height = Mathf.Lerp(1f, 0.84f, pose);
+            dashPose.sprite = dashFrames[Mathf.Min(7, (int)(progress * 8))];
+            dashPose.color = dashRenderer.color;
+            dashPose.transform.localScale = new Vector3(Mathf.Lerp(1f, 1.05f, pose), height, 1f);
+            float feet = spriteBeforeDash != null ? spriteBeforeDash.bounds.min.y : -1f;
+            dashPose.transform.localPosition = new Vector3(0.06f * pose, feet * (1f - height), 0f);
+            dashPose.transform.localRotation = Quaternion.Euler(0f, 0f, -10f * pose);
+        }
+    }
+
+    private void BeginDash()
+    {
+        if (!grounded) return;
+        IsDashing = true;
+        dashElapsed = 0f;
+        nextDashEcho = 0f;
+        OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordSwing, 0.55f);   // airy whoosh
+        OneLastTime.Effects.ActionFeedback.Burst(transform.position + Vector3.up * 0.2f, new Color(0.85f, 0.8f, 0.7f, 0.8f), 6, 1f);
+        nextDashTime = Time.time + dashDuration + dashCooldown;
+        dashDirection = Mathf.Sign(transform.localScale.x);
+        dashGravity = rb.gravityScale;
+        rb.gravityScale = 0f;
+        jumpBufferCounter = 0f;
+        spriteBeforeDash = dashRenderer.sprite;
+        rendererBeforeDash = dashRenderer.enabled;
+        if (dashPose == null)
+        {
+            dashPose = new GameObject("DashPose").AddComponent<SpriteRenderer>();
+            dashPose.transform.SetParent(transform, false);
+        }
+        dashPose.sortingLayerID = dashRenderer.sortingLayerID;
+        dashPose.sortingOrder = dashRenderer.sortingOrder;
+        dashPose.sharedMaterial = dashRenderer.sharedMaterial;
+        dashPose.flipX = dashRenderer.flipX;
+        dashPose.flipY = dashRenderer.flipY;
+        dashPose.color = dashRenderer.color;
+        dashPose.sprite = dashFrames[0];
+        dashPose.transform.localPosition = Vector3.zero;
+        dashPose.transform.localScale = Vector3.one;
+        dashPose.transform.localRotation = Quaternion.identity;
+        dashPose.enabled = true;
+        dashRenderer.enabled = false;
+        animatorBeforeDash = anim != null && anim.enabled;
+        if (animatorBeforeDash) anim.enabled = false;
+    }
+
+    private void EndDash()
+    {
+        if (!IsDashing) return;
+        IsDashing = false;
+        if (rb != null) { rb.gravityScale = dashGravity; rb.velocity = new Vector2(dashDirection * moveSpeed, 0f); }   // carry into a run instead of stopping dead
+        if (dashPose != null) dashPose.enabled = false;
+        if (dashRenderer != null)
+        {
+            dashRenderer.sprite = spriteBeforeDash;
+            dashRenderer.enabled = rendererBeforeDash;
+        }
+        if (anim != null && animatorBeforeDash) anim.enabled = true;
+    }
+
+    private void OnDestroy()
+    {
+        if (dashFrames != null)
+            foreach (var frame in dashFrames) Destroy(frame);
     }
 
     private readonly RaycastHit2D[] wallHitBuffer = new RaycastHit2D[8];
@@ -474,11 +644,21 @@ public class PlayerMovement : MonoBehaviour
         OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Footstep, isSneaking ? 0.35f : 1f);
     }
 
+    void ApplyJumpGravity()
+    {
+        bool jumpHeld = OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Jump);
+        if (rb.velocity.y < 0)
+            rb.velocity += Vector2.up * Physics2D.gravity.y * (fallMultiplier - 1f) * Time.fixedDeltaTime;
+        else if (rb.velocity.y > 0 && !jumpHeld)
+            rb.velocity += Vector2.up * Physics2D.gravity.y * (lowJumpMultiplier - 1f) * Time.fixedDeltaTime;
+    }
+
     void CheckGrounded()
     {
         UpdateFootsteps();
         bool wasGrounded = grounded;
         CheckGroundedRays();
+        if (grounded) airJumpAvailable = true;
         if (grounded && !wasGrounded && Time.time - lastGroundedTime > 0.25f) OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Land);
         if (grounded) lastGroundedTime = Time.time;
     }

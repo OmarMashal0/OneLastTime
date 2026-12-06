@@ -14,10 +14,6 @@ namespace OneLastTime.Player
         [Header("State")]
         [SerializeField] private bool attacksUnlocked = false;
 
-        [Header("Attack Controls")]
-        [SerializeField] private KeyCode groundAttackKey = KeyCode.J;
-        [SerializeField] private KeyCode airAttackKey = KeyCode.K;
-
         [Header("Animation Frames")]
         [SerializeField] private Sprite[] attack1Frames;
         [SerializeField] private Sprite[] attack2Frames;
@@ -131,7 +127,7 @@ namespace OneLastTime.Player
 
         void Update()
         {
-            if (!attacksUnlocked) return;
+            if (!attacksUnlocked || (playerMovement != null && (playerMovement.IsDashing || playerMovement.IsParrying || playerMovement.IsHealing))) return;
             if (playerHealth != null && playerHealth.IsDead) return;
             if (playerMovement != null && playerMovement.IsClimbing) return;
 
@@ -172,7 +168,7 @@ namespace OneLastTime.Player
             else
             {
                 if (!isAttacking && !hasAirAttacked &&
-                    (OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Attack) || OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.AirAttack)))
+                    OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Attack))
                 {
                     StartAirAttack();
                 }
@@ -182,6 +178,21 @@ namespace OneLastTime.Player
         public void UnlockAttacks()
         {
             attacksUnlocked = true;
+        }
+
+        // Animation only: the parry owns the single counter damage callback and movement lock.
+        internal IEnumerator PlayCounterSlash(System.Action strike)
+        {
+            Sprite[] counterFrames = GetGroundAttackFrames(0);
+            if (counterFrames == null || counterFrames.Length == 0) { strike?.Invoke(); yield break; }
+            OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordSwing, 0.8f);
+            int hitFrame = Mathf.Clamp(GetGroundHitFrame(0), 0, counterFrames.Length - 1);
+            for (int i = 0; i < counterFrames.Length; i++)
+            {
+                if (sr != null && counterFrames[i] != null) sr.sprite = counterFrames[i];
+                if (i == hitFrame) strike?.Invoke();
+                yield return new WaitForSeconds(0.045f / OneLastTime.PlayerProgression.AttackSpeedMultiplier);
+            }
         }
 
         internal IEnumerator PlayParrySlash(System.Action<float> approach, System.Action cut, float step = 0.075f)
@@ -214,7 +225,7 @@ namespace OneLastTime.Player
 
                     if (elapsed >= frameCount * step) break;
                     yield return null;
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += OneLastTime.UI.GameMenu.GameplayDeltaTime;
                 }
                 while (true);
             }
@@ -245,6 +256,7 @@ namespace OneLastTime.Player
         IEnumerator GroundAttackRoutine(int step)
         {
             isAttacking = true;
+            if (rb != null) rb.velocity = new Vector2(0f, rb.velocity.y);
             comboBuffered = false;
             OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordSwing);
             hitTargets.Clear();
@@ -273,7 +285,7 @@ namespace OneLastTime.Player
                         PerformHitDetection(damage);
                     }
 
-                    yield return new WaitForSeconds(frameDuration);
+                    yield return new WaitForSeconds(frameDuration / OneLastTime.PlayerProgression.AttackSpeedMultiplier);
                 }
             }
 
@@ -304,6 +316,7 @@ namespace OneLastTime.Player
         IEnumerator AirAttackRoutine()
         {
             isAttacking = true;
+            if (rb != null) rb.velocity = new Vector2(0f, rb.velocity.y);
             hasAirAttacked = true;
             OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordSwing);
             hitTargets.Clear();
@@ -330,7 +343,7 @@ namespace OneLastTime.Player
                         PerformHitDetection(damage);
                     }
 
-                    yield return new WaitForSeconds(frameDuration);
+                    yield return new WaitForSeconds(frameDuration / OneLastTime.PlayerProgression.AttackSpeedMultiplier);
 
                     // cancel early if landed
                     if (playerMovement != null && playerMovement.IsGrounded && i > 2)
@@ -366,6 +379,8 @@ namespace OneLastTime.Player
             if (hits == null || hits.Length == 0) return;
 
             bool hitSomething = false;
+            bool heavyHit = damage >= 2;
+            Vector3 impactPoint = origin;
 
             foreach (var col in hits)
             {
@@ -376,7 +391,12 @@ namespace OneLastTime.Player
                 if (damageable != null && !damageable.IsDead && hitTargets.Add(damageable))
                 {
                     if (feedback != null) feedback.PlayImpact(col.ClosestPoint(origin), facingDir);
-                    damageable.TakeDamage(damage);
+                    damageable.TakeDamage(OneLastTime.PlayerProgression.SwordDamage(damage));
+                    impactPoint = col.ClosestPoint(origin);
+                    heavyHit |= damageable.IsDead;
+                    var body = col.GetComponentInParent<SpriteRenderer>();
+                    if (body == null) body = col.GetComponentInChildren<SpriteRenderer>();
+                    if (body != null) OneLastTime.Effects.ActionFeedback.HitFlash(body, 0.09f);
                     OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordHit);
                     hitSomething = true;
                 }
@@ -389,16 +409,8 @@ namespace OneLastTime.Player
 
             if (hitSomething)
             {
-                StartCoroutine(HitStopRoutine(0.04f));
+                OneLastTime.Effects.ActionFeedback.SwordHit(impactPoint, heavyHit);
             }
-        }
-
-        IEnumerator HitStopRoutine(float duration)
-        {
-            // micro pause on successful attack hit for punchy game feel
-            Time.timeScale = 0.1f;
-            yield return new WaitForSecondsRealtime(duration);
-            Time.timeScale = 1.0f;
         }
 
         Sprite[] GetGroundAttackFrames(int step)
