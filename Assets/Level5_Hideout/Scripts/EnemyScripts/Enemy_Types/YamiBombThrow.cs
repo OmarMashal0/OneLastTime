@@ -102,14 +102,15 @@ namespace Level5Hideout.Enemies
             Vector2 start = (Vector2)player.transform.position + Vector2.right * facing * 0.46f;
             var bomb = new GameObject("Explosive Shuriken in Flight").AddComponent<SpriteRenderer>();
             bomb.sprite = shurikenSprite;
+            bomb.sharedMaterial = floorPickups[0].sharedMaterial;
             bomb.sortingLayerID = floorPickups[0].sortingLayerID;
             bomb.sortingOrder = 15;
-            bomb.color = new Color(0.85f, 0.95f, 0.76f);
-            bomb.transform.localScale = Vector3.one * (0.52f / shurikenSprite.bounds.size.x);
+            bomb.color = Color.white;
+            bomb.transform.localScale = Vector3.one * (0.78f / shurikenSprite.bounds.size.x);
             SpriteRenderer glow = Instantiate(floorGlows[0], bomb.transform);
             glow.name = "Shuriken Glow";
             glow.transform.localPosition = Vector3.zero;
-            glow.transform.localScale = Vector3.one * (1.2f / (glow.sprite.bounds.size.x * bomb.transform.localScale.x));
+            glow.transform.localScale = Vector3.one * (1.65f / (glow.sprite.bounds.size.x * bomb.transform.localScale.x));
             glow.sortingOrder = bomb.sortingOrder - 1;
             glow.enabled = true;
 

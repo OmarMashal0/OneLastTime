@@ -11,8 +11,11 @@ namespace Level5Hideout.Enemies
         public LayerMask ground;
         public YamiShield shield;
         public bool useBossRules;
+        [SerializeField] private YamiFightIntro fightIntro;
+        [SerializeField] private AudioClip bossMusic;
+        [SerializeField, Min(0f)] private float bossMusicStartSeconds;
         [Min(1)] public int katanaSlashDamage = 8;
-        public bool CanReceiveKatanaSlash => useBossRules && shield.IsBroken && !IsDead && !player.IsDead;
+        public bool CanReceiveKatanaSlash => !IntroHeld && useBossRules && shield.IsBroken && !IsDead && !player.IsDead;
 
         [Header("Duel Settings")]
         public int health = 24;
@@ -33,6 +36,7 @@ namespace Level5Hideout.Enemies
         public override float Recovery => recovery;
         public int PlayerHealthRemaining { get; private set; }
         public bool IsDead => CurrentHealth <= 0f;
+        public bool IntroHeld { get; private set; }
 
         private Animator animator;
         private SpriteRenderer sprite;
@@ -45,6 +49,9 @@ namespace Level5Hideout.Enemies
         private bool swordActive;
         private bool hitThisSwing;
         private bool playerDied;
+        private bool bossMusicStarted;
+        private float introBodySpeed;
+        private float introShieldSpeed;
         private bool pursuitJumping;
         private float nextPursuitJump;
         private YamiShieldedState shieldedState;
@@ -68,12 +75,62 @@ namespace Level5Hideout.Enemies
             hurtState = new YamiHurtState(this, StateMachine);
             deathState = new YamiDeathState(this, StateMachine);
             ResetDuel();
+
+            if (fightIntro && fightIntro.isActiveAndEnabled)
+                HoldForIntro();
+            else
+                StartBossMusic();
+        }
+
+        private void HoldForIntro()
+        {
+            IntroHeld = true;
+            introBodySpeed = animator.speed;
+            introShieldSpeed = shield.animationController.speed;
+            animator.Update(0f);
+            shield.animationController.Update(0f);
+            animator.speed = 0f;
+            shield.animationController.speed = 0f;
+        }
+
+        internal void ReleaseIntroHold()
+        {
+            if (!IntroHeld) return;
+            IntroHeld = false;
+            animator.speed = introBodySpeed;
+            shield.animationController.speed = introShieldSpeed;
+        }
+
+        private void StartBossMusic()
+        {
+            if (!bossMusicStarted && bossMusic != null && AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayMusic(bossMusic, bossMusicStartSeconds);
+                bossMusicStarted = true;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            StopBossMusic();
+        }
+
+        private void StopBossMusic()
+        {
+            if (!bossMusicStarted)
+                return;
+
+            bossMusicStarted = false;
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.StopMusic();
         }
 
         private void FixedUpdate()
         {
-            if (CurrentHealth <= 0f)
+            if (IntroHeld || CurrentHealth <= 0f)
                 return;
+
+            StartBossMusic();
 
             if (player.IsDead)
             {
@@ -158,8 +215,15 @@ namespace Level5Hideout.Enemies
             float stoppingRange = useBossRules ? attackRange - 0.12f : attackRange;
             float speed = !hasGroundAhead || gap <= stoppingRange ? 0f :
                 direction * Mathf.Min(pursuitSpeed, (gap - stoppingRange) / Time.fixedDeltaTime);
+            if (fightIntro && Mathf.Abs(speed) > Mathf.Abs(RB.velocity.x))
+            {
+                // Build into the first stride while preserving the close-range stopping cap.
+                float currentSpeed = Mathf.Max(0f, RB.velocity.x * direction);
+                speed = direction * Mathf.MoveTowards(currentSpeed, Mathf.Abs(speed), 58f * Time.fixedDeltaTime);
+            }
+
             MoveEnemy(new Vector2(speed, RB.velocity.y));
-            animator.SetBool("Moving", speed != 0f);
+            animator.SetBool("Moving", Mathf.Abs(speed) > 0.12f);
         }
 
         private bool UpdatePursuitJump(Bounds bounds, Vector2 offset, float gap)
@@ -226,6 +290,15 @@ namespace Level5Hideout.Enemies
 
         public override void PlayChasePose()
         {
+            if (fightIntro)
+            {
+                AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(0);
+                if (current.IsName("Idle") || current.IsName("Run"))
+                {
+                    animator.speed = 1f;
+                    return;
+                }
+            }
             PlayIdlePose();
         }
 
@@ -361,6 +434,7 @@ namespace Level5Hideout.Enemies
 
         public override void Die()
         {
+            StopBossMusic();
             StateMachine.ChangeState(deathState);
         }
 

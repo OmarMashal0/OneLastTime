@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -14,6 +15,46 @@ namespace Level5Hideout.Enemies
         public AudioClip crackSound;
         public AudioClip breakSound;
         [SerializeField] private TMP_Text hitFeedback;
+        [System.Serializable]
+        private struct ArmorFrame
+        {
+            public Sprite normal;
+            public Sprite armored;
+        }
+
+        [SerializeField] private SpriteRenderer armoredBody;
+        [SerializeField] private ArmorFrame[] armorFrames;
+        [SerializeField] private Material armorMaterial;
+        [SerializeField] private Sprite armorShard;
+        private const float ReforgeDuration = 0.46f;
+        private Material normalMaterial;
+        private SpriteRenderer[] shards;
+        private bool reforging;
+        private readonly Dictionary<Sprite, Sprite> armorByNormal = new Dictionary<Sprite, Sprite>();
+        private Sprite lastNormalFrame, lastArmoredFrame;
+
+        private void Awake()
+        {
+            if (!armoredBody || armorFrames == null) return;
+            foreach (ArmorFrame frame in armorFrames)
+                if (frame.normal && frame.armored)
+                    armorByNormal[frame.normal] = frame.armored;
+
+            normalMaterial = armoredBody.sharedMaterial;
+            if (!armorShard || !armorMaterial) return;
+            shards = new SpriteRenderer[8];
+            for (int i = 0; i < shards.Length; i++)
+            {
+                var shard = new GameObject("Armor Shard").AddComponent<SpriteRenderer>();
+                shard.transform.SetParent(armoredBody.transform, false);
+                shard.sprite = armorShard;
+                shard.sharedMaterial = armorMaterial;
+                shard.sortingLayerID = armoredBody.sortingLayerID;
+                shard.sortingOrder = armoredBody.sortingOrder + 2;
+                shard.enabled = false;
+                shards[i] = shard;
+            }
+        }
 
         public bool IsBroken { get; private set; }
         public bool CanTakeBomb => !IsBroken && !breaking;
@@ -34,6 +75,7 @@ namespace Level5Hideout.Enemies
         {
             HitsRemaining = Mathf.Max(1, bombHitsRequired);
             Durability = useBossDurability ? Mathf.Max(1, bossDurability) : HitsRemaining;
+            reforging = armoredBody && IsBroken;
             IsBroken = false;
             breaking = false;
             activatedAt = Time.time;
@@ -41,8 +83,8 @@ namespace Level5Hideout.Enemies
             explosiveFlash = false;
             if (hitFeedback)
                 hitFeedback.enabled = false;
-            dome.enabled = true;
-            glow.enabled = true;
+            dome.enabled = !armoredBody;
+            glow.enabled = !armoredBody;
             barrier.enabled = true;
             animationController.Play("Activate", 0, 0f);
         }
@@ -69,6 +111,8 @@ namespace Level5Hideout.Enemies
                 return;
             }
 
+            if (armoredBody) return;
+
             float fade = Mathf.SmoothStep(0f, 1f, (Time.time - activatedAt) / 0.23f);
             float flash = Mathf.Clamp01((flashUntil - Time.time) / (explosiveFlash ? 0.28f : 0.15f));
             float pulse = 0.94f + Mathf.Sin(Time.time * 2.2f) * 0.06f;
@@ -82,6 +126,79 @@ namespace Level5Hideout.Enemies
             dome.color = new Color(tint.r, tint.g, tint.b, opacity * fade * pulse);
             glow.color = new Color(0.28f, 0.83f, 0.62f, (0.28f + flash * 0.25f) * fade);
         }
+
+        private void LateUpdate()
+        {
+            if (!armoredBody) return;
+            float reforgeProgress = Mathf.Clamp01((Time.time - activatedAt) / ReforgeDuration);
+            if (reforging && reforgeProgress >= 1f) reforging = false;
+            UpdateArmorShards(reforgeProgress);
+
+            if (IsBroken || (reforging && reforgeProgress < 0.72f))
+            {
+                RestoreNormalFrame();
+                return;
+            }
+
+            Sprite current = armoredBody.sprite;
+            if (current && armorByNormal.TryGetValue(current, out Sprite armoredFrame))
+            {
+                lastNormalFrame = current;
+                lastArmoredFrame = armoredFrame;
+                armoredBody.sprite = armoredFrame;
+            }
+            if (armorMaterial && lastArmoredFrame && armoredBody.sprite == lastArmoredFrame)
+                armoredBody.sharedMaterial = armorMaterial;
+        }
+
+        private void UpdateArmorShards(float reforgeProgress)
+        {
+            if (shards == null) return;
+
+            var pose = animationController.GetCurrentAnimatorStateInfo(0);
+            bool bursting = breaking && !IsBroken && pose.IsName("Break");
+            if (!bursting && !reforging)
+            {
+                foreach (var shard in shards) shard.enabled = false;
+                return;
+            }
+
+            float progress = bursting ? Mathf.Clamp01(pose.normalizedTime) : reforgeProgress;
+            float spread = bursting ? Mathf.Sqrt(progress) : (1f - progress) * (1f - progress);
+            float alpha = bursting ? 1f - Mathf.SmoothStep(0f, 1f, progress) :
+                Mathf.Sin(progress * Mathf.PI);
+            Vector3 chest = armoredBody.bounds.center + Vector3.up * 0.25f;
+            for (int i = 0; i < shards.Length; i++)
+            {
+                float angle = i * (2f * Mathf.PI / shards.Length) + 0.35f;
+                float radius = (1.15f + (i % 3) * 0.32f) * spread;
+                Vector3 offset = new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius * 0.7f, 0f);
+                if (bursting) offset.y -= 0.7f * progress * progress;
+                SpriteRenderer shard = shards[i];
+                shard.enabled = true;
+                shard.transform.SetPositionAndRotation(chest + offset, Quaternion.Euler(0f, 0f,
+                    angle * Mathf.Rad2Deg + (bursting ? 1f : -1f) * progress * 150f));
+                shard.transform.localScale = Vector3.one * (0.40f + (i % 3) * 0.11f);
+                shard.color = new Color(1f, 0.88f, 0.86f, alpha);
+            }
+        }
+
+        private void OnDisable()
+        {
+            RestoreNormalFrame();
+            if (shards != null)
+                foreach (var shard in shards) shard.enabled = false;
+        }
+
+        private void RestoreNormalFrame()
+        {
+            if (!armoredBody) return;
+            if (lastArmoredFrame && armoredBody.sprite == lastArmoredFrame)
+                armoredBody.sprite = lastNormalFrame;
+            if (armorMaterial && armoredBody.sharedMaterial == armorMaterial)
+                armoredBody.sharedMaterial = normalMaterial;
+        }
+
 
         public void DeflectSword()
         {
