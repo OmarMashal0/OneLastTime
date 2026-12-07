@@ -55,6 +55,9 @@ namespace Level3Bamboo
         void Start()
         {
             prompt.enabled = false;
+            // same clean font as the main HUD instead of the old serif
+            var hudFont = Resources.Load<TMP_FontAsset>("Fonts/Lato SDF");
+            if (counter != null && hudFont != null) { counter.font = hudFont; counter.fontStyle = FontStyles.Bold; }
             UpdateCounter();
         }
 

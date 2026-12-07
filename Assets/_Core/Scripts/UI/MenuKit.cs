@@ -135,7 +135,7 @@ namespace OneLastTime.UI
             if (Font != null) t.font = Font;
             t.text = text;
             t.fontSize = size;
-            if (UsesPressStart) { t.enableAutoSizing = true; t.fontSize = size * 0.65f; t.fontSizeMin = Mathf.Min(8f, size * 0.65f); t.fontSizeMax = size * 0.65f; t.margin = new Vector4(2, 1, 2, 1); }
+            if (UsesPressStart) { t.enableAutoSizing = false; t.fontSize = size * 0.72f; t.margin = new Vector4(2, 1, 2, 1); }   // the pixel font runs wide; fixed size so rows never shrink it
             t.color = color;
             t.alignment = align;
             t.raycastTarget = false;

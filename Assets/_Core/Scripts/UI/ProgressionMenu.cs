@@ -20,6 +20,7 @@ namespace OneLastTime.UI
         [SerializeField] private Sprite[] skillEmblems;
         [SerializeField] private Sprite skillRowArt;
         [SerializeField] private Sprite skillPointIcon;
+        public Sprite SkillPointIcon => skillPointIcon;
         private static readonly string[] Names = { "Movement Speed", "Sword Damage", "Attack Speed", "Max Health", "Armor", "Double Jump" };
         private static readonly string[] Descriptions = {
             "Move 12% faster per rank (up to +36%).", "Each rank adds +2, +4, then +5 damage.", "Attack speed bonuses: 8%, 20%, then 35%.",
