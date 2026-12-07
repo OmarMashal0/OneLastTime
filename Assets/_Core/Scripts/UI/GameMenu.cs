@@ -93,8 +93,7 @@ namespace OneLastTime.UI
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             bool main = scene.buildIndex == 0;
-            bool hasLevel3Hud = scene.name == "L3_A_BambooTrail" || scene.name == "L3_B_RiverCrossing";
-            if (cornerRoot != null) cornerRoot.SetActive(!main && !hasLevel3Hud && !EndingScreen.IsRunning);
+            if (cornerRoot != null) cornerRoot.SetActive(!main && !EndingScreen.IsRunning);
             GameSave.Record(scene);
             if (main && Systems.AudioManager.Instance != null) Systems.AudioManager.Instance.StopMusic();
             if (OverlayOpen) CloseOverlay();
@@ -367,13 +366,13 @@ namespace OneLastTime.UI
 
         void Header(RectTransform page, string label)
         {
-            var t = MenuKit.NewText(page, label + " Header", label, 22f, style.header, TextAlignmentOptions.MidlineLeft);
+            var t = MenuKit.NewText(page, label + " Header", label, 30f, style.header, TextAlignmentOptions.MidlineLeft);
             MenuKit.Size(t.rectTransform, 40f);
         }
 
         void Note(RectTransform page, string text)
         {
-            var t = MenuKit.NewText(page, "Note", text, 20f, style.dim);
+            var t = MenuKit.NewText(page, "Note", text, 26f, style.dim);
             t.enableWordWrapping = true;
             MenuKit.Size(t.rectTransform, 46f);
         }
@@ -420,7 +419,7 @@ namespace OneLastTime.UI
             LeftButton(list, "CONTROLS", () => Open(controlsPage));
             LeftButton(list, "MAIN MENU", () => Open(confirmPage));
 
-            var hint = MenuKit.NewText(mainPage, "Hint", "W / S   CHOOSE        ENTER   CONFIRM        ESC   RESUME", 26f, new Color32(255, 244, 222, 255), TextAlignmentOptions.Left);
+            var hint = MenuKit.NewText(mainPage, "Hint", "W / S   CHOOSE        ENTER   CONFIRM        ESC   RESUME", 32f, new Color32(255, 244, 222, 255), TextAlignmentOptions.Left);
             hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = hint.rectTransform.pivot = new Vector2(0f, 0f);
             hint.rectTransform.anchoredPosition = new Vector2(90f, 44f);
             hint.rectTransform.sizeDelta = new Vector2(1200f, 40f);
@@ -433,7 +432,7 @@ namespace OneLastTime.UI
         {
             TextMeshProUGUI text;
             Image cursor;
-            var row = MenuKit.AddRow(parent, label, 58f, 84f, MenuStyle.Dark, out text, out cursor);
+            var row = MenuKit.AddRow(parent, label, 66f, 92f, MenuStyle.Dark, out text, out cursor);
             text.characterSpacing = 4f;
             text.rectTransform.anchorMax = new Vector2(1f, 1f);
             text.rectTransform.offsetMin = new Vector2(128f, 0f);
@@ -471,7 +470,7 @@ namespace OneLastTime.UI
             SliderRow(settingsPage, "MUSIC", MusicKey, DefaultVolume);
             SliderRow(settingsPage, "SOUND EFFECTS", SfxKey, DefaultVolume);
             SliderRow(settingsPage, "VOICE", VoiceKey, 1f);
-            MenuKit.AddButton(settingsPage, "RESET SOUNDS", 26f, 46f, style, ResetSounds);
+            MenuKit.AddButton(settingsPage, "RESET SOUNDS", 34f, 56f, style, ResetSounds);
             Header(settingsPage, "DISPLAY");
             ToggleRow(settingsPage, "FULLSCREEN", () => Screen.fullScreen, v => Screen.fullScreen = v);
             ToggleRow(settingsPage, "V-SYNC", () => QualitySettings.vSyncCount > 0, v =>
@@ -479,8 +478,8 @@ namespace OneLastTime.UI
                 QualitySettings.vSyncCount = v ? 1 : 0;
                 PlayerPrefs.SetInt(VSyncKey, v ? 1 : 0);
             });
-            MenuKit.AddButton(settingsPage, "CONTROLS", 30f, 52f, style, () => Open(controlsPage));
-            MenuKit.AddButton(settingsPage, "BACK", 30f, 52f, style, Back);
+            MenuKit.AddButton(settingsPage, "CONTROLS", 38f, 62f, style, () => Open(controlsPage));
+            MenuKit.AddButton(settingsPage, "BACK", 38f, 62f, style, Back);
         }
 
         void ApplyPauseFont()
@@ -493,30 +492,30 @@ namespace OneLastTime.UI
             controlsPage = NewPage("CONTROLS", 800f);
             foreach (var action in GameInput.All) KeyRow(controlsPage, action);
             Note(controlsPage, "Select a key, then press the new one. Arrow keys always move.");
-            MenuKit.AddButton(controlsPage, "RESET CONTROLS", 28f, 50f, style, () =>
+            MenuKit.AddButton(controlsPage, "RESET CONTROLS", 36f, 58f, style, () =>
             {
                 GameInput.ResetAll();
                 RefreshKeyTexts();
             });
-            MenuKit.AddButton(controlsPage, "BACK", 30f, 52f, style, Back);
+            MenuKit.AddButton(controlsPage, "BACK", 38f, 62f, style, Back);
         }
 
         void BuildConfirmPage()
         {
             confirmPage = NewPage("MAIN MENU", 620f);
             Note(confirmPage, "Leave the level and go back to the main menu? Progress since the last checkpoint is lost.");
-            MenuKit.AddButton(confirmPage, "YES, LEAVE", 34f, 58f, style, BackToMainMenu);
-            MenuKit.AddButton(confirmPage, "STAY", 34f, 58f, style, Back);
+            MenuKit.AddButton(confirmPage, "YES, LEAVE", 42f, 66f, style, BackToMainMenu);
+            MenuKit.AddButton(confirmPage, "STAY", 42f, 66f, style, Back);
         }
 
         void SliderRow(RectTransform page, string label, string key, float def)
         {
             TextMeshProUGUI labelText;
             Image cursor;
-            var row = MenuKit.AddRow(page, label, 26f, 48f, style, out labelText, out cursor);
+            var row = MenuKit.AddRow(page, label, 34f, 58f, style, out labelText, out cursor);
             float value = PlayerPrefs.GetFloat(key, def);
 
-            var valueText = MenuKit.NewText(row, "Value", Mathf.RoundToInt(value * 100f).ToString(), 24f, style.normal, TextAlignmentOptions.MidlineRight);
+            var valueText = MenuKit.NewText(row, "Value", Mathf.RoundToInt(value * 100f).ToString(), 32f, style.normal, TextAlignmentOptions.MidlineRight);
             var vr = valueText.rectTransform;
             vr.anchorMin = new Vector2(0.88f, 0f);
             vr.anchorMax = Vector2.one;
@@ -581,8 +580,8 @@ namespace OneLastTime.UI
         {
             TextMeshProUGUI labelText;
             Image cursor;
-            var row = MenuKit.AddRow(page, label, 26f, 48f, style, out labelText, out cursor);
-            var state = MenuKit.NewText(row, "State", get() ? "ON" : "OFF", 26f, style.normal, TextAlignmentOptions.MidlineRight);
+            var row = MenuKit.AddRow(page, label, 34f, 58f, style, out labelText, out cursor);
+            var state = MenuKit.NewText(row, "State", get() ? "ON" : "OFF", 34f, style.normal, TextAlignmentOptions.MidlineRight);
             var sr = state.rectTransform;
             sr.anchorMin = new Vector2(0.5f, 0f);
             sr.anchorMax = Vector2.one;
@@ -607,8 +606,8 @@ namespace OneLastTime.UI
         {
             TextMeshProUGUI labelText;
             Image cursor;
-            var row = MenuKit.AddRow(page, GameInput.Label(action), 26f, 46f, style, out labelText, out cursor);
-            var key = MenuKit.NewText(row, "Key", KeyName(GameInput.Get(action)), 26f, style.normal, TextAlignmentOptions.MidlineRight);
+            var row = MenuKit.AddRow(page, GameInput.Label(action), 34f, 56f, style, out labelText, out cursor);
+            var key = MenuKit.NewText(row, "Key", KeyName(GameInput.Get(action)), 34f, style.normal, TextAlignmentOptions.MidlineRight);
             var kr = key.rectTransform;
             kr.anchorMin = new Vector2(0.5f, 0f);
             kr.anchorMax = Vector2.one;
@@ -631,49 +630,43 @@ namespace OneLastTime.UI
             MenuKit.Stretch((RectTransform)cornerRoot.transform);
 
             // pause first, music to its right
-            var pause = CornerButton("Pause Button", MenuKit.PauseIcon, new Vector2(-102f, -24f), 34f);
+            var pause = CornerButton("Pause Button", Resources.Load<Sprite>("HUD/HudPauseButton"), new Vector2(-104f, -20f));
             pause.onClick.AddListener(() =>
             {
                 if (OverlayOpen) Back();
                 else SetPaused(true);
             });
 
-            var music = CornerButton("Music Button", MenuKit.NoteIcon, new Vector2(-24f, -24f), 38f);
+            var music = CornerButton("Music Button", Resources.Load<Sprite>("HUD/HudMusicButton"), new Vector2(-22f, -20f));
             music.onClick.AddListener(ToggleMusic);
             musicSlash = MenuKit.NewImage(music.transform, "Slash", MenuKit.Slash, Color.white);
             musicSlash.rectTransform.anchorMin = musicSlash.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            musicSlash.rectTransform.sizeDelta = new Vector2(44f, 44f);
+            musicSlash.rectTransform.sizeDelta = new Vector2(52f, 52f);
             RefreshMusicIcon();
         }
 
-        Button CornerButton(string name, Sprite icon, Vector2 pos, float iconSize)
+        // round sumi-ink buttons (the art includes the icon); hover brightens, press darkens
+        Button CornerButton(string name, Sprite art, Vector2 pos)
         {
             var r = MenuKit.NewRect(name, cornerRoot.transform);
             r.anchorMin = r.anchorMax = r.pivot = new Vector2(1f, 1f);
             r.anchoredPosition = pos;
-            r.sizeDelta = new Vector2(64f, 64f);
+            r.sizeDelta = new Vector2(74f, 74f);
 
-            var back = MenuKit.NewImage(r, "Back", MenuKit.Plaque, Color.white, true);
-            MenuKit.Stretch(back.rectTransform);
-
-            var ic = MenuKit.NewImage(r, "Icon", icon, Color.white);
-            ic.rectTransform.anchorMin = ic.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            ic.rectTransform.sizeDelta = new Vector2(iconSize, iconSize);
-            ic.preserveAspect = true;
-            var shadow = ic.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
-            shadow.effectDistance = new Vector2(2f, -2f);
+            var face = MenuKit.NewImage(r, "Face", art, Color.white, true);
+            face.preserveAspect = true;
+            MenuKit.Stretch(face.rectTransform);
 
             r.gameObject.AddComponent<PlaqueHover>();
             var btn = r.gameObject.AddComponent<Button>();
-            btn.targetGraphic = ic;
+            btn.targetGraphic = face;
             btn.transition = Selectable.Transition.ColorTint;
             btn.navigation = new Navigation { mode = Navigation.Mode.None };
             var colors = btn.colors;
-            colors.normalColor = MenuStyle.Dark.normal;
-            colors.highlightedColor = MenuStyle.Dark.hot;
-            colors.pressedColor = new Color(0.7f, 0.5f, 0.2f, 1f);
-            colors.selectedColor = MenuStyle.Dark.normal;
+            colors.normalColor = new Color(0.9f, 0.9f, 0.9f, 1f);
+            colors.highlightedColor = Color.white;
+            colors.pressedColor = new Color(0.65f, 0.6f, 0.58f, 1f);
+            colors.selectedColor = colors.normalColor;
             colors.fadeDuration = 0.08f;
             btn.colors = colors;
             return btn;
