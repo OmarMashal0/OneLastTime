@@ -43,7 +43,7 @@ public class ReinaCutsceneDialogue : MonoBehaviour
         if (!showing || Time.timeScale == 0f)
             return;
 
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+        if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
             Continue();
     }
 

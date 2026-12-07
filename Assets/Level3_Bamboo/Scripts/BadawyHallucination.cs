@@ -9,7 +9,7 @@ namespace Level3Bamboo
     // The boy's voice calling "Dad… where are you?" (Japanese, with an English subtitle).
     // It plays once per level run, right after the whole Badawy fight is won (Badawy and every Gloom Eye),
     // as soon as Badawy's death animation has finished and Ryu is standing safely on the ground.
-    // The rain zone covers the clearing, so it always happens in the rain. It cannot be skipped.
+    // The rain zone covers the clearing, so it always happens in the rain.
     // Ryu's sanity drops to sanityAfterEvent; the camera, music and controls are restored at the end.
     public class BadawyHallucination : MonoBehaviour
     {
@@ -96,6 +96,13 @@ namespace Level3Bamboo
 
             // Pause or resume audio with the game
             bool paused = Time.timeScale <= 0f;
+
+            if (!paused && !player.IsDead && Input.GetKeyDown(KeyCode.Space))
+            {
+                player.SetSanity(sanityAfterEvent);
+                RestoreNow();
+                return;
+            }
 
             if (paused != audioPaused)
             {
