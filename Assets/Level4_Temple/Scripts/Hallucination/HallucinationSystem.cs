@@ -132,7 +132,7 @@ public class HallucinationSystem : MonoBehaviour
             SetAuditory(AuditoryActive ? Sanity <= auditoryOffAbove : Sanity < auditoryOnBelow);
             SetVisual(VisualActive ? Sanity <= visualOffAbove : Sanity < visualOnBelow);
             StepReversal();
-            if (reina && (reina.IsIntroPlaying || reina.IsPhaseTwo))
+            if (reina && (reina.IsIntroPlaying || reina.IsPhaseTransition || reina.IsPhaseTwo))
             {
                 if (ghosts.Count > 0)
                     ClearGhosts();

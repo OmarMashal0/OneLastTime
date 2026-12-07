@@ -9,6 +9,8 @@ public class TempleIntroZoom : MonoBehaviour
     [SerializeField] private TempleIntroTrigger torii;
     [SerializeField] private TempleIntroTrigger firstPillar;
 
+    [SerializeField] private CanvasGroup titleGroup;
+
     private CameraFollow2D follow;
     private float progress;
     private enum Phase { Waiting, Overview, Returning, Finished }
@@ -64,10 +66,15 @@ public class TempleIntroZoom : MonoBehaviour
         follow.OverviewZoom = Mathf.Lerp(firstPillar.targetSize, torii.targetSize, blend);
         follow.OverviewCenter = overviewCenter;
         follow.OverviewBlend = blend;
+        if (titleGroup)
+            titleGroup.alpha = blend;
     }
 
     void OnDisable()
     {
+        if (titleGroup)
+            titleGroup.alpha = 0f;
+
         if (!follow)
             return;
 

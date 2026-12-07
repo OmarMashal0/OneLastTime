@@ -47,9 +47,14 @@ namespace OneLastTime.Systems
         private readonly Loop ambience = new Loop();
         private readonly Loop ambienceLayer = new Loop();
         private float musicLevel, ambienceLevel;
+        private AudioSource dialogueSource, activeDialogue;
+        private float dialogueDuck;
 
         private void Update()
         {
+            bool speaking = activeDialogue && activeDialogue.isPlaying && activeDialogue.volume > 0f;
+            dialogueDuck = Mathf.MoveTowards(dialogueDuck, speaking ? 1f : 0f,
+                Time.unscaledDeltaTime * (speaking ? 10f : 3f));
             float step = Time.unscaledDeltaTime / Mathf.Max(0.01f, musicFadeDuration);
             StepLoop(music, musicLevel, step);
             StepLoop(musicLayer, musicLevel, step);
@@ -61,8 +66,9 @@ namespace OneLastTime.Systems
         public void RefreshMusicVolume()
         {
             musicLevel = musicVolume * OneLastTime.UI.GameMenu.MasterVolume *
-                OneLastTime.UI.GameMenu.MusicVolume * (OneLastTime.UI.GameMenu.MusicOn ? 1f : 0f);
-            ambienceLevel = 0.35f * OneLastTime.UI.GameMenu.SfxVolume;
+                OneLastTime.UI.GameMenu.MusicVolume * (OneLastTime.UI.GameMenu.MusicOn ? 1f : 0f) *
+                Mathf.Lerp(1f, 0.45f, dialogueDuck);
+            ambienceLevel = 0.35f * OneLastTime.UI.GameMenu.SfxVolume * Mathf.Lerp(1f, 0.35f, dialogueDuck);
             ApplyLevel(music, musicLevel);
             ApplyLevel(musicLayer, musicLevel);
             ApplyLevel(ambience, ambienceLevel);
@@ -179,6 +185,10 @@ namespace OneLastTime.Systems
             if (mode != UnityEngine.SceneManagement.LoadSceneMode.Single)
                 return;
             StopFootstepLayer();
+            if (activeDialogue)
+                activeDialogue.Stop();
+            activeDialogue = null;
+            dialogueDuck = 0f;
             PlayMusicLayer(null);
             if (!scene.path.StartsWith("Assets/Level4_Temple/"))
             {
@@ -225,6 +235,29 @@ namespace OneLastTime.Systems
                 Instance.soundSource.pitch = 1f;
                 Instance.PlaySFX(clip, volume);
             }
+        }
+
+        public static void PlayDialogue(AudioClip clip, AudioSource source = null)
+        {
+            if (!clip)
+                return;
+            if (!source && Instance)
+            {
+                if (!Instance.dialogueSource)
+                    Instance.dialogueSource = Instance.gameObject.AddComponent<AudioSource>();
+                source = Instance.dialogueSource;
+            }
+            if (!source)
+                return;
+
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.bypassReverbZones = true;
+            source.clip = clip;
+            source.volume = OneLastTime.UI.GameMenu.VoiceVolume;
+            source.PlayOneShot(clip, 1.25f);
+            if (Instance)
+                Instance.activeDialogue = source;
         }
 
         public void StopMusic()

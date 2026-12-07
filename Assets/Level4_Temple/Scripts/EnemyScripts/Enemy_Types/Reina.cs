@@ -1,4 +1,5 @@
 using System.Collections;
+using OneLastTime.Effects;
 using OneLastTime.Player;
 using OneLastTime.Systems;
 using UnityEngine;
@@ -7,6 +8,7 @@ using UnityEngine.Events;
 public class Reina : Enemy, ILevel4Damageable
 {
     public Collider2D CounterHurtbox => hurtbox;
+    public Collider2D DashBody => solid;
     public bool IsHurtbox(Collider2D shape) =>
         hurtbox.enabled && (shape == hurtbox || (shape == guardBlade && IsGuarding));
     public float CounterReach => strike != null ? Vector2.Distance(transform.position, strike.transform.TransformPoint(strike.offset)) + Vector2.Scale(strike.size, strike.transform.lossyScale).magnitude * 0.5f + 1f : 2.3f;
@@ -19,8 +21,8 @@ public class Reina : Enemy, ILevel4Damageable
     [SerializeField] float attackCooldown = 0.35f;
     public UnityEvent OnFightStarted;
     public UnityEvent OnFightReset;
-    [SerializeField] float reach = 2.5f;
-    [SerializeField] float attackRange = 0.7f;
+    [SerializeField] float reach = 2.15f;
+    [SerializeField] float attackRange = 0.55f;
     [SerializeField] float stopDistance = 0.05f;
     [SerializeField] float damage = 10f;
     [SerializeField] float windUp = 0.6f;
@@ -34,7 +36,8 @@ public class Reina : Enemy, ILevel4Damageable
     [SerializeField] AudioClip phaseTwoVoice;
     [SerializeField] Material phaseTwoEmberMaterial;
     public bool IsPhaseTwo { get; private set; }
-    float DuelSpeed => IsPhaseTwo ? 1.28f : 1f;
+    public bool IsPhaseTransition => response == Response.PhaseChange;
+    float DuelSpeed => IsPhaseTwo ? 1.36f : 1.07f;
     public override float WindUp => Mathf.Max(0.32f, (thrust ? windUp + 0.12f : windUp) / DuelSpeed);
     public override bool InCombatStance => anim.GetCurrentAnimatorStateInfo(0).IsName("unsheathed_idle_reina");
     public override float Recovery => (thrust ? recovery + 0.08f : recovery) / DuelSpeed;
@@ -44,7 +47,11 @@ public class Reina : Enemy, ILevel4Damageable
     bool drawSoundPlayed, swingSoundPlayed;
     float defeatAt, retreatDirection, dodgeTarget, nextDodge;
     ParticleSystem phaseTwoEmbers;
+    Coroutine phaseTwoTransition;
     ReinaDialoguePanel phaseTwoDialogue;
+    AudioSource phaseTwoAudio;
+    PlayerMovement phaseTwoMovement;
+    bool phaseTwoCanMove, phaseTwoCombatLocked;
     bool IsInvulnerable => response == Response.PhaseChange || response == Response.Dodge;
     static readonly Color EmberGold = new Color(1f, 0.49f, 0.19f);
     Vector2 previousPlayerPosition;
@@ -54,6 +61,7 @@ public class Reina : Enemy, ILevel4Damageable
     [SerializeField] float greetingDuration = 3f;
     [SerializeField] AudioClip greetingVoice;
     Coroutine intro;
+    AudioSource introVoice;
     public bool IsIntroPlaying => intro != null;
     ReinaDialoguePanel introDialogue;
     PlayerMovement introMovement;
@@ -186,6 +194,9 @@ public class Reina : Enemy, ILevel4Damageable
 
     void StepDuel()
     {
+        if (IsPhaseTransition)
+            return;
+
         if (CurrentHealth <= 0)
         {
             if (defeatAt > 0f && Time.time >= defeatAt)
@@ -289,13 +300,29 @@ public class Reina : Enemy, ILevel4Damageable
         float duration = greetingDuration;
         introDialogue = FindObjectOfType<ReinaDialoguePanel>();
         if (introDialogue)
-            duration = introDialogue.Show(greeting, greetingDuration, greetingVoice);
+        {
+            if (!introVoice && greetingVoice)
+            {
+                introVoice = gameObject.AddComponent<AudioSource>();
+                introVoice.playOnAwake = false;
+            }
+            duration = introDialogue.Show(greeting + "\n<size=65%>Enter or Space to skip</size>",
+                greetingDuration, greetingVoice, voiceSource: introVoice);
+        }
         else if (subtitles)
             duration = subtitles.Show(this, greeting, greetingDuration, greetingVoice);
         yield return new WaitForSeconds(duration);
 
         intro = null;
+        StartFight();
+    }
+
+    void StartFight()
+    {
         EndIntro();
+        StopWalking();
+        FacePlayer();
+        response = Response.Advance;
         hurtbox.enabled = true;
         nextAttack = Time.time + firstAttackDelay;
         StateMachine.ChangeState(ChaseState);
@@ -304,8 +331,15 @@ public class Reina : Enemy, ILevel4Damageable
 
     void Update()
     {
-        if (intro != null && playerHealth is PlayerHealth health && health.IsDead)
-            EndIntro();
+        if (intro != null)
+        {
+            if (playerHealth is PlayerHealth health && health.IsDead)
+                EndIntro();
+            else if (Time.timeScale > 0f && RyuDialoguePanel.AdvancePressed)
+                StartFight();
+        }
+        if (phaseTwoTransition != null && playerHealth is PlayerHealth phaseHealth && phaseHealth.IsDead)
+            StopPhaseTwoEffects();
     }
 
     void OnDisable()
@@ -324,6 +358,10 @@ public class Reina : Enemy, ILevel4Damageable
         if (introDialogue)
             introDialogue.Hide();
         introDialogue = null;
+        if (introVoice)
+            introVoice.Stop();
+        if (subtitles)
+            subtitles.Hide(this);
         if (introParry)
             introParry.SetCinematicParry(false);
         introParry = null;
@@ -414,6 +452,9 @@ public class Reina : Enemy, ILevel4Damageable
         float gap = GapToPlayer();
         if (crowdedTime >= 0.35f)
         {
+            if (IsPhaseTwo && Time.time >= nextDodge && TryPrepareDodge())
+                return;
+
             BeginBackstep();
             if (StepResponse())
                 return;
@@ -447,9 +488,18 @@ public class Reina : Enemy, ILevel4Damageable
     {
         if (response == Response.DodgeReady && Time.time >= responseUntil)
         {
-            response = Response.Dodge;
-            responseUntil = Time.time + 0.28f;
-            CheckForLeftOrRightFacing(Vector2.right * (dodgeTarget - RB.position.x));
+            if (TryGetDodgeTarget(out dodgeTarget))
+            {
+                response = Response.Dodge;
+                responseUntil = Time.time + 0.28f;
+                CheckForLeftOrRightFacing(Vector2.right * (dodgeTarget - RB.position.x));
+            }
+            else
+            {
+                response = Response.Guard;
+                responseUntil = Time.time + 0.24f;
+                HoldGuard();
+            }
         }
         if (response == Response.Dodge)
         {
@@ -513,34 +563,40 @@ public class Reina : Enemy, ILevel4Damageable
 
     bool TryPrepareDodge()
     {
+        if (!TryGetDodgeTarget(out dodgeTarget))
+            return false;
+
+        nextDodge = Time.time + 2.6f;
+        crowdedTime = 0f;
+        response = Response.DodgeReady;
+        responseUntil = Time.time + 0.18f;
+        StopWalking();
+        FacePlayer();
+        PlayPose("block_reina", 0.12f, 0f);
+        ActionFeedback.Burst(sprite.bounds.center, EmberGold, 5, 0.8f, true);
+        return true;
+    }
+
+    bool TryGetDodgeTarget(out float target)
+    {
+        target = RB.position.x;
         float distance = player.position.x - RB.position.x;
         if (Mathf.Abs(distance) < 0.05f || Mathf.Abs(distance) > 3.8f)
             return false;
 
         float side = Mathf.Sign(distance);
         float clearance = solid.bounds.extents.x + (playerBody ? playerBody.bounds.extents.x : 0f) + 0.55f;
-        float target = player.position.x + side * clearance;
-        if (!HasArenaFloor(target, side) || Mathf.Abs(target - RB.position.x) > walkSpeed * 2.9f * 0.24f)
-            return false;
-
-        dodgeTarget = target;
-        nextDodge = Time.time + 3.5f;
-        response = Response.DodgeReady;
-        responseUntil = Time.time + 0.18f;
-        StopWalking();
-        FacePlayer();
-        PlayPose("block_reina", 0.12f, 0f);
-        OneLastTime.Effects.ActionFeedback.Burst(sprite.bounds.center, EmberGold, 5, 0.8f, true);
-        return true;
+        target = player.position.x + side * clearance;
+        return HasArenaFloor(target, side) && Mathf.Abs(target - RB.position.x) <= walkSpeed * 2.9f * 0.24f;
     }
 
-    float BladeReach(int index) => reach + (index == 2 ? 0.35f : 0f);
+    float BladeReach(int index) => reach + (index == 2 ? 0.25f : 0f);
 
     bool CanStartSwing(float gap)
     {
         float worldReach = BladeReach(nextAttackIndex) * Mathf.Abs(strike.transform.lossyScale.x);
         float forwardSpace = worldReach - solid.bounds.extents.x;
-        float extraRange = nextAttackIndex == 2 ? 0.35f : 0f;
+        float extraRange = nextAttackIndex == 2 ? 0.25f : 0f;
         if (gap > Mathf.Min(attackRange + extraRange, Mathf.Max(0f, forwardSpace - 0.15f)))
             return false;
 
@@ -592,13 +648,13 @@ public class Reina : Enemy, ILevel4Damageable
     {
         nextAttack = Time.time + attackCooldown / DuelSpeed;
         guardImpactUntil = 0f;
-        if (IsPhaseTwo && Time.time >= nextDodge && Random.value < 0.24f && TryPrepareDodge())
+        if (IsPhaseTwo && Time.time >= nextDodge && Random.value < 0.32f && TryPrepareDodge())
         {
             consecutiveGuards = 0;
             return;
         }
         float choice = Random.value;
-        if (consecutiveGuards < (IsPhaseTwo ? 3 : 2) && choice < (IsPhaseTwo ? 0.8f : 0.6f))
+        if (consecutiveGuards < (IsPhaseTwo ? 4 : 3) && choice < (IsPhaseTwo ? 0.97f : 0.85f))
             response = Response.Guard;
         else if (crowdedTime >= 0.35f || (consecutiveGuards < 2 && choice < 0.8f))
             response = Response.Backstep;
@@ -608,7 +664,7 @@ public class Reina : Enemy, ILevel4Damageable
         if (response == Response.Backstep)
             BeginBackstep();
         else
-            responseUntil = Time.time + (response == Response.Open ? 0.55f : 0.36f);
+            responseUntil = Time.time + (response == Response.Open ? 0.55f : 0.42f);
     }
 
     public override void StopWalking()
@@ -697,28 +753,29 @@ public class Reina : Enemy, ILevel4Damageable
             swingSoundPlayed = true;
             AudioManager.Play(Sfx.SwordSwing);
         }
-        foreach (Collider2D shape in playerShapes)
-        {
-            if (shape.isTrigger || !shape.enabled || !strike.Distance(shape).isOverlapped)
-                continue;
-            hit = true;
-            if (playerHealth != null)
-            {
-                var health = playerHealth as OneLastTime.Player.PlayerHealth;
-                int before = health ? health.CurrentHealth : 0;
-                Vector2 source = RB.position;
-                if (solid.bounds.Intersects(shape.bounds))
-                    source.x = player.position.x + (IsFacingRight ? -0.35f : 0.35f);
-                playerHealth.TakeDamage(new DamageInfo { amount = damage, attacker = this, attackID = attackID, sourcePosition = source });
-                if (!health || health.CurrentHealth < before)
-                    AudioManager.Play(Sfx.SwordHit);
-            }
-            else
-            {
-                OnHitPlayer?.Invoke(damage);
-                Debug.Log("Reina hit Ryu for " + damage, this);
-            }
+        float forward = IsFacingRight ? 1f : -1f;
+        if (!playerBody || !playerBody.enabled ||
+            (playerBody.bounds.center.x - solid.bounds.center.x) * forward < -0.05f ||
+            !strike.Distance(playerBody).isOverlapped)
             return;
+
+        hit = true;
+        float strikeDamage = IsPhaseTwo ? damage * 1.2f : damage;
+        if (playerHealth != null)
+        {
+            var health = playerHealth as OneLastTime.Player.PlayerHealth;
+            int before = health ? health.CurrentHealth : 0;
+            Vector2 source = RB.position;
+            if (Mathf.Abs(source.x - player.position.x) < 0.15f)
+                source.x = player.position.x - forward * 0.15f;
+            playerHealth.TakeDamage(new DamageInfo { amount = strikeDamage, attacker = this, attackID = attackID, sourcePosition = source });
+            if (!health || health.CurrentHealth < before)
+                AudioManager.Play(Sfx.SwordHit);
+        }
+        else
+        {
+            OnHitPlayer?.Invoke(strikeDamage);
+            Debug.Log("Reina hit Ryu for " + strikeDamage, this);
         }
     }
 
@@ -764,27 +821,101 @@ public class Reina : Enemy, ILevel4Damageable
 
     void BeginPhaseTwo()
     {
-        IsPhaseTwo = true;
         StateMachine.ChangeState(ChaseState);
         CloseHitbox();
         StopWalking();
         guardBlade.enabled = false;
         crowdedTime = consecutiveGuards = 0;
         response = Response.PhaseChange;
-        responseUntil = Time.time + 0.95f;
-        nextAttack = responseUntil + 0.18f;
-        nextDodge = responseUntil;
-        PlayPose("block_reina", 0.24f, 0f);
+        phaseTwoTransition = StartCoroutine(PlayPhaseTwoTransition());
+    }
+
+    IEnumerator PlayPhaseTwoTransition()
+    {
+        phaseTwoMovement = player.GetComponent<PlayerMovement>();
+        phaseTwoCanMove = phaseTwoMovement.canMove;
+        phaseTwoCombatLocked = phaseTwoMovement.CombatActionLocked;
+        phaseTwoMovement.canMove = false;
+        phaseTwoMovement.CombatActionLocked = true;
+        player.velocity = new Vector2(0f, player.velocity.y);
+
+        FacePlayer();
+        float away = IsFacingRight ? -1f : 1f;
+        var ryuScale = player.transform.localScale;
+        ryuScale.x = Mathf.Abs(ryuScale.x) * away;
+        player.transform.localScale = ryuScale;
+        var fixedStep = new WaitForFixedUpdate();
+        float retreatUntil = Time.time + 0.16f;
+        while (Time.time < retreatUntil)
+        {
+            float step = 3.5f * Time.fixedDeltaTime;
+            float reinaX = RB.position.x + away * step;
+            if (HasArenaFloor(reinaX, away))
+            {
+                if (movementPose != "unsheathed_walk_Reina")
+                    PlayPose("unsheathed_walk_Reina");
+                RB.MovePosition(new Vector2(reinaX, RB.position.y));
+            }
+            float ryuX = player.position.x - away * step;
+            Vector2 foot = new Vector2(ryuX - away * playerBody.bounds.extents.x, playerBody.bounds.min.y + 0.2f);
+            if (ryuX >= Left && ryuX <= Right &&
+                Physics2D.Raycast(foot, Vector2.down, 0.4f, LayerMask.GetMask("Ground", "ground")))
+                player.MovePosition(new Vector2(ryuX, player.position.y));
+            yield return fixedStep;
+        }
+
+        StopWalking();
+        FacePlayer();
+        PlayPose("unsheathed_idle_reina");
+        IsPhaseTwo = true;
+        response = Response.Advance;
+        nextAttack = Time.time + 0.18f;
+        nextDodge = Time.time;
         Vector3 point = sprite.bounds.center;
-        OneLastTime.Effects.ActionFeedback.Burst(point, EmberGold, 14, 1.1f, true);
-        OneLastTime.Effects.ActionFeedback.Ring(point, EmberGold, 1.1f);
+        ActionFeedback.Burst(point, EmberGold, 14, 1.1f, true);
+        ActionFeedback.Ring(point, EmberGold, 1.1f);
         StartPhaseTwoEmbers();
+        RestorePhaseTwoMovement();
 
         phaseTwoDialogue = FindObjectOfType<ReinaDialoguePanel>();
         if (phaseTwoDialogue)
-            phaseTwoDialogue.Show("I will not fall that easily.", 1.8f, phaseTwoVoice);
-        else
-            AudioManager.Play(phaseTwoVoice);
+            phaseTwoDialogue.Show("I will not fall that easily.\n<size=65%>Enter or Space to skip</size>", float.PositiveInfinity, playCue: false);
+        if (phaseTwoVoice)
+        {
+            if (!phaseTwoAudio)
+            {
+                phaseTwoAudio = gameObject.AddComponent<AudioSource>();
+                phaseTwoAudio.playOnAwake = false;
+            }
+            AudioManager.PlayDialogue(phaseTwoVoice, phaseTwoAudio);
+        }
+        float lineEnds = Time.time + Mathf.Max(1.8f, phaseTwoVoice ? phaseTwoVoice.length : 0f);
+        yield return null;
+        while (Time.time < lineEnds && !(Time.timeScale > 0f && RyuDialoguePanel.AdvancePressed))
+            yield return null;
+        EndPhaseTwoTransition();
+    }
+
+    void EndPhaseTwoTransition()
+    {
+        phaseTwoTransition = null;
+        if (phaseTwoDialogue)
+            phaseTwoDialogue.Hide();
+        phaseTwoDialogue = null;
+        if (phaseTwoAudio)
+            phaseTwoAudio.Stop();
+        RestorePhaseTwoMovement();
+    }
+
+    void RestorePhaseTwoMovement()
+    {
+        if (phaseTwoMovement)
+        {
+            if (!(playerHealth is PlayerHealth health) || !health.IsDead)
+                phaseTwoMovement.canMove = phaseTwoCanMove;
+            phaseTwoMovement.CombatActionLocked = phaseTwoCombatLocked;
+        }
+        phaseTwoMovement = null;
     }
 
     void StartPhaseTwoEmbers()
@@ -800,6 +931,7 @@ public class Reina : Enemy, ILevel4Damageable
             phaseTwoEmbers = host.AddComponent<ParticleSystem>();
             var main = phaseTwoEmbers.main;
             main.playOnAwake = false;
+            main.useUnscaledTime = true;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.7f);
             main.startSpeed = 0f;
             main.startSize = new ParticleSystem.MinMaxCurve(0.065f, 0.18f);
@@ -835,9 +967,11 @@ public class Reina : Enemy, ILevel4Damageable
     {
         if (phaseTwoEmbers)
             phaseTwoEmbers.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        if (phaseTwoDialogue)
-            phaseTwoDialogue.Hide();
-        phaseTwoDialogue = null;
+        if (phaseTwoTransition != null)
+        {
+            StopCoroutine(phaseTwoTransition);
+            EndPhaseTwoTransition();
+        }
     }
 
     public void OnParried(bool perfect)
@@ -905,7 +1039,7 @@ public class Reina : Enemy, ILevel4Damageable
                     // Give Ryu a beat to press parry before the sword reaches contact.
                     if (!showedParryCue && elapsed >= reina.WindUp + reina.ContactDelay - 0.12f)
                     {
-                        reina.parryCueUntil = Time.time + 0.16f;
+                        reina.parryCueUntil = Time.time + 0.23f;
                         showedParryCue = true;
                     }
                     if (elapsed < reina.WindUp)
@@ -917,9 +1051,9 @@ public class Reina : Enemy, ILevel4Damageable
 
                 case Phase.Swing:
                     float contact = reina.ContactDelay;
-                    if (elapsed >= contact && elapsed < contact + 0.12f)
+                    if (elapsed >= contact && elapsed < contact + 0.08f)
                         reina.CheckHit();
-                    else if (elapsed >= contact + 0.12f)
+                    else if (elapsed >= contact + 0.08f)
                         reina.CloseHitbox();
                     if (machine.CurrentEnemyState != this || reina.CurrentHealth <= 0f || elapsed < swingDuration)
                         return;

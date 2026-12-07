@@ -83,8 +83,7 @@ public class TempleSubtitles : MonoBehaviour
         {
             if (!voice)
                 voice = gameObject.AddComponent<AudioSource>();
-            voice.clip = clip;
-            voice.Play();
+            OneLastTime.Systems.AudioManager.PlayDialogue(clip, voice);
             seconds = clip.length;
         }
         hideAt = Time.time + seconds;

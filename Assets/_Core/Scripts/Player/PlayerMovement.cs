@@ -224,7 +224,13 @@ public class PlayerMovement : MonoBehaviour
             int count = rb.Cast(Vector2.right * dashDirection, filter, dashHits, distance + 0.04f);
             for (int i = 0; i < count; i++)
                 if (Vector2.Dot(dashHits[i].normal, Vector2.right * dashDirection) < -0.5f)
-                { EndDash(); return; }
+                {
+                    var obstacle = dashHits[i].collider;
+                    if (obstacle && obstacle.TryGetComponent<Reina>(out var reina) && obstacle == reina.DashBody)
+                        continue;
+                    EndDash();
+                    return;
+                }
             rb.velocity = new Vector2(dashDirection * dashSpeed, 0);
             dashElapsed += Time.fixedDeltaTime;
             if (dashElapsed >= nextDashEcho)

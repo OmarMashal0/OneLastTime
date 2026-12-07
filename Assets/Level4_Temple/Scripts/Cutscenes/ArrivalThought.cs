@@ -33,8 +33,19 @@ public class ArrivalThought : MonoBehaviour
         var dialogue = FindObjectOfType<RyuDialoguePanel>();
         if (dialogue && !dialogue.Showing)
         {
-            dialogue.Show(thought, voice: voice);
-            yield return new WaitForSeconds(voice ? Mathf.Max(duration, voice.length) : duration);
+            AudioSource source = null;
+            if (voice)
+            {
+                source = gameObject.AddComponent<AudioSource>();
+                source.playOnAwake = false;
+            }
+            dialogue.Show(thought + "\n<size=65%>Enter or Space to skip</size>", voice: voice, voiceSource: source);
+            float lineEnds = Time.time + (voice ? Mathf.Max(duration, voice.length) : duration);
+            yield return null;
+            while (Time.time < lineEnds && !(Time.timeScale > 0f && RyuDialoguePanel.AdvancePressed))
+                yield return null;
+            if (source)
+                source.Stop();
             dialogue.Hide();
         }
         ReleaseRyu();

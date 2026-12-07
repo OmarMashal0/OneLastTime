@@ -13,14 +13,8 @@ public class RyuDialoguePanel : MonoBehaviour
     {
         label.text = waitForAdvance ? line + "\n<size=65%>Enter to continue</size>" : line;
         panel.SetActive(true);
-        if (voice && voiceSource)
-        {
-            voiceSource.clip = voice;
-            voiceSource.volume = OneLastTime.UI.GameMenu.SfxVolume;
-            voiceSource.Play();
-        }
-        else if (voice)
-            AudioManager.Play(voice);
+        if (voice)
+            AudioManager.PlayDialogue(voice, voiceSource);
         else
             AudioManager.Play(Sfx.DialogueCue);
     }
@@ -28,5 +22,6 @@ public class RyuDialoguePanel : MonoBehaviour
     public void Hide() => panel.SetActive(false);
 
     public static bool AdvancePressed =>
-        Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Space);
+        Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
+        Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Space);
 }
