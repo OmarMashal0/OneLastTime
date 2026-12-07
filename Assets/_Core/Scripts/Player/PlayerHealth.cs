@@ -16,6 +16,10 @@ namespace OneLastTime.Player
         private PlayerMovement playerMovement;
         private int combatHealth = 100;
         public int CurrentHealth => combatHealth;
+        internal void RestoreTransitionHealth(int value)
+        {
+            if (!isDead) combatHealth = Mathf.Clamp(value, 1, MaxHealth);
+        }
         public int MaxHealth => 100 + OneLastTime.PlayerProgression.HealthBonus;
         private int previousMaxHealth;
         private void ApplyUpgrades()

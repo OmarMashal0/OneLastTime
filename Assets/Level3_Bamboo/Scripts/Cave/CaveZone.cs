@@ -75,8 +75,6 @@ namespace Level3Bamboo
         public float moveSeconds = 1.3f;
         public float holdSeconds = 2.4f;
         public float settleSeconds = 0.8f;
-        [Tooltip("After the introduction, running counts once left/right is released, or after this many seconds.")]
-        public float graceSeconds = 1f;
 
         [Header("Escape shaft: wall-slide and wall-jump on these walls only")]
         public PlayerTriggerZone shaft;
@@ -95,8 +93,8 @@ namespace Level3Bamboo
         float hintTimer;
         bool cracking, collapsed, wasOnCrack;
         float crackTimer;
-        bool introPlayed, introPlaying, introDone;
-        float normalZoom, graceTimer;
+        bool introPlayed, introPlaying, introLockedControls;
+        float normalZoom, normalLookAhead;
         int queuedJumpSide, pushSide;
         float pushTimer;
 
@@ -135,7 +133,7 @@ namespace Level3Bamboo
 
         void OnTriggerEnter2D(Collider2D other)
         {
-            if (other.tag != "Player" || PlayerInside || player.IsDead)
+            if (other != playerCollider || PlayerInside || player.IsDead)
                 return;
             PlayerInside = true;
             player.SetCheckpoint(retryPoint.position);
@@ -143,7 +141,7 @@ namespace Level3Bamboo
 
         void OnTriggerExit2D(Collider2D other)
         {
-            if (other.tag != "Player" || !PlayerInside || player.IsDead)
+            if (other != playerCollider || !PlayerInside || player.IsDead)
                 return;
             PlayerInside = false;
             // Climbed out of the shaft: later deaths respawn on the far side, and the cave is reset.
@@ -183,9 +181,10 @@ namespace Level3Bamboo
         {
             // introduction ready again (if stopped half way: camera back on Ryu, controls back)
             StopAllCoroutines();
-            if (introPlaying) { GiveCameraBack(); player.LockControls(false); }
+            if (introPlaying) GiveCameraBack();
             caption.SetActive(false);
-            introPlaying = introPlayed = introDone = Listening = false;
+            ReleaseIntroControls();
+            introPlaying = introPlayed = Listening = false;
 
             bear.ResetBear();
 
@@ -197,7 +196,6 @@ namespace Level3Bamboo
             handTorch.SetActive(false);
 
             // cracked ground whole again
-            if (collapsed && crackTimer < dropSeconds) player.LockControls(false);
             cracking = collapsed = false;
             crackTimer = 0f;
             groundSupport.enabled = true;
@@ -226,9 +224,10 @@ namespace Level3Bamboo
                     anyLogLeft = true;
             }
 
-            instruction.SetActive(PlayerInside && anyLogLeft && Time.timeScale > 0f);
+            bool showInstruction = PlayerInside && anyLogLeft && !caption.activeSelf && Time.timeScale > 0f;
+            if (instruction.activeSelf != showInstruction) instruction.SetActive(showInstruction);
             foreach (GameObject plant in surfaceForeground)
-                plant.SetActive(!PlayerInside);
+                if (plant != null && plant.activeSelf == PlayerInside) plant.SetActive(!PlayerInside);
 
             UpdateTorch();
             UpdateCrack();
@@ -314,55 +313,60 @@ namespace Level3Bamboo
                 groundSupport.enabled = false;
                 groundAnimator.Play("Collapse");
                 if (crackSound != null && collapseClip != null) crackSound.PlayOneShot(collapseClip, 0.8f);
-                // stop his run and lock controls a moment, so he drops into the hole instead of sailing over it
+                // Lose the running momentum once; Ryu keeps control during the fall.
                 body.velocity = new Vector2(0f, body.velocity.y);
-                player.LockControls(true);
-            }
-            else if (collapsed && crackTimer < dropSeconds)
-            {
-                crackTimer += Time.deltaTime;
-                if (crackTimer >= dropSeconds) player.LockControls(false);
             }
         }
 
         // ---------- introduction ----------
         void UpdateIntro()
         {
-            if (!introPlayed && PlayerInside && player.IsGrounded && !player.IsDead && Time.timeScale > 0f)
+            if (!introPlayed && PlayerInside && !player.IsDead
+                && player.transform.position.y < family.position.y + 2f && Time.timeScale > 0f)
             {
                 introPlayed = true;
                 StartCoroutine(Introduce());
-            }
-            if (introDone && !Listening && Time.timeScale > 0f)
-            {
-                graceTimer += Time.deltaTime;
-                if (Input.GetAxisRaw("Horizontal") == 0f || graceTimer >= graceSeconds) Listening = true;
             }
         }
 
         IEnumerator Introduce()
         {
             introPlaying = true;
-            player.LockControls(true);
-            yield return Wait(settleSeconds);
             normalZoom = cameraFollow.TargetZoom;
+            normalLookAhead = cameraFollow.lookAhead;
+            // Let the camera follow Ryu's drop before gliding to the sleeping family.
+            yield return Wait(settleSeconds);
+            if (!player.ControlsLocked && !player.IsDead)
+            {
+                player.LockControls(true);
+                introLockedControls = true;
+            }
             cameraFollow.Target = family;
+            cameraFollow.lookAhead = 0f;
             cameraFollow.SetZoom(zoomSize);
-            yield return Wait(moveSeconds);
+            instruction.SetActive(false);
             caption.SetActive(true);
+            yield return Wait(moveSeconds);
             yield return Wait(holdSeconds);
             caption.SetActive(false);
             GiveCameraBack();
             yield return Wait(moveSeconds);
-            player.LockControls(false);
             introPlaying = false;
-            introDone = true;
-            graceTimer = 0f;
+            ReleaseIntroControls();
+            Listening = true;
+        }
+
+        void ReleaseIntroControls()
+        {
+            if (!introLockedControls) return;
+            introLockedControls = false;
+            if (!player.IsDead) player.LockControls(false);
         }
 
         void GiveCameraBack()
         {
             cameraFollow.Target = player.transform;
+            cameraFollow.lookAhead = normalLookAhead;
             if (normalZoom > 0f) cameraFollow.SetZoom(normalZoom);
         }
 

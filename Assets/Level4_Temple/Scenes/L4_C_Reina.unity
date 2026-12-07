@@ -14828,7 +14828,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 7718300001}
   m_Father: {fileID: 1453516548}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -36810,4 +36811,22 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: 7990627290913740039, guid: 04b18cbcb69db3940a7c1ad5584714d2, type: 3}
   m_PrefabInstance: {fileID: 7990627291501695941}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &7718300000
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    m_TransformParent: {fileID: 995663045}
+    m_Modifications:
+    - target: {fileID: 1555000007, guid: 5bd7fa31612e4b4582c9aaf35a284409, type: 3}
+      propertyPath: target
+      value:
+      objectReference: {fileID: 1026664787}
+    m_RemovedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 5bd7fa31612e4b4582c9aaf35a284409, type: 3}
+--- !u!4 &7718300001 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1555000002, guid: 5bd7fa31612e4b4582c9aaf35a284409, type: 3}
+  m_PrefabInstance: {fileID: 7718300000}
   m_PrefabAsset: {fileID: 0}
