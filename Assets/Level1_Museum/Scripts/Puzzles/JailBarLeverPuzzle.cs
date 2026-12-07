@@ -10,7 +10,7 @@ namespace OneLastTime.Interaction
     public class JailBarLeverPuzzle : MonoBehaviour
     {
         [Header("Interaction")]
-        [SerializeField] private KeyCode interactKey = KeyCode.E;
+
         [SerializeField] private GameObject interactionPrompt;
         [SerializeField] private InteractionPromptView promptView;
         [SerializeField] private float interactDistance = 3.5f;

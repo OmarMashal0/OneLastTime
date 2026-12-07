@@ -19,6 +19,10 @@ public class VillagePlayerController : MonoBehaviour
         health = GetComponent<PlayerHealth>();
         body = GetComponent<Rigidbody2D>();
         initialSpawn = body.position;
+        var attack = GetComponent<PlayerAttack>();
+        if (attack != null) attack.UnlockAttacks();
+        var parry = GetComponent<PlayerParry>();
+        if (parry != null) parry.KatanaAvailable = true;
         health.RespawnRequested += Respawn;
     }
     private void Start() => Respawn();

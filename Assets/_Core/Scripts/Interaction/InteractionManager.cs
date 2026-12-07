@@ -9,7 +9,7 @@ namespace OneLastTime.Interaction
         public static InteractionManager Instance { get; private set; }
 
         [Header("Input")]
-        [SerializeField] private KeyCode interactKey = KeyCode.E;
+
 
         private static readonly List<InteractableTarget> registeredTargets = new List<InteractableTarget>();
         private Transform playerTransform;
@@ -30,6 +30,21 @@ namespace OneLastTime.Interaction
             {
                 registeredTargets.Remove(target);
             }
+        }
+
+        // Every scene needs one to read the Interact key; make it when a scene was built without it.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Bootstrap()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= EnsureExists;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += EnsureExists;
+            EnsureExists(default, UnityEngine.SceneManagement.LoadSceneMode.Single);
+        }
+
+        static void EnsureExists(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            if (Instance == null && FindObjectOfType<InteractionManager>() == null)
+                new GameObject("Interaction Manager").AddComponent<InteractionManager>();
         }
 
         void Awake()

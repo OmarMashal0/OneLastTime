@@ -11,14 +11,14 @@ namespace OneLastTime.Interaction
     {
         [Header("Piece Configuration")]
         [SerializeField] private PuzzlePieceType pieceType = PuzzlePieceType.JapaneseWave;
-        [SerializeField] private string pieceName = "Japanese Wave";
+
 
         [Header("Animation Frames")]
         [SerializeField] private Sprite[] animationFrames;
         [SerializeField] private float frameDuration = 0.25f;
 
         [Header("Interaction")]
-        [SerializeField] private KeyCode interactKey = KeyCode.E;
+
         [SerializeField] private GameObject interactionPrompt;
         [SerializeField] private InteractionPromptView promptView;
         [SerializeField] private float interactDistance = 2.8f;

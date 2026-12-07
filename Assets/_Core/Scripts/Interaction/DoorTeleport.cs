@@ -52,7 +52,7 @@ namespace OneLastTime.Interaction
         }
 
         [Header("Interaction")]
-        [SerializeField] private KeyCode interactKey = KeyCode.E;
+
         [SerializeField] private GameObject interactionPrompt;
 
         [Header("Player Scaling")]

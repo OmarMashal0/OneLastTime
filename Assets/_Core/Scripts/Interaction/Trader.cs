@@ -45,6 +45,9 @@ namespace OneLastTime.Interaction
             {
                 var instance = Instantiate(promptPrefab, transform);
                 instance.transform.localScale = new Vector3(0.125f, 0.125f, 1f);
+                // the prompt sits on Default, which is under the backdrop in some scenes; lift it to the top layer
+                var layers = SortingLayer.layers;
+                foreach (var r in instance.GetComponentsInChildren<Renderer>(true)) { r.sortingLayerID = layers[layers.Length - 1].id; r.sortingOrder = 200; }
                 var prompt = instance.GetComponentInChildren<InteractionPromptView>(true);
                 if (prompt != null) { target.PromptView = prompt; prompt.Hide(true); }
             }
@@ -52,7 +55,18 @@ namespace OneLastTime.Interaction
             target.canInteractCheck = CanInteract;
         }
 
-        void Start() { target.PromptOffset = PromptOffset; player = FindObjectOfType<ProgressionMenu>(); }
+        void Start()
+        {
+            target.PromptOffset = PromptOffset;
+            player = FindObjectOfType<ProgressionMenu>();
+            // always stand behind Ryu, never draw over him
+            var ryu = player != null ? player.GetComponentInChildren<SpriteRenderer>() : null;
+            if (ryu != null)
+                foreach (var r in artwork.GetComponentsInChildren<SpriteRenderer>(true))
+                    if (r.transform.GetComponentInParent<InteractionPromptView>() == null) { r.sortingLayerID = ryu.sortingLayerID; r.sortingOrder = ryu.sortingOrder - 1; }
+            // a touch toward the camera so he wins ties with props on the same order (Ryu stays in front by order)
+            if (ryu != null) { var p = artwork.position; artwork.position = new Vector3(p.x, p.y, -0.05f); }
+        }
 
         bool CanInteract()
         {

@@ -40,6 +40,21 @@ namespace Level5Hideout.Enemies
         private Vector3 hintPosition;
         private float pickupRequestedUntil;
 
+        private void Awake()
+        {
+            // the floor pickups show the same shuriken Ryu throws, so it is clear what they are
+            if (shurikenSprite == null) return;
+            foreach (var pickup in floorPickups)
+            {
+                if (pickup == null) continue;
+                float width = pickup.bounds.size.x;
+                pickup.sprite = shurikenSprite;
+                Vector3 s = pickup.transform.localScale;
+                float now = Mathf.Max(0.01f, pickup.bounds.size.x);
+                pickup.transform.localScale = s * (Mathf.Max(0.5f, width) / now);
+            }
+        }
+
         private void Update()
         {
             if (player.IsDead)

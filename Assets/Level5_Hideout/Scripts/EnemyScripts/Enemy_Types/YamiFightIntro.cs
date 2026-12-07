@@ -57,11 +57,11 @@ namespace Level5Hideout.Enemies
         private int lastPhase = 1;
         private bool defeatShown;
         private static readonly string[] Captions = {
-            "Red shows Yami’s remaining health.",
-            "Jade shows how much shield is left.",
-            "The broken crest means Yami is exposed.",
-            "E picks up a shuriken. Press E again to throw it. Three hits break the shield.",
-            "L charges a heavy dash for 1 second. Taking damage cancels it. Armor deflects it; J also hurts exposed Yami."
+            "Red bar: Yami's health.",
+            "Jade bar: his shield. While it holds, your sword can't hurt him.",
+            "Broken crest: the shield is down. Strike now!",
+            "Stand on a shuriken and press E to pick it up. Press E again to throw it. 3 hits shatter the shield.",
+            "Hold L for 1 second to dash-slash (getting hit cancels it). Once the shield breaks, L and J both hurt him."
         };
 
         [SerializeField] private RawImage healthBar, jadeBar;
