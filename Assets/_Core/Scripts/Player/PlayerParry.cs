@@ -100,6 +100,7 @@ namespace OneLastTime.Player
             resolved = false;
             perfectResolved = false;
             IsBusy = true;
+            OneLastTime.Systems.RyuSounds.PlayParry();   // the katana coming up to guard
             originalSprite = artwork.sprite;
             restoreAnimator = animator != null && animator.enabled;
             if (restoreAnimator) animator.enabled = false;
@@ -125,10 +126,15 @@ namespace OneLastTime.Player
             resolved = true;
             perfect = elapsed <= (reinaDuel ? Mathf.Max(perfectWindow, 0.14f) : perfectWindow);
             perfectResolved = perfect;
-            if (sound != null)
             {
-                var clip = perfect ? perfectSound : parrySound;
-                if (clip != null) sound.PlayOneShot(clip, (perfect ? .9f : .7f) * OneLastTime.UI.GameMenu.SfxVolume);
+                var clip = perfect ? (perfectSound != null ? perfectSound : parrySound) : parrySound;
+                if (clip == null) clip = Resources.Load<AudioClip>(perfect ? "Audio/PerfectParry" : "Audio/Parry");
+                float volume = (perfect ? .9f : .7f) * OneLastTime.UI.GameMenu.SfxVolume;
+                if (clip != null)
+                {
+                    if (sound != null) sound.PlayOneShot(clip, volume);
+                    else OneLastTime.Systems.AudioManager.Play(clip, volume);
+                }
             }
             var impact = Vector3.Lerp(transform.position, sourcePosition, 0.45f);
             impact = transform.position + Vector3.ClampMagnitude(impact - transform.position, 1.1f);

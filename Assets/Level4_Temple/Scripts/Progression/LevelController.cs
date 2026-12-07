@@ -164,17 +164,21 @@ public class LevelController : MonoBehaviour
 
     IEnumerator Fade(float from, float to)
     {
+        // the fade image can be destroyed with its canvas (scene reload, UI swap); build a fresh one
+        if (!screenFade) CreateFadeOverlay();
+        if (!screenFade) yield break;
         screenFade.transform.SetAsLastSibling();
         Color color = Color.black;
         float duration = Mathf.Max(.01f, fadeDuration);
         for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
         {
             color.a = Mathf.SmoothStep(from, to, elapsed / duration);
+            if (!screenFade) yield break;
             screenFade.color = color;
             yield return null;
         }
         color.a = to;
-        screenFade.color = color;
+        if (screenFade) screenFade.color = color;
     }
 
     // Scenes without a fade image in their UI get a plain black one built at runtime.

@@ -10,7 +10,7 @@ namespace OneLastTime.Systems
         WallHit, WallBreak, GuardAlert,
         Footstep, GuardWake, Hide, RaccoonChirp, FloorSlide, BarsRaise, Climb,
         AxeWindUp, AxeSwing, DebrisWarning, DebrisImpact, TempleCollapse, ControlReversal, DialogueCue, DebrisFall, WoodFootstep,
-        GuardFootstep, GuardArmor, GuardSwing
+        GuardFootstep, GuardArmor, GuardSwing, Dash
     }
 
     public class AudioManager : MonoBehaviour
@@ -295,6 +295,11 @@ namespace OneLastTime.Systems
 
         public static void Play(Sfx id, float volumeScale = 1f)
         {
+            // Ryu's sounds come from one shared set so every level sounds the same
+            if ((id == Sfx.SwordSwing || id == Sfx.SwordHit) && Instance != null &&
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "L4_C_Reina" && !Instance.TryPlayDuelSound(id))
+                return;
+            if (RyuSounds.TryPlay(id, volumeScale)) return;
             if (Instance == null || Instance.soundEffects == null) return;
             foreach (var entry in Instance.soundEffects)
             {
@@ -324,7 +329,16 @@ namespace OneLastTime.Systems
                 }
                 return;
             }
+            // not in this scene's sound list: fall back so the shared moves are never silent
+            if (id == Sfx.WoodFootstep || id == Sfx.GuardFootstep) { Play(Sfx.Footstep, volumeScale); return; }
+            if (id == Sfx.Dash)
+            {
+                if (dashClip == null) dashClip = Resources.Load<AudioClip>("Audio/DashWhoosh");
+                if (Instance.soundSource != null) Instance.soundSource.pitch = Random.Range(1.05f, 1.2f);
+                Instance.PlaySFX(dashClip, 0.55f * volumeScale);
+            }
         }
+        static AudioClip dashClip;
 
         private bool TryPlayDuelSound(Sfx id)
         {
