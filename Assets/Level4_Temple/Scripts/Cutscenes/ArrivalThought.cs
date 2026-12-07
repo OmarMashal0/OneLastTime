@@ -25,7 +25,21 @@ public class ArrivalThought : MonoBehaviour
             movement.canMove = false;
             movement.CombatActionLocked = true;
             if (movement.TryGetComponent(out Rigidbody2D body))
+            {
                 body.velocity = new Vector2(0f, body.velocity.y);
+                if (movement.TryGetComponent(out Collider2D collider))
+                {
+                    Bounds bounds = collider.bounds;
+                    var floor = Physics2D.Raycast(
+                        new Vector2(bounds.center.x, bounds.min.y + 0.1f),
+                        Vector2.down, 1.1f, movement.whatIsGround);
+                    if (floor && !floor.collider.isTrigger && floor.normal.y > 0.5f)
+                    {
+                        body.position += Vector2.up * (floor.point.y - bounds.min.y);
+                        body.velocity = Vector2.zero;
+                    }
+                }
+            }
         }
         if (arrivalDust && entranceDoor)
             StartCoroutine(FadeDust());

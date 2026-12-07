@@ -6,7 +6,8 @@ public class FlashbackTriggered : MonoBehaviour
 {
     [SerializeField] GameObject FlashbackEnv;
     [SerializeField] GameObject currentBackground;
-    [SerializeField] float flashbackDuration = 18f;
+    [SerializeField] float flashbackDuration = 15f;
+    [SerializeField] GameObject skipButton;
     [SerializeField] FlashbackEffects flashbackEffects;
     [SerializeField] float warningDuration = .75f;
     [SerializeField] AudioClip transitionCue;
@@ -122,6 +123,8 @@ public class FlashbackTriggered : MonoBehaviour
     void StartWarning()
     {
         phase = Phase.Warning;
+        if (skipButton)
+            skipButton.SetActive(true);
         system.SetFlashbackDialogue(true);
         enterAtDspTime = AudioManager.ScheduleCue(transitionCue) + warningDuration;
         flashbackEffects.SetStrength(.35f);
@@ -223,11 +226,22 @@ public class FlashbackTriggered : MonoBehaviour
 
     void FadeOut()
     {
+        if (skipButton)
+            skipButton.SetActive(false);
         ReleaseDialogue();
         if (phase == Phase.Playing)
             system.EndFlashback();
         phase = Phase.Fading;
         flashbackEffects.Stop();
+    }
+
+    public void SkipFlashback()
+    {
+        if (phase != Phase.Warning && phase != Phase.Arriving && phase != Phase.Thinking && phase != Phase.Playing)
+            return;
+
+        AudioManager.CancelScheduledCue(transitionCue);
+        FadeOut();
     }
 
     void Finish()
@@ -246,6 +260,8 @@ public class FlashbackTriggered : MonoBehaviour
     {
         if (!ready)
             return;
+        if (skipButton)
+            skipButton.SetActive(false);
         ReleaseDialogue();
         if (phase == Phase.Playing && system)
             system.EndFlashback();
