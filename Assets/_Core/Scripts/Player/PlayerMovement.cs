@@ -501,6 +501,7 @@ public class PlayerMovement : MonoBehaviour
     {
         if (!grounded) return;
         IsDashing = true;
+        OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Dash);
         foreach (var boss in FindObjectsOfType<Level5Hideout.Enemies.Yami>())
             {
                 foreach (var shape in boss.GetComponentsInChildren<Collider2D>()) IgnoreDuringDash(shape);
@@ -715,21 +716,22 @@ public class PlayerMovement : MonoBehaviour
 
     void UpdateFootsteps()
     {
+        // a steady step rhythm (the original feel): 0.3 s apart, 0.5 s while sneaking
         bool moving = canMove && grounded && !IsDashing && !IsClimbing && rb != null && Mathf.Abs(rb.velocity.x) > 0.5f;
         if (!moving)
         {
-            stepDistance = 0f;
+            footstepTimer = 0.05f;
             OneLastTime.Systems.AudioManager.StopFootstepLayer();
             return;
         }
-        stepDistance += Mathf.Abs(rb.velocity.x) * Time.fixedDeltaTime;
-        float stride = isSneaking ? 1.25f : 1.8f;
-        if (stepDistance < stride)
+        footstepTimer -= Time.fixedDeltaTime;
+        if (footstepTimer > 0f)
             return;
-        stepDistance -= stride;
-        var sound = footstepSurface ? footstepSurface.Sound : OneLastTime.Systems.Sfx.Footstep;
-        OneLastTime.Systems.AudioManager.Play(sound, isSneaking ? 0.35f : 1f);
+        footstepTimer = isSneaking ? 0.5f : 0.3f;
+        OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Footstep, isSneaking ? 0.35f : 1f);
     }
+
+    float footstepTimer;
 
     void ApplyJumpGravity()
     {
