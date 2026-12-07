@@ -37,6 +37,20 @@ namespace OneLastTime.UI
         static TMP_FontAsset font;
         static TMP_FontAsset combatFont;
         public static TMP_FontAsset CombatFont => combatFont != null ? combatFont : (combatFont = Resources.Load<TMP_FontAsset>("Fonts/PressStart2P-Regular SDF"));
+        public static void ApplyPressStartMenu(Transform root)
+        {
+            if (CombatFont == null || root == null) return;
+            foreach (var text in root.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                text.font = CombatFont;
+                bool title = text.name == "Title";
+                float size = title ? (text.text == "PAUSED" ? 64f : 32f) : text.name == "Note" ? 12f : text.name.EndsWith(" Header") ? 14f : 18f;
+                text.enableAutoSizing = true;
+                text.fontSizeMin = title ? 20f : 10f;
+                text.fontSizeMax = size;
+                text.fontSize = size;
+            }
+        }
         public static bool UsesPressStart => UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level1_Museum/") || UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level4_Temple/");
         static TMP_FontAsset forestFont;
         public static TMP_FontAsset Font

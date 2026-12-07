@@ -47,6 +47,16 @@ namespace OneLastTime.UI
             { "01_MuseumApproach", "LEVEL 1  -  APPROACH", "2" },
             { "02_MuseumStealth", "LEVEL 1  -  STEALTH", "3" },
             { "03_MuseumEscape", "LEVEL 1  -  ESCAPE", "4" },
+            { "L2_A_VillageChase", "LEVEL 2  -  VILLAGE CHASE", "5" },
+            { "L2_B_NoticeboardDecode", "LEVEL 2  -  NOTICEBOARD", "6" },
+            { "Hidden_Rabbit_Boss", "LEVEL 2  -  HIDDEN RABBIT", "16" },
+            { "L3_A_BambooTrail", "LEVEL 3  -  BAMBOO TRAIL", "7" },
+            { "L3_B_RiverCrossing", "LEVEL 3  -  RIVER CROSSING", "8" },
+            { "L4_A_TempleCollapse", "LEVEL 4  -  TEMPLE COLLAPSE", "9" },
+            { "L4_B_VisionsAndReina", "LEVEL 4  -  VISIONS", "10" },
+            { "L4_C_Reina", "LEVEL 4  -  REINA", "11" },
+            { "L5_A_HallwayCollapse", "LEVEL 5  -  HIDEOUT", "13" },
+            { "L5_B_YamiFinalBattle", "LEVEL 5  -  YAMI", "14" },
         };
 
         void Start()
@@ -281,7 +291,7 @@ namespace OneLastTime.UI
 
             var panel = MenuKit.NewRect("Memories Panel", dim.transform);
             panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0.5f);
-            panel.sizeDelta = new Vector2(680f, 100f);
+            panel.sizeDelta = new Vector2(880f, 100f);
             var bg = panel.gameObject.AddComponent<Image>();
             bg.sprite = MenuKit.Scroll;
             bg.type = Image.Type.Sliced;
@@ -302,19 +312,66 @@ namespace OneLastTime.UI
             MenuKit.Size(rule.rectTransform, 3f);
             MenuKit.Size(MenuKit.NewRect("Gap", panel), 12f);
 
+            var viewport = MenuKit.NewRect("Chapters", panel);
+            MenuKit.Size(viewport, 520f);
+            viewport.gameObject.AddComponent<Image>().color = Color.clear;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 35f;
+            var content = MenuKit.NewRect("Chapter List", viewport);
+            content.anchorMin = new Vector2(0, 1);
+            content.anchorMax = Vector2.one;
+            content.pivot = new Vector2(.5f, 1);
+            content.sizeDelta = new Vector2(-28f, 0);
+            content.anchoredPosition = new Vector2(-14f, 0);
+            var layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 6;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            scroll.content = content;
+
+            var track = MenuKit.NewImage(viewport, "Scroll Track", null, new Color(style.rule.r, style.rule.g, style.rule.b, .22f), true);
+            track.rectTransform.anchorMin = new Vector2(1, 0);
+            track.rectTransform.anchorMax = Vector2.one;
+            track.rectTransform.offsetMin = new Vector2(-14, 8);
+            track.rectTransform.offsetMax = new Vector2(-4, -8);
+            var thumb = MenuKit.NewImage(track.transform, "Scroll Handle", null, style.header, true);
+            MenuKit.Stretch(thumb.rectTransform);
+            var scrollbar = track.gameObject.AddComponent<Scrollbar>();
+            scrollbar.handleRect = thumb.rectTransform;
+            scrollbar.targetGraphic = thumb;
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            scroll.verticalScrollbar = scrollbar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+
             for (int i = 0; i < Levels.GetLength(0); i++)
             {
+                if (i > 0 && Levels[i, 1].Substring(0, 7) != Levels[i - 1, 1].Substring(0, 7))
+                {
+                    var separator = MenuKit.NewRect("Level Separator", content);
+                    MenuKit.Size(separator, 16f);
+                    var line = MenuKit.NewImage(separator, "Line", null, new Color(style.rule.r, style.rule.g, style.rule.b, .5f));
+                    line.raycastTarget = false;
+                    line.rectTransform.anchorMin = new Vector2(.08f, .5f);
+                    line.rectTransform.anchorMax = new Vector2(.92f, .5f);
+                    line.rectTransform.offsetMin = new Vector2(0, -1);
+                    line.rectTransform.offsetMax = new Vector2(0, 1);
+                }
                 string scene = Levels[i, 0];
                 int build = int.Parse(Levels[i, 2]);
                 bool unlocked = i == 0 || GameSave.FurthestBuildIndex >= build;
-                var b = MenuKit.AddButton(panel, unlocked ? Levels[i, 1] : "LOCKED", 28f, 54f, style, () => { CloseMemories(); LoadScene(scene); });
+                var b = MenuKit.AddButton(content, Levels[i, 1] + (unlocked ? "" : " [LOCKED]"), 18f, 48f, style, () => { CloseMemories(); LoadScene(scene); });
                 b.interactable = unlocked;
+                b.gameObject.AddComponent<MemoryScrollFocus>().scroll = scroll;
                 b.GetComponent<MenuItemFx>().Refresh();
             }
-            var locked = MenuKit.AddButton(panel, "LEVEL 2  -  ???", 28f, 54f, style, null);
-            locked.interactable = false;
-            locked.GetComponent<MenuItemFx>().Refresh();
             MenuKit.AddButton(panel, "BACK", 30f, 56f, style, CloseMemories);
+            MenuKit.ApplyPressStartMenu(panel);
 
             memoriesPanel = (RectTransform)dim.transform;
             memoriesPanel.SetSiblingIndex(fade.transform.GetSiblingIndex());   // under the fade
@@ -342,6 +399,21 @@ namespace OneLastTime.UI
             public System.Action onEnter, onClick;
             public void OnPointerEnter(PointerEventData e) { if (onEnter != null) onEnter(); }
             public void OnPointerClick(PointerEventData e) { if (onClick != null) onClick(); }
+        }
+    }
+
+    sealed class MemoryScrollFocus : MonoBehaviour, ISelectHandler
+    {
+        public ScrollRect scroll;
+        public void OnSelect(BaseEventData data)
+        {
+            Canvas.ForceUpdateCanvases();
+            Bounds bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(scroll.viewport, transform);
+            Rect viewport = scroll.viewport.rect;
+            float shift = bounds.max.y > viewport.yMax ? viewport.yMax - bounds.max.y :
+                bounds.min.y < viewport.yMin ? viewport.yMin - bounds.min.y : 0;
+            scroll.StopMovement();
+            scroll.content.anchoredPosition += Vector2.up * shift;
         }
     }
 }

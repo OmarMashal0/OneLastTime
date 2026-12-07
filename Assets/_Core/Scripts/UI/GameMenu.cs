@@ -35,7 +35,7 @@ namespace OneLastTime.UI
         }
         public static void TogglePause()
         {
-            if (Instance == null || ProgressionMenu.IsOpen || ProgressionMenu.CloseFrame == Time.frameCount ||
+            if (Instance == null || EndingScreen.IsRunning || ProgressionMenu.IsOpen || ProgressionMenu.CloseFrame == Time.frameCount ||
                 (SceneFader.Instance != null && SceneFader.Instance.IsTransitioning)) return;
             if (OverlayOpen) Instance.Back();
             else if (!Instance.InMainMenuScene) Instance.SetPaused(true);
@@ -56,10 +56,6 @@ namespace OneLastTime.UI
         GameObject overlay, cornerRoot;
         RectTransform mainPage, settingsPage, controlsPage, confirmPage, current;
         Image musicSlash;
-        Button pauseFontButton;
-        int pauseFontIndex;
-        static readonly string[] PauseFontNames = { "Lato", "Cinzel Bold", "IM Fell English SC", "Marcellus", "Bitter Medium", "Rajdhani SemiBold" };
-        static readonly string[] PauseFontPaths = { "Fonts/Lato SDF", "Fonts/Cinzel-Bold SDF", "Fonts/IMFellEnglishSC-Regular SDF", "Fonts/Marcellus SDF", "Fonts/Bitter Medium SDF", "Fonts/Rajdhani SDF" };
         readonly List<SliderInfo> sliders = new List<SliderInfo>();
         readonly Dictionary<GameInput.Action, TextMeshProUGUI> keyTexts = new Dictionary<GameInput.Action, TextMeshProUGUI>();
         readonly Stack<RectTransform> history = new Stack<RectTransform>();
@@ -98,7 +94,7 @@ namespace OneLastTime.UI
         {
             bool main = scene.buildIndex == 0;
             bool hasLevel3Hud = scene.name == "L3_A_BambooTrail" || scene.name == "L3_B_RiverCrossing";
-            if (cornerRoot != null) cornerRoot.SetActive(!main && !hasLevel3Hud);
+            if (cornerRoot != null) cornerRoot.SetActive(!main && !hasLevel3Hud && !EndingScreen.IsRunning);
             GameSave.Record(scene);
             if (main && Systems.AudioManager.Instance != null) Systems.AudioManager.Instance.StopMusic();
             if (OverlayOpen) CloseOverlay();
@@ -106,6 +102,7 @@ namespace OneLastTime.UI
 
         void Update()
         {
+            if (EndingScreen.IsRunning) return;
             if (ProgressionMenu.IsOpen || ProgressionMenu.CloseFrame == Time.frameCount) return;
             EnsureEventSystem();
             if (rebinding.HasValue)
@@ -329,6 +326,7 @@ namespace OneLastTime.UI
             BuildSettingsPage();
             BuildControlsPage();
             BuildConfirmPage();
+            ApplyPauseFont();
             overlay.SetActive(false);
 
             BuildCornerButtons();
@@ -481,32 +479,13 @@ namespace OneLastTime.UI
                 QualitySettings.vSyncCount = v ? 1 : 0;
                 PlayerPrefs.SetInt(VSyncKey, v ? 1 : 0);
             });
-            pauseFontIndex = Mathf.Clamp(PlayerPrefs.GetInt("pause_font", 0), 0, PauseFontNames.Length - 1);
-            pauseFontButton = MenuKit.AddButton(settingsPage, "Pause font: " + PauseFontNames[pauseFontIndex], 26f, 46f, style, () =>
-            {
-                pauseFontIndex = (pauseFontIndex + 1) % PauseFontNames.Length;
-                PlayerPrefs.SetInt(SceneManager.GetActiveScene().path.StartsWith("Assets/Level1_Museum/") ? "pause_font_museum_rajdhani" : "pause_font", pauseFontIndex);
-                PlayerPrefs.Save();
-                ApplyPauseFont();
-            });
             MenuKit.AddButton(settingsPage, "CONTROLS", 30f, 52f, style, () => Open(controlsPage));
             MenuKit.AddButton(settingsPage, "BACK", 30f, 52f, style, Back);
         }
 
         void ApplyPauseFont()
         {
-            if (pauseFontButton == null) return;
-            pauseFontButton.gameObject.SetActive(!InMainMenuScene && !MenuKit.UsesPressStart);
-            pauseFontButton.GetComponentInChildren<TextMeshProUGUI>().text = "Pause font: " + PauseFontNames[pauseFontIndex];
-            bool museum = SceneManager.GetActiveScene().path.StartsWith("Assets/Level1_Museum/");
-            if (museum)
-            {
-                pauseFontIndex = Mathf.Clamp(PlayerPrefs.GetInt("pause_font_museum_rajdhani", 5), 0, PauseFontNames.Length - 1);
-                pauseFontButton.GetComponentInChildren<TextMeshProUGUI>().text = "Pause font: " + PauseFontNames[pauseFontIndex];
-            }
-            var selectedFont = InMainMenuScene || MenuKit.UsesPressStart ? MenuKit.Font : Resources.Load<TMP_FontAsset>(PauseFontPaths[pauseFontIndex]);
-            if (selectedFont == null) return;
-            foreach (var text in overlay.GetComponentsInChildren<TextMeshProUGUI>(true)) text.font = selectedFont;
+            MenuKit.ApplyPressStartMenu(overlay.transform);
         }
 
         void BuildControlsPage()

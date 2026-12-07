@@ -692,9 +692,25 @@ namespace OneLastTime.UI
             if (clip == null) return;
             if (voiceSource == null)
             {
-                voiceSource = gameObject.AddComponent<AudioSource>();
+                // Ryu's thoughts play on their own child object so the "inside his head" filters
+                // (a soft, close echo and a slight muffle) touch only the voice, not the UI sounds.
+                var thought = new GameObject("Thought Voice");
+                thought.transform.SetParent(transform, false);
+                voiceSource = thought.AddComponent<AudioSource>();
                 voiceSource.playOnAwake = false;
                 voiceSource.spatialBlend = 0f;
+                var muffle = thought.AddComponent<AudioLowPassFilter>();
+                muffle.cutoffFrequency = 5200f;
+                var echo = thought.AddComponent<AudioReverbFilter>();
+                echo.reverbPreset = AudioReverbPreset.User;
+                echo.dryLevel = 0f;
+                echo.room = -1400f;
+                echo.roomHF = -1800f;
+                echo.decayTime = 1.1f;
+                echo.reflectionsLevel = -600f;
+                echo.reverbLevel = -500f;
+                echo.diffusion = 100f;
+                echo.density = 100f;
             }
             voiceSource.Stop();
             voiceSource.clip = clip;
