@@ -14,21 +14,28 @@ public sealed class VillageHUD : MonoBehaviour
     private float targetHealth;
     private float elapsed;
 
-    private void Start()
+    private void OnEnable()
     {
-        displayedHealth = targetHealth = Mathf.Clamp01(player.Fraction);
+        displayedHealth = Mathf.Clamp01(player.Fraction);
         healthDrain.sprite = damageStages[0];
+        SetHealth(player.Fraction);
+        AnimateHealth();
+        player.HealthChanged += SetHealth;
     }
 
-    private void AnimateHealth(float health)
-    {
-        if (health != targetHealth)
-        {
-            drainStart = displayedHealth;
-            targetHealth = health;
-            elapsed = 0f;
-        }
+    private void OnDisable() => player.HealthChanged -= SetHealth;
 
+    private void SetHealth(float health)
+    {
+        drainStart = displayedHealth;
+        targetHealth = Mathf.Clamp01(health);
+        elapsed = 0f;
+        blade.sprite = damageStages[Mathf.RoundToInt((1f - targetHealth) * (damageStages.Length - 1))];
+    }
+
+    private void AnimateHealth()
+    {
+        float health = targetHealth;
         if (health >= displayedHealth)
             displayedHealth = health;
         else
@@ -58,9 +65,7 @@ public sealed class VillageHUD : MonoBehaviour
 
     private void Update()
     {
-        float health = Mathf.Clamp01(player.Fraction);
-        blade.sprite = damageStages[Mathf.RoundToInt((1f - health) * (damageStages.Length - 1))];
-        AnimateHealth(health);
+        AnimateHealth();
         primary.sprite = primaryStages[(bossRoom ? WellBossEntrance.Defeated : heardWarning) ? 1 : 0];
         secondary.sprite = secondaryStages[ScrollHotbar.DecodedScrollCollected ? 1 : 0];
         pearl.sprite = brainFrames[(int)(Time.unscaledTime * 5f) % brainFrames.Length];

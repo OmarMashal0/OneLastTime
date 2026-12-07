@@ -7,7 +7,13 @@ public sealed class PlayerStats : MonoBehaviour
     private VillagePlayerController movement;
 
     public float Fraction => (float)health / maxHealth;
-    public void Restore() => health = maxHealth;
+    public event System.Action<float> HealthChanged;
+
+    public void Restore()
+    {
+        health = maxHealth;
+        HealthChanged?.Invoke(Fraction);
+    }
 
     private void Awake()
     {
@@ -20,6 +26,8 @@ public sealed class PlayerStats : MonoBehaviour
         if (movement != null && movement.IsMovementLocked) return false;
 
         health = Mathf.Max(0, health - 1);
+        movement?.HitByCarrot();
+        HealthChanged?.Invoke(Fraction);
         return health == 0;
     }
 }

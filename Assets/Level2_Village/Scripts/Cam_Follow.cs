@@ -8,6 +8,8 @@ public class Cam_Follow : MonoBehaviour
 
     [SerializeField, Min(1f)] private float dialogueZoom = 1.3f;
     [SerializeField] private float dialogueDrop = 0.85f;
+    [SerializeField] private Collider2D villageGround;
+    private bool hasFollowed;
     private Camera lens;
     private float normalSize;
     private float normalFov;
@@ -52,11 +54,20 @@ public class Cam_Follow : MonoBehaviour
             targetPosition.y -= dialogueDrop * ease;
         }
 
+        if (!hasFollowed && focus == null)
+        {
+            if (target.TryGetComponent(out Rigidbody2D body))
+                targetPosition = new Vector3(body.position.x, body.position.y + yOffSet, -10f);
+            transform.position = KeepAboveUnderground(targetPosition);
+        }
+        hasFollowed = true;
+        targetPosition = KeepAboveUnderground(targetPosition);
+
         if (panElapsed < PanDuration)
         {
             panElapsed += Time.deltaTime;
             float blend = Mathf.SmoothStep(0f, 1f, panElapsed / PanDuration);
-            transform.position = Vector3.Lerp(panStart, targetPosition, blend);
+            transform.position = KeepAboveUnderground(Vector3.Lerp(panStart, targetPosition, blend));
             return;
         }
 
@@ -66,6 +77,18 @@ public class Cam_Follow : MonoBehaviour
             return;
         }
 
-        transform.position = Vector3.Slerp(transform.position, targetPosition, followSpeed * Time.deltaTime);
+        transform.position = KeepAboveUnderground(
+            Vector3.Lerp(transform.position, targetPosition, followSpeed * Time.deltaTime));
+    }
+
+    private Vector3 KeepAboveUnderground(Vector3 position)
+    {
+        if (villageGround == null) return position;
+
+        float depth = Mathf.Abs(villageGround.transform.position.z - position.z);
+        float halfHeight = lens.orthographic ? lens.orthographicSize :
+            depth * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad);
+        position.y = Mathf.Max(position.y, villageGround.bounds.max.y - 1.1f + halfHeight);
+        return position;
     }
 }

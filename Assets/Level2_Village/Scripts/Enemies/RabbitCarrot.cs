@@ -13,9 +13,7 @@ public sealed class RabbitCarrot : MonoBehaviour
         if (!other.CompareTag("Player")) return;
         var player = other.GetComponentInParent<VillagePlayerController>();
         if (player == null) return;
-        player.HitByCarrot();
-        PlayerStats stats = player.GetComponent<PlayerStats>();
-        if (stats.TakeDamage())
+        if (player.TryGetComponent(out PlayerStats stats) && stats.TakeDamage())
         {
             player.Respawn();
             stats.Restore();

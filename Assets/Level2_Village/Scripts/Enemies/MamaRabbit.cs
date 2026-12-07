@@ -152,7 +152,6 @@ public sealed class MamaRabbit : VillageEnemy
 
     private void HitPlayer()
     {
-        player.HitByCarrot();
         if (!playerStats.TakeDamage()) return;
         player.GetComponent<Rigidbody2D>().velocity = Vector2.zero;
         player.enabled = false;

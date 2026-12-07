@@ -182,7 +182,7 @@ public class VillagePlayerController : MonoBehaviour
     private void UpdateAnimator()
     {
         animator.SetFloat("Height", body.velocity.y);
-        animator.SetFloat("Speed", Mathf.Abs(moveInput));
+        animator.SetFloat("Speed", Mathf.Abs(body.velocity.x));
         animator.SetBool("Grounded", movementLocked || grounded);
         animator.SetInteger("Action", (int)action);
     }
