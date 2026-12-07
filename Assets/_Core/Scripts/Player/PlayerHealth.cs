@@ -10,6 +10,7 @@ namespace OneLastTime.Player
         public float holdDeadPoseDuration = 0.8f;
 
         public event System.Action RespawnRequested;
+        public event System.Action Respawned;
         private Vector3 initialSpawn;
         private Rigidbody2D rb;
         private Animator anim;
@@ -86,34 +87,45 @@ namespace OneLastTime.Player
 
         public void TakeDamage(DamageInfo info) => TakeCombatHit(Mathf.CeilToInt(info.amount), info.sourcePosition, info.attacker);
 
-        public void TakeCombatHit(int amount, Vector3 point, Component attacker)
+        public void TakeCombatHit(int amount, Vector3 point, Component attacker) =>
+            ApplyCombatHit(amount, point, attacker, 0);
+
+        public int TakeNonlethalHit(int amount, Vector3 point, Component attacker) =>
+            ApplyCombatHit(amount, point, attacker, 1);
+
+        private int ApplyCombatHit(int amount, Vector3 point, Component attacker, int minimumHealth)
         {
-            if (isDead || amount <= 0 || Time.time < protectedUntil ||
-                (playerMovement != null && (!playerMovement.isActiveAndEnabled || !playerMovement.canMove || playerMovement.IsDashing || playerMovement.IsSpecialDashing))) return;
+            bool protectedFromDamage = Time.time < protectedUntil;
+            if (isDead || amount <= 0 || (protectedFromDamage && !(attacker is Reina)) ||
+                (playerMovement != null && (!playerMovement.isActiveAndEnabled || !playerMovement.canMove || playerMovement.IsDashing || playerMovement.IsSpecialDashing))) return 0;
             var parry = GetComponent<PlayerParry>();
             if (parry != null)
             {
-                amount = parry.ResolveHit(amount, point, out bool perfect);
+                amount = parry.ResolveHit(amount, point, out bool perfect, attacker is Reina);
                 if (perfect)
                 {
                     var enemy = attacker != null ? attacker.GetComponentInParent<EnemyCombat>() : null;
                     if (enemy != null) enemy.OnParried(true);
+                    var reina = attacker as Reina;
+                    if (reina != null) reina.OnParried(true);
                     parry.Counter(attacker);
                     var temple = FindObjectOfType<HallucinationSystem>();
                     if (temple != null) temple.PerfectParry();
                 }
             }
+            if (protectedFromDamage) return 0;
             amount = PlayerProgression.IncomingDamage(amount);
-            if (amount <= 0) return;
+            if (amount <= 0 || combatHealth <= minimumHealth) return 0;
             int before = combatHealth;
-            combatHealth = Mathf.Max(0, combatHealth - amount);
+            combatHealth = Mathf.Max(minimumHealth, combatHealth - amount);
             ShowDamageTaken(before - combatHealth);
             var healing = GetComponent<PlayerHealing>(); if (healing != null) healing.Cancel();
-            if (combatHealth == 0) { TakeFatalHit(point); return; }
+            if (combatHealth == 0) { TakeFatalHit(point); return before; }
             protectedUntil = Time.time + 0.75f;
             var sprite = GetComponent<SpriteRenderer>();
             if (sprite != null) OneLastTime.Effects.ActionFeedback.HitFlash(sprite, 0.12f);
             OneLastTime.Effects.ActionFeedback.HitStop(0.05f);
+            return before - combatHealth;
         }
 
         public void TakeFatalHit(Vector3 hitPoint)
@@ -192,6 +204,7 @@ namespace OneLastTime.Player
 
         public void RestorePlayer()
         {
+            bool wasDead = isDead;
             isDead = false;
             combatHealth = MaxHealth;
 
@@ -210,6 +223,9 @@ namespace OneLastTime.Player
             {
                 playerMovement.canMove = true;
             }
+
+            if (wasDead)
+                Respawned?.Invoke();
         }
     }
 }

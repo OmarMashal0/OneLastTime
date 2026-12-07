@@ -12,7 +12,7 @@ namespace OneLastTime.UI
         PlayerMovement movement;
         PlayerHealth health;
         TMP_FontAsset hudFont;
-        Canvas canvas;
+        GameObject canvas;
         CanvasGroup group;
         RectTransform healthRow, sanityRow, dashTrack;
         Image dashFill;
@@ -64,14 +64,8 @@ namespace OneLastTime.UI
             if (hudFont == null) hudFont = MenuKit.Font;
             bool ownHealthBar = health != null || bamboo != null;
 
-            canvas = new GameObject("Player HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup)).GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 20;
-            var scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
-            group = canvas.GetComponent<CanvasGroup>();
+            canvas = MenuKit.NewScreenUI(gameObject.scene, "Player HUD", 20);
+            group = canvas.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
 
             var dashBack = MenuKit.NewImage(canvas.transform, "DashRecharge", null, new Color32(23, 26, 25, 225));
@@ -526,7 +520,7 @@ namespace OneLastTime.UI
         {
             foreach (var image in new[] { xpFill, xpShine, hpFill, hpGhost, sanityFill, sanityGhost, dashFill })
                 if (image != null && image.sprite != null) Destroy(image.sprite);
-            if (canvas != null) Destroy(canvas.gameObject);
+            if (canvas != null) Destroy(canvas);
         }
     }
 }

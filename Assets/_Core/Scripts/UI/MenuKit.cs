@@ -102,6 +102,36 @@ namespace OneLastTime.UI
 
         // ---------------- builders ----------------
 
+        public static GameObject NewScreenUI(UnityEngine.SceneManagement.Scene scene, string name, int sortingOrder, bool interactive = false)
+        {
+            if (scene.path.StartsWith("Assets/Level4_Temple/Scenes/", System.StringComparison.Ordinal))
+            {
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    var shared = System.Array.Find(root.GetComponentsInChildren<Canvas>(), item => item.name == "Canvas");
+                    if (shared == null) continue;
+
+                    var rect = NewRect(name, shared.transform);
+                    Stretch(rect);
+                    if (interactive && shared.GetComponent<GraphicRaycaster>() == null)
+                        shared.gameObject.AddComponent<GraphicRaycaster>();
+                    if (!interactive) rect.SetAsFirstSibling();
+                    return rect.gameObject;
+                }
+            }
+
+            var screen = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            var canvas = screen.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = sortingOrder;
+            var scaler = screen.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.5f;
+            if (interactive) screen.AddComponent<GraphicRaycaster>();
+            return screen;
+        }
+
         public static RectTransform NewRect(string name, Transform parent)
         {
             var go = new GameObject(name, typeof(RectTransform));

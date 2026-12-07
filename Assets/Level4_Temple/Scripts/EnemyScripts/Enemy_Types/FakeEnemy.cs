@@ -1,3 +1,4 @@
+using OneLastTime.Systems;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -5,6 +6,7 @@ using UnityEngine.Events;
 // but the hits are ghost hits that never take his last health. Three distinct hits dissolve it.
 public class FakeEnemy : Enemy, ILevel4Damageable
 {
+    public bool RelentlessChase { get; set; }
     public Collider2D CounterHurtbox => hurtbox;
     public float CounterReach => hitbox != null ? Vector2.Distance(transform.position, hitbox.transform.TransformPoint(hitbox.offset)) + Vector2.Scale(hitbox.size, hitbox.transform.lossyScale).magnitude * 0.5f + 1f : 2.3f;
     [Header("Scene references")]
@@ -175,10 +177,10 @@ public class FakeEnemy : Enemy, ILevel4Damageable
         nextAttack = 0f;
         lastHit = 0;
         dissolveAt = 0f;
-        awake = wakeDelay <= 0f;
+        awake = RelentlessChase || wakeDelay <= 0f;
         wakeAt = awake ? 0f : Time.time + wakeDelay;
         anim.speed = 1f;
-        StateMachine.Initialize(IdleState);
+        StateMachine.Initialize(RelentlessChase ? (EnemyState)ChaseState : IdleState);
         anim.Update(0f);
         ApplyOpacity();
     }
@@ -201,13 +203,13 @@ public class FakeEnemy : Enemy, ILevel4Damageable
         // Stay idle while Ryu cannot be chased, so an aborted attack never turns into a walk to a corpse.
         if (!player.gameObject.activeInHierarchy)
             return;
-        if (Vector2.Distance(player.position, RB.position) <= detectRange)
+        if (RelentlessChase || Vector2.Distance(player.position, RB.position) <= detectRange)
             StateMachine.ChangeState(ChaseState);
     }
 
     public override void DecideMovement()
     {
-        if (Vector2.Distance(player.position, RB.position) > detectRange)
+        if (!RelentlessChase && Vector2.Distance(player.position, RB.position) > detectRange)
         {
             StateMachine.ChangeState(IdleState);
             return;
@@ -252,7 +254,7 @@ public class FakeEnemy : Enemy, ILevel4Damageable
     void MoveInRoam(float step)
     {
         float nextX = RB.position.x + step;
-        if (step == 0f || Mathf.Abs(nextX - spawn.x) > roamRange)
+        if (step == 0f || (!RelentlessChase && Mathf.Abs(nextX - spawn.x) > roamRange))
         {
             StopWalking();
             PlayIdlePose();
@@ -344,6 +346,7 @@ public class FakeEnemy : Enemy, ILevel4Damageable
     public override void ReleaseAttack()
     {
         PlayAttackSegment(swordStrikePose, swordEndPose);
+        AudioManager.Play(Sfx.SwordSwing, 0.65f);
         hitbox.enabled = true;
     }
 
@@ -434,17 +437,10 @@ public class FakeEnemy : Enemy, ILevel4Damageable
         if (struck || !hitbox.IsTouching(other))
             return;
         struck = true;
-        int damage = Mathf.RoundToInt(ghostDamage);
-        var parry = player != null ? player.GetComponent<OneLastTime.Player.PlayerParry>() : null;
-        if (parry != null)
-        {
-            damage = parry.ResolveHit(damage, transform.position, out bool perfect);
-            if (perfect)
-            {
-                parry.Counter(this);
-                if (hallucinations != null) hallucinations.PerfectParry();
-            }
-        }
+        var health = other.GetComponentInParent<OneLastTime.Player.PlayerHealth>();
+        if (!health)
+            return;
+        int damage = health.TakeNonlethalHit(Mathf.RoundToInt(ghostDamage), transform.position, this);
         if (damage > 0) OnGhostHit?.Invoke(damage);
     }
 
@@ -479,6 +475,7 @@ public class FakeEnemy : Enemy, ILevel4Damageable
 
     void CountHit()
     {
+        AudioManager.Play(Sfx.SwordHit, 0.65f);
         OnFakeEnemyHit?.Invoke();
         if (CurrentHealth <= 10)
         {

@@ -44,7 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c7e1b9d4a2f4e0b8c3d6f1a2b4c9e70, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  startingSanity: 100
+  startingSanity: 60
   selfPeaceOnReinaDefeat: 0
   scriptedEventSanity: 45
   auditoryOnBelow: 65
@@ -61,14 +61,13 @@ MonoBehaviour:
   chromaticAberration: 0.48
   lensDistortion: -0.382
   bloomIntensity: 1.18
-  auditorySource: {fileID: 0}
-  auditoryClip: {fileID: 0}
+  auditoryClip: {fileID: 8300000, guid: ac25160251a59c9458cc7bbfd3ca770a, type: 3}
   auditoryVolume: 0.5
-  feedbackSource: {fileID: 0}
+  auditoryRepeatInterval: 13
   auditoryOnCue: {fileID: 0}
-  auditoryOffCue: {fileID: 0}
-  visualOnCue: {fileID: 0}
-  visualOffCue: {fileID: 0}
+  auditoryOffCue: {fileID: 8300000, guid: 1dc8a788fadb7ae419c202f5f88b9f58, type: 3}
+  visualOnCue: {fileID: 8300000, guid: 4b31c3f8a6f24b7499df0acf1d1a829f, type: 3}
+  visualOffCue: {fileID: 8300000, guid: 7a9d6ef6f2822cb43b5f62e36dac2f89, type: 3}
   feedbackEffect: {fileID: 0}
   OnAuditoryChanged:
     m_PersistentCalls:
@@ -81,16 +80,17 @@ MonoBehaviour:
       m_Calls: []
   ghostPrefab: {fileID: 2420557858801028151, guid: a571adfdaee9eb446bfda4bbea35bc9d, type: 3}
   maxAlive: 2
-  nearbyRange: 7
-  minimumDistance: 3
   slowInterval: 10
   fastInterval: 5
   avoidReversal: 1
   ghostSanityLoss: 5
   parryGain: 3
   checkpointGain: 15
+  spawnMinDistance: 4
+  spawnMaxDistance: 8
+  spawnRetryDelay: 2
+  ambientGhostDespawnDistance: 0
   warningPrefab: {fileID: 3704900352784516207, guid: c31838642b6595647a6e6c412dfb29b4, type: 3}
-  warningDuration: 1
   warningOffset: {x: 0, y: 0.65}
   warningSortingOrder: 100
   OnAuditoryStarted:
@@ -117,3 +117,28 @@ MonoBehaviour:
   OnGhostHit:
     m_PersistentCalls:
       m_Calls: []
+  ghostHitFloor: 45
+  templeGuards:
+  - {fileID: 0}
+  - {fileID: 0}
+  guardSanityLoss: 5
+  OnControlReversalCue:
+    m_PersistentCalls:
+      m_Calls: []
+  OnControlsReversed:
+    m_PersistentCalls:
+      m_Calls: []
+  OnControlsRestored:
+    m_PersistentCalls:
+      m_Calls: []
+  repeatControlReversal: 0
+  reversalOnBelow: 50
+  reversalWarningCue: {fileID: 0}
+  reversedCue: {fileID: 8300000, guid: df2acc08dd1a4b48a1a811007355f7d4, type: 3}
+  backToNormalCue: {fileID: 8300000, guid: 8b66014434e1493a920c64e90f1d916a, type: 3}
+  reversalDelay: 2.5
+  reversalDuration: 8
+  reversalCooldown: 10
+  firstSpawnDelay: 0
+  spawnPauseAfterReversal: 0
+  sanity: 0

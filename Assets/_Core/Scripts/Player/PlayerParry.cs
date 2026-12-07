@@ -33,6 +33,32 @@ namespace OneLastTime.Player
         private Sprite originalSprite;
         private Sprite[] frames;
         private AudioSource sound;
+        private bool cinematicPose, cinematicAnimator;
+        private Sprite cinematicOriginal;
+
+        public void SetCinematicParry(bool active)
+        {
+            if (active == cinematicPose || frames == null)
+                return;
+
+            cinematicPose = active;
+            if (active)
+            {
+                Cancel();
+                cinematicOriginal = artwork.sprite;
+                cinematicAnimator = animator && animator.enabled;
+                if (cinematicAnimator)
+                    animator.enabled = false;
+                artwork.sprite = frames[2];
+                OneLastTime.Systems.AudioManager.Play(parrySound, 0.85f);
+            }
+            else
+            {
+                artwork.sprite = cinematicOriginal;
+                if (cinematicAnimator)
+                    animator.enabled = true;
+            }
+        }
         private float PerfectBeatSeconds => Mathf.Max(.65f, perfectSlowSeconds);
 
         private void Awake()
@@ -87,7 +113,7 @@ namespace OneLastTime.Player
             artwork.sprite = frames[Time.time < holdPoseUntil ? impactFrame : Mathf.Clamp((int)(progress * frames.Length), 0, frames.Length - 1)];
         }
 
-        public int ResolveHit(int damage, Vector3 sourcePosition, out bool perfect)
+        public int ResolveHit(int damage, Vector3 sourcePosition, out bool perfect, bool reinaDuel = false)
         {
             perfect = false;
             float elapsed = Time.time - pressedAt;
@@ -97,7 +123,7 @@ namespace OneLastTime.Player
             if ((sourcePosition.x - transform.position.x) * Mathf.Sign(transform.localScale.x) < -0.15f)
                 return damage;
             resolved = true;
-            perfect = elapsed <= perfectWindow;
+            perfect = elapsed <= (reinaDuel ? Mathf.Max(perfectWindow, 0.14f) : perfectWindow);
             perfectResolved = perfect;
             if (sound != null)
             {

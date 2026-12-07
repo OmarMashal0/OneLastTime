@@ -1,3 +1,6 @@
+using System.Collections;
+using OneLastTime.Player;
+using OneLastTime.Systems;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -13,7 +16,7 @@ public class FallingDebris : MonoBehaviour
     [Header("Timing and physics")]
     [SerializeField] private float warningTime = .8f;
     [SerializeField] private float platformDelay = .4f;
-    [SerializeField] private float gravityScale = 2f, maxFallSpeed = 22f, killSpeed = 2f;
+    [SerializeField] private float gravityScale = 2f, maxFallSpeed = 22f;
     [SerializeField] private float pitBottomY = 1f;
     [SerializeField] private float pixelsPerUnit = 15f;
     [Header("Dust")]
@@ -33,16 +36,35 @@ public class FallingDebris : MonoBehaviour
     };
     const float WarningDustGravity = 2f;
     [SerializeField] private float landingDustScale = 2.5f;
+    [SerializeField] private AudioClip warningStone, warningSand;
+    [SerializeField] private float stoneVolume = 0.65f, sandVolume = 0.85f, sandPitch = 1f;
+    [SerializeField] private bool warningOnlyDust;
+    [SerializeField] private AudioClip crossingVoice;
+    [SerializeField] private Transform crossingLamp;
+    [SerializeField] private Transform crossingViewTarget;
+    private PlayerHealth crossingPlayer;
+    private PlayerMovement crossingMovement;
+    private Rigidbody2D crossingBody;
+    private RigidbodyConstraints2D previousConstraints;
+    private bool previousCanMove, previousCombatLock;
+    private bool crossingShown;
+    private Coroutine crossingCue;
+    private Level3Bamboo.CameraFollow2D crossingCamera;
+    private Transform crossingFocus, previousFocus;
+    private float previousBlend;
+    private RyuDialoguePanel crossingPanel;
 
     [Header("Feedback")]
     [SerializeField] private UnityEvent OnWarning = new UnityEvent(), OnImpact = new UnityEvent(), OnLanded = new UnityEvent(), OnHitPlayer = new UnityEvent();
 
     enum Phase { Ready, Warning, Falling, Impact, Dropping, Landed }
     private Phase phase;
-    private float timer, dustTimer, downwardSpeed;
+    private float timer, dustTimer;
     private bool hitPlayer;
     private Rigidbody2D body, support;
     private ParticleSystem dust, curtain;
+    private AudioSource sandSource;
+    private AudioSource crossingVoiceSource;
     private Camera view;
     private Collider2D[] playerParts;
     private Vector2 start, platformStart;
@@ -66,15 +88,31 @@ public class FallingDebris : MonoBehaviour
         GameObject player = GameObject.FindGameObjectWithTag("Player");
         playerParts = new Collider2D[0];
         if (player != null)
+        {
             playerParts = player.GetComponentsInChildren<Collider2D>(true);
+            crossingPlayer = player.GetComponent<PlayerHealth>();
+        }
         if (dustPrefab != null)
             SetUpDust();
+        if (warningSand)
+        {
+            sandSource = gameObject.AddComponent<AudioSource>();
+            sandSource.playOnAwake = false;
+            sandSource.clip = warningSand;
+            sandSource.pitch = sandPitch;
+        }
+        if (crossingVoice)
+        {
+            crossingVoiceSource = gameObject.AddComponent<AudioSource>();
+            crossingVoiceSource.playOnAwake = false;
+        }
         ResetState();
     }
 
     void SetUpDust()
     {
-        dust = Instantiate(dustPrefab);
+        var particles = GameObject.Find("Particles");
+        dust = Instantiate(dustPrefab, particles ? particles.transform : null);
         dust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         ParticleSystem.MainModule main = dust.main;
         main.playOnAwake = false;
@@ -94,7 +132,7 @@ public class FallingDebris : MonoBehaviour
     void SetUpWarningDust(MaterialPropertyBlock props)
     {
         view = Camera.main;
-        curtain = Instantiate(dust);
+        curtain = Instantiate(dust, dust.transform.parent);
         curtain.GetComponent<ParticleSystemRenderer>().SetPropertyBlock(props);
         curtain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         ParticleSystem.MainModule curtainMain = curtain.main;
@@ -124,6 +162,10 @@ public class FallingDebris : MonoBehaviour
 
     public void ResetState()
     {
+        ClearCrossingCue();
+        if (sandSource)
+            sandSource.Stop();
+        crossingShown = false;
         if (body == null)
             return;
         body.gravityScale = startingGravity;
@@ -145,7 +187,6 @@ public class FallingDebris : MonoBehaviour
             curtain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         phase = Phase.Ready;
         hitPlayer = false;
-        downwardSpeed = 0;
     }
 
     static void Restore(Rigidbody2D rb, Vector2 position, float rotation)
@@ -189,22 +230,40 @@ public class FallingDebris : MonoBehaviour
             dustTimer = 0;
             timer = Mathf.Max(.6f, warningTime);
             WarningDust(warningPuffsPerTick);
+            if (warningStone)
+                AudioManager.Play(warningStone, stoneVolume);
+            else
+                AudioManager.Play(Sfx.DebrisWarning);
+            if (sandSource)
+            {
+                sandSource.volume = sandVolume * OneLastTime.UI.GameMenu.SfxVolume;
+                sandSource.Play();
+            }
+            else
+                AudioManager.Play(Sfx.DebrisFall, 0.6f);
             OnWarning.Invoke();
         }
         else if (phase == Phase.Falling)
         {
-            if (hitPlayer || downwardSpeed < killSpeed)
+            if (hitPlayer || other.isTrigger || !hitbox.IsTouching(other))
                 return;
-            if (!hitbox.IsTouching(other))
+            PlayerHealth health = other.GetComponentInParent<PlayerHealth>();
+            if (!health || health.IsDead)
                 return;
             hitPlayer = true;
-            Debug.Log("Falling debris hit the player. Wire OnHitPlayer to the death handler.", this);
+            health.TakeFatalHit(other.ClosestPoint(hitbox.bounds.center));
             OnHitPlayer.Invoke();
         }
     }
 
     void FixedUpdate()
     {
+        if (!crossingShown && crossingLamp && crossingPlayer &&
+            !crossingPlayer.IsDead && Mathf.Abs(crossingPlayer.transform.position.x - crossingLamp.position.x) < 1f)
+        {
+            crossingShown = true;
+            crossingCue = StartCoroutine(ShowCrossing());
+        }
         UpdateDebrisPhase();
     }
 
@@ -220,7 +279,6 @@ public class FallingDebris : MonoBehaviour
                 break;
             case Phase.Falling:
                 Limit(body);
-                downwardSpeed = -body.velocity.y;
                 break;
             case Phase.Impact:
                 WarnBeforePlatformDrop();
@@ -239,7 +297,13 @@ public class FallingDebris : MonoBehaviour
         if (!wobble(visual, visualStart, solid))
             return;
         hitbox.enabled = true;
+        if (curtain)
+            curtain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (sandSource)
+            sandSource.Stop();
         Release(body);
+        if (!warningSand)
+            AudioManager.Play(Sfx.DebrisFall);
         phase = Phase.Falling;
     }
 
@@ -248,6 +312,8 @@ public class FallingDebris : MonoBehaviour
         if (!wobble(platformVisual, platformVisualStart, platform))
             return;
         Release(support);
+        if (!warningSand)
+            AudioManager.Play(Sfx.DebrisFall, 0.65f);
         phase = Phase.Dropping;
     }
 
@@ -269,7 +335,7 @@ public class FallingDebris : MonoBehaviour
         {
             if (phase == Phase.Warning)
                 WarningDust(warningPuffsPerTick);
-            else
+            else if (!warningOnlyDust)
                 Puff(surface.bounds.center, 1);
             dustTimer = .1f;
         }
@@ -282,10 +348,96 @@ public class FallingDebris : MonoBehaviour
         Restore(support, support.position + offset, platformAngle);
         Restore(body, body.position + offset, angle);
         phase = Phase.Landed;
-        Puff(new Vector2(support.position.x, pitBottomY), Mathf.RoundToInt(5 * solid.bounds.size.x), landingDustScale);
+        if (!warningOnlyDust)
+            Puff(new Vector2(support.position.x, pitBottomY), Mathf.RoundToInt(5 * solid.bounds.size.x), landingDustScale);
         if (shake != null)
             shake.Play(false);
+        AudioManager.Play(Sfx.TempleCollapse);
         OnLanded.Invoke();
+    }
+
+    IEnumerator ShowCrossing()
+    {
+        crossingMovement = crossingPlayer.GetComponent<PlayerMovement>();
+        crossingBody = crossingPlayer.GetComponent<Rigidbody2D>();
+        if (crossingMovement)
+        {
+            previousCanMove = crossingMovement.canMove;
+            previousCombatLock = crossingMovement.CombatActionLocked;
+            crossingMovement.canMove = false;
+            crossingMovement.CombatActionLocked = true;
+        }
+        if (crossingBody)
+        {
+            previousConstraints = crossingBody.constraints;
+            crossingBody.velocity = Vector2.zero;
+            crossingBody.constraints |= RigidbodyConstraints2D.FreezePosition;
+        }
+        var panel = FindObjectOfType<RyuDialoguePanel>();
+        if (panel)
+        {
+            crossingPanel = panel;
+            crossingPanel.Show("The floor has collapsed... I'll have to jump.\n<size=65%>Space to skip</size>",
+                voice: crossingVoice, voiceSource: crossingVoiceSource);
+        }
+        float dialogueEnds = Time.time + (crossingVoice ? crossingVoice.length : 1.2f);
+        yield return null;
+        while (Time.time < dialogueEnds && !Input.GetKeyDown(KeyCode.Space))
+            yield return null;
+        if (crossingVoiceSource)
+            crossingVoiceSource.Stop();
+        if (crossingPanel)
+            crossingPanel.Hide();
+        crossingPanel = null;
+        if (crossingViewTarget && view && view.TryGetComponent(out crossingCamera))
+        {
+            previousFocus = crossingCamera.OverviewCenter;
+            previousBlend = crossingCamera.OverviewBlend;
+            crossingFocus = crossingViewTarget;
+            crossingCamera.OverviewCenter = crossingFocus;
+            crossingCamera.OverviewBlend = 1f;
+        }
+        yield return new WaitForSeconds(1.8f);
+        RestoreCrossingCamera();
+        yield return new WaitForSeconds(0.6f);
+        crossingCue = null;
+        ClearCrossingCue();
+    }
+
+    void OnDisable() => ClearCrossingCue();
+
+    void ClearCrossingCue()
+    {
+        if (crossingVoiceSource)
+            crossingVoiceSource.Stop();
+        if (crossingCue != null)
+            StopCoroutine(crossingCue);
+        crossingCue = null;
+        if (crossingPanel)
+            crossingPanel.Hide();
+        crossingPanel = null;
+        RestoreCrossingCamera();
+        if (crossingBody)
+            crossingBody.constraints = previousConstraints;
+        if (crossingMovement)
+        {
+            if (crossingPlayer && !crossingPlayer.IsDead)
+                crossingMovement.canMove = previousCanMove;
+            crossingMovement.CombatActionLocked = previousCombatLock;
+        }
+        crossingBody = null;
+        crossingMovement = null;
+    }
+
+    void RestoreCrossingCamera()
+    {
+        if (crossingCamera && crossingCamera.OverviewCenter == crossingFocus)
+        {
+            crossingCamera.OverviewCenter = previousFocus;
+            crossingCamera.OverviewBlend = previousBlend;
+        }
+        crossingFocus = null;
+        crossingCamera = null;
     }
 
     void Release(Rigidbody2D rb)
@@ -311,9 +463,11 @@ public class FallingDebris : MonoBehaviour
         hitbox.enabled = false;
         dustTimer = 0;
         timer = platformDelay;
-        Puff(collision.GetContact(0).point, 10, landingDustScale);
+        if (!warningOnlyDust)
+            Puff(collision.GetContact(0).point, 10, landingDustScale);
         if (shake != null)
             shake.Play(true);
+        AudioManager.Play(Sfx.DebrisImpact);
         OnImpact.Invoke();
     }
 

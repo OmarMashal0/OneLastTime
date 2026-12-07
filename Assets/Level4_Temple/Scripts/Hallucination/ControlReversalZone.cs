@@ -13,7 +13,7 @@ public class ControlReversalZone : MonoBehaviour
     public UnityEvent OnCueStarted, OnReversed, OnRestored;
 
     BoxCollider2D zone;
-    Level4PlayerMovement player;
+    Behaviour player;
     HallucinationSystem system;
     Vector2 previous;
     float nextAsk;
@@ -21,8 +21,8 @@ public class ControlReversalZone : MonoBehaviour
     void Start()
     {
         zone = GetComponent<BoxCollider2D>();
-        player = FindObjectOfType<Level4PlayerMovement>();
         system = FindObjectOfType<HallucinationSystem>();
+        player = system ? system.Ryu : null;
         if (!zone || !zone.isTrigger || !player || !system)
         {
             Debug.LogWarning("Reversal zone needs a trigger, player and hallucination system.", this);

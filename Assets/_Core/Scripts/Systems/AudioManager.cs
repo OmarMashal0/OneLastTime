@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 
 namespace OneLastTime.Systems
@@ -9,7 +8,9 @@ namespace OneLastTime.Systems
         DoorOpen, Lever, GateRise, ButtonPress, DrawerOpen, KeyPickup,
         PiecePickup, PiecePlace, PotteryShatter, BarricadeHit, BarricadeBreak,
         WallHit, WallBreak, GuardAlert,
-        Footstep, GuardWake, Hide, RaccoonChirp, FloorSlide, BarsRaise, Climb
+        Footstep, GuardWake, Hide, RaccoonChirp, FloorSlide, BarsRaise, Climb,
+        AxeWindUp, AxeSwing, DebrisWarning, DebrisImpact, TempleCollapse, ControlReversal, DialogueCue, DebrisFall, WoodFootstep,
+        GuardFootstep, GuardArmor, GuardSwing
     }
 
     public class AudioManager : MonoBehaviour
@@ -19,6 +20,8 @@ namespace OneLastTime.Systems
         {
             public Sfx id;
             public AudioClip[] clips;
+            public AudioClip layer;
+            [Range(0f, 1f)] public float layerVolume;
             [Range(0f, 1f)] public float volume = 0.8f;
             [Range(0.5f, 1.5f)] public float pitch = 1f;
         }
@@ -27,21 +30,111 @@ namespace OneLastTime.Systems
 
         [SerializeField] private AudioSource musicSource;
         [SerializeField] private AudioSource soundSource;
+        [SerializeField] private AudioSource ambienceSource;
+        [SerializeField] private AudioClip sceneAmbience, sceneAmbienceLayer;
         [SerializeField] private float musicVolume = 0.45f;
         [SerializeField] private float musicFadeDuration = 1.5f;
         [SerializeField] private SfxEntry[] soundEffects;
 
-        private Coroutine musicFade;
+        private sealed class Loop
+        {
+            public AudioSource current, previous;
+            public float currentGain, previousGain;
+        }
 
-        // music follows the menu's music slider and on/off button, not the SFX volume
-        float EffectiveMusicVolume => musicVolume * OneLastTime.UI.GameMenu.MasterVolume * OneLastTime.UI.GameMenu.MusicVolume * (OneLastTime.UI.GameMenu.MusicOn ? 1f : 0f);
+        private readonly Loop music = new Loop();
+        private readonly Loop musicLayer = new Loop();
+        private readonly Loop ambience = new Loop();
+        private readonly Loop ambienceLayer = new Loop();
+        private float musicLevel, ambienceLevel;
+        private AudioSource dialogueSource, activeDialogue;
+        private float dialogueDuck;
+
+        private void Update()
+        {
+            bool speaking = activeDialogue && activeDialogue.isPlaying && activeDialogue.volume > 0f;
+            dialogueDuck = Mathf.MoveTowards(dialogueDuck, speaking ? 1f : 0f,
+                Time.unscaledDeltaTime * (speaking ? 10f : 3f));
+            float step = Time.unscaledDeltaTime / Mathf.Max(0.01f, musicFadeDuration);
+            StepLoop(music, musicLevel, step);
+            StepLoop(musicLayer, musicLevel, step);
+            StepLoop(ambience, ambienceLevel, step);
+            StepLoop(ambienceLayer, ambienceLevel * 1.4f, step);
+            RefreshMusicVolume();
+        }
 
         public void RefreshMusicVolume()
         {
-            if (musicSource == null || musicFade != null) return;
-            musicSource.ignoreListenerVolume = true;
-            musicSource.ignoreListenerPause = true;
-            musicSource.volume = EffectiveMusicVolume;
+            musicLevel = musicVolume * OneLastTime.UI.GameMenu.MasterVolume *
+                OneLastTime.UI.GameMenu.MusicVolume * (OneLastTime.UI.GameMenu.MusicOn ? 1f : 0f) *
+                Mathf.Lerp(1f, 0.45f, dialogueDuck);
+            ambienceLevel = 0.35f * OneLastTime.UI.GameMenu.SfxVolume * Mathf.Lerp(1f, 0.35f, dialogueDuck);
+            ApplyLevel(music, musicLevel);
+            ApplyLevel(musicLayer, musicLevel);
+            ApplyLevel(ambience, ambienceLevel);
+            ApplyLevel(ambienceLayer, ambienceLevel * 1.4f);
+        }
+
+        private static void ApplyLevel(Loop loop, float level)
+        {
+            if (loop.current) loop.current.volume = loop.currentGain * level;
+            if (loop.previous) loop.previous.volume = loop.previousGain * level;
+        }
+
+        private static void StepLoop(Loop loop, float level, float step)
+        {
+            if (loop.current)
+            {
+                loop.currentGain = Mathf.MoveTowards(loop.currentGain, loop.current.clip ? 1f : 0f, step);
+                loop.current.volume = loop.currentGain * level;
+            }
+            if (loop.previous && loop.previous.clip)
+            {
+                loop.previousGain = Mathf.MoveTowards(loop.previousGain, 0f, step);
+                loop.previous.volume = loop.previousGain * level;
+                if (loop.previousGain == 0f)
+                {
+                    loop.previous.Stop();
+                    loop.previous.clip = null;
+                }
+            }
+        }
+
+        private void SetLoop(Loop loop, AudioClip clip, bool isMusic, float startSeconds = 0f)
+        {
+            if (loop.current && loop.current.clip == clip && (!clip || loop.current.isPlaying))
+                return;
+            if (!clip && !loop.current)
+                return;
+
+            AudioSource next = loop.previous;
+            if (!next)
+            {
+                next = gameObject.AddComponent<AudioSource>();
+                next.playOnAwake = false;
+                next.loop = true;
+                next.ignoreListenerVolume = isMusic;
+                next.ignoreListenerPause = isMusic;
+            }
+
+            float gain = next.clip == clip && next.isPlaying ? loop.previousGain : 0f;
+            if (next.clip != clip || !next.isPlaying)
+            {
+                next.Stop();
+                next.clip = clip;
+                next.volume = 0f;
+                if (clip)
+                {
+                    if (startSeconds > 0f && clip.samples > 0)
+                        next.timeSamples = Mathf.Clamp(Mathf.RoundToInt(startSeconds * clip.frequency), 0, clip.samples - 1);
+                    next.Play();
+                }
+            }
+
+            loop.previous = loop.current;
+            loop.previousGain = loop.currentGain;
+            loop.current = next;
+            loop.currentGain = gain;
         }
 
         private void Awake()
@@ -51,73 +144,136 @@ namespace OneLastTime.Systems
                 // the persistent manager keeps the music going but uses this scene's own sound library
                 if (soundEffects != null && soundEffects.Length > 0)
                     Instance.soundEffects = soundEffects;
+                if (sceneAmbience)
+                    Instance.PlayAmbience(sceneAmbience);
+                Instance.PlayAmbienceLayer(sceneAmbienceLayer);
                 Destroy(gameObject);
                 return;
             }
 
             Instance = this;
+            music.current = musicSource;
+            ambience.current = ambienceSource;
+            InitializeSource(musicSource, true);
+            InitializeSource(ambienceSource, false);
+            RefreshMusicVolume();
             transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            if (sceneAmbience)
+                PlayAmbience(sceneAmbience);
+            PlayAmbienceLayer(sceneAmbienceLayer);
         }
 
-        // fades the music out and clears the clip, so the next scene's track starts fresh
+        private void OnDestroy()
+        {
+            if (Instance != this)
+                return;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            Instance = null;
+        }
+
+        private static void InitializeSource(AudioSource source, bool isMusic)
+        {
+            if (!source)
+                return;
+            source.Stop();
+            source.clip = null;
+            source.loop = true;
+            source.ignoreListenerVolume = isMusic;
+            source.ignoreListenerPause = isMusic;
+        }
+
+        private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+        {
+            if (mode != UnityEngine.SceneManagement.LoadSceneMode.Single)
+                return;
+            StopFootstepLayer();
+            if (activeDialogue)
+                activeDialogue.Stop();
+            activeDialogue = null;
+            dialogueDuck = 0f;
+            PlayMusicLayer(null);
+            if (!scene.path.StartsWith("Assets/Level4_Temple/"))
+            {
+                PlayAmbience(null);
+                PlayAmbienceLayer(null);
+            }
+        }
+
+        public void PlayAmbience(AudioClip clip) => SetLoop(ambience, clip, false);
+        public void PlayAmbienceLayer(AudioClip clip) => SetLoop(ambienceLayer, clip, false);
+        public void PlayMusicLayer(AudioClip clip) => SetLoop(musicLayer, clip, true);
+
+        private AudioSource timedCueSource, footstepLayerSource;
+
+        public static double ScheduleCue(AudioClip clip)
+        {
+            double start = AudioSettings.dspTime;
+            if (!Instance || !clip)
+                return start;
+
+            if (!Instance.timedCueSource)
+                Instance.timedCueSource = Instance.gameObject.AddComponent<AudioSource>();
+            AudioSource source = Instance.timedCueSource;
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.bypassReverbZones = true;
+            source.clip = clip;
+            source.volume = OneLastTime.UI.GameMenu.SfxVolume;
+            start += 0.1;
+            source.PlayScheduled(start);
+            return start;
+        }
+
+        public static void StopFootstepLayer()
+        {
+            if (Instance && Instance.footstepLayerSource)
+                Instance.footstepLayerSource.Stop();
+        }
+
+        public static void Play(AudioClip clip, float volume = 1f)
+        {
+            if (Instance && Instance.soundSource && clip)
+            {
+                Instance.soundSource.pitch = 1f;
+                Instance.PlaySFX(clip, volume);
+            }
+        }
+
+        public static void PlayDialogue(AudioClip clip, AudioSource source = null)
+        {
+            if (!clip)
+                return;
+            if (!source && Instance)
+            {
+                if (!Instance.dialogueSource)
+                    Instance.dialogueSource = Instance.gameObject.AddComponent<AudioSource>();
+                source = Instance.dialogueSource;
+            }
+            if (!source)
+                return;
+
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.bypassReverbZones = true;
+            source.clip = clip;
+            source.volume = OneLastTime.UI.GameMenu.VoiceVolume;
+            source.PlayOneShot(clip, 1.25f);
+            if (Instance)
+                Instance.activeDialogue = source;
+        }
+
         public void StopMusic()
         {
-            if (musicSource == null) return;
-            if (musicFade != null) StopCoroutine(musicFade);
-            musicFade = StartCoroutine(FadeOutAndStop());
-        }
-
-        private IEnumerator FadeOutAndStop()
-        {
-            float start = musicSource.volume;
-            const float duration = 0.6f;
-            for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
-            {
-                musicSource.volume = Mathf.Lerp(start, 0f, t / duration);
-                yield return null;
-            }
-            musicSource.Stop();
-            musicSource.clip = null;
-            musicFade = null;
+            SetLoop(music, null, true);
+            PlayMusicLayer(null);
         }
 
         public void PlayMusic(AudioClip clip, float startSeconds = 0f)
         {
-            if (clip == null || musicSource == null) return;
-            if (musicSource.clip == clip && musicSource.isPlaying) return;
-
-            if (musicFade != null) StopCoroutine(musicFade);
-            musicFade = StartCoroutine(CrossfadeMusic(clip, startSeconds));
-        }
-
-        private IEnumerator CrossfadeMusic(AudioClip clip, float startSeconds)
-        {
-            musicSource.loop = true;
-            musicSource.ignoreListenerVolume = true;
-            float half = musicFadeDuration * 0.5f;
-            if (musicSource.isPlaying)
-            {
-                float start = musicSource.volume;
-                for (float t = 0f; t < half; t += Time.unscaledDeltaTime)
-                {
-                    musicSource.volume = Mathf.Lerp(start, 0f, t / half);
-                    yield return null;
-                }
-            }
-
-            musicSource.clip = clip;
-            musicSource.volume = 0f;
-            if (startSeconds > 0f && clip.samples > 0)
-                musicSource.timeSamples = Mathf.Clamp(Mathf.RoundToInt(startSeconds * clip.frequency), 0, clip.samples - 1);
-            musicSource.Play();
-            for (float t = 0f; t < musicFadeDuration; t += Time.unscaledDeltaTime)
-            {
-                musicSource.volume = Mathf.Lerp(0f, EffectiveMusicVolume, t / musicFadeDuration);
-                yield return null;
-            }
-            musicSource.volume = EffectiveMusicVolume;
-            musicFade = null;
+            if (clip)
+                SetLoop(music, clip, true, startSeconds);
         }
 
         public void PlaySFX(AudioClip clip, float volume = 1f)
@@ -134,8 +290,23 @@ namespace OneLastTime.Systems
                 if (entry.id != id || entry.clips == null || entry.clips.Length == 0) continue;
                 var clip = entry.clips[Random.Range(0, entry.clips.Length)];
                 float basePitch = entry.pitch > 0f ? entry.pitch : 1f;
-                if (Instance.soundSource != null) Instance.soundSource.pitch = basePitch * Random.Range(0.95f, 1.05f);
+                if (Instance.soundSource != null)
+                    Instance.soundSource.pitch = Instance.ambience.current && Instance.ambience.current.isPlaying
+                        ? 1f : basePitch * Random.Range(0.95f, 1.05f);
                 Instance.PlaySFX(clip, entry.volume * volumeScale);
+                if (entry.layer && !UnityEngine.SceneManagement.SceneManager.GetActiveScene().name.Equals("L4_Cutscene"))
+                {
+                    if (!Instance.footstepLayerSource)
+                        Instance.footstepLayerSource = Instance.gameObject.AddComponent<AudioSource>();
+                    AudioSource layer = Instance.footstepLayerSource;
+                    layer.playOnAwake = false;
+                    layer.volume = entry.layerVolume * volumeScale * OneLastTime.UI.GameMenu.SfxVolume;
+                    if (!layer.isPlaying)
+                    {
+                        layer.clip = entry.layer;
+                        layer.Play();
+                    }
+                }
                 return;
             }
         }

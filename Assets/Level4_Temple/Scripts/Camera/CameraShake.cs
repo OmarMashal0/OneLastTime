@@ -11,6 +11,7 @@ public class CameraShake : MonoBehaviour
     Camera target;
     Vector3 original;
     float end, duration, amplitude;
+    float sustainedPixels;
     bool shifted;
 
     void OnEnable()
@@ -34,15 +35,20 @@ public class CameraShake : MonoBehaviour
         amplitude = pixels;
         end = Time.time + duration;
     }
+
+    public void Sustain(float pixels) => sustainedPixels = pixels;
+
     void BeforeRender(ScriptableRenderContext context, Camera cam)
     {
         if (!target)
             target = Camera.main;
-        if (cam != target || !enableShake || Time.time >= end || shifted)
+        if (cam != target || !enableShake || (Time.time >= end && sustainedPixels <= 0f) || shifted)
             return;
-        float t = (end - Time.time) / duration;
-        float dx = Mathf.Round(Mathf.Cos(t * 23) * amplitude * t);
-        float dy = Mathf.Round(Mathf.Sin(t * 19) * amplitude * t);
+        float t = Time.time < end ? (end - Time.time) / duration : 0f;
+        float strength = Mathf.Max(sustainedPixels, amplitude * t);
+        float phase = sustainedPixels > 0f ? Time.time : t;
+        float dx = Mathf.Round(Mathf.Cos(phase * 23f) * strength);
+        float dy = Mathf.Round(Mathf.Sin(phase * 19f) * strength);
         original = cam.transform.position;
         cam.transform.position += new Vector3(dx, dy) / pixelsPerUnit;
         shifted = true;

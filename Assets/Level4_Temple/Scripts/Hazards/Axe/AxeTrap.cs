@@ -1,3 +1,5 @@
+using OneLastTime.Player;
+using OneLastTime.Systems;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -41,6 +43,7 @@ public class AxeTrap : MonoBehaviour
             if (!blade.enabled)
             {
                 blade.enabled = true;
+                AudioManager.Play(Sfx.AxeSwing);
                 OnSwingStarted.Invoke();
             }
             float t = (timer - warn) / swingDuration;
@@ -60,6 +63,7 @@ public class AxeTrap : MonoBehaviour
         triggered = true;
         hasHit = false;
         timer = 0f;
+        AudioManager.Play(Sfx.AxeWindUp);
         OnWarning.Invoke();
     }
 
@@ -69,14 +73,20 @@ public class AxeTrap : MonoBehaviour
         hasHit = false;
         timer = 0f;
         blade.enabled = false;
-        pivot.MoveRotation(restAngle);
+        pivot.angularVelocity = 0f;
+        pivot.rotation = restAngle;
     }
 
     void OnTriggerEnter2D(Collider2D other)
     {
-        if (hasHit || other.tag != "Player")
+        if (hasHit || !blade.enabled || other.isTrigger)
+            return;
+        PlayerHealth health = other.GetComponentInParent<PlayerHealth>();
+        if (!health || health.IsDead)
             return;
         hasHit = true;
+        health.TakeFatalHit(other.ClosestPoint(blade.bounds.center));
+        AudioManager.Play(Sfx.SwordHit);
         OnHitPlayer.Invoke();
     }
 }

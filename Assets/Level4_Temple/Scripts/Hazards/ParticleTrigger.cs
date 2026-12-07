@@ -1,4 +1,5 @@
 using System.Collections;
+using OneLastTime.Systems;
 using UnityEngine;
 
 public class ParticleTrigger : MonoBehaviour
@@ -17,8 +18,26 @@ public class ParticleTrigger : MonoBehaviour
     ParticleSystem debris;
     [SerializeField]
     float debrisDelay = .3f;
+    [SerializeField] bool playDebrisImpact = true;
 
     bool played;
+    ParticleSystem chips;
+
+    public void ResetState()
+    {
+        if (!played)
+            return;
+
+        StopAllCoroutines();
+        if (Particle)
+            Particle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (debris)
+            debris.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (chips)
+            chips.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        GetComponent<Collider2D>().enabled = true;
+        played = false;
+    }
 
     void OnTriggerEnter2D(Collider2D other)
     {
@@ -32,7 +51,10 @@ public class ParticleTrigger : MonoBehaviour
             emission.rateOverTime = dustRate;
         }
         if (Particle)
+        {
             Particle.Play();
+            AudioManager.Play(Sfx.DebrisFall);
+        }
         if (debris)
             StartCoroutine(DropDebris());
         if (shake)
@@ -50,13 +72,15 @@ public class ParticleTrigger : MonoBehaviour
         if (Particle)
             debris.transform.position = Particle.transform.position;
         debris.Play();
+        if (playDebrisImpact)
+            AudioManager.Play(Sfx.DebrisImpact, 0.75f);
     }
 
     void DropChips()
     {
         GameObject host = new GameObject("Falling ceiling chips");
         host.transform.SetParent(Particle.transform, false);
-        ParticleSystem chips = host.AddComponent<ParticleSystem>();
+        chips = host.AddComponent<ParticleSystem>();
         chips.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         ParticleSystem.MainModule main = chips.main;
         main.loop = false;
