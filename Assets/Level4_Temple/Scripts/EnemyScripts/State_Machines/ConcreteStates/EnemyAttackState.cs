@@ -42,6 +42,8 @@ public class EnemyAttackState : EnemyState
             enemy.CheckHit();
         else
             enemy.CloseHitbox();
+        if (enemyStateMachine.CurrentEnemyState != this)
+            return;
         if (enemy.InCombatStance || elapsed >= swingLength)
         {
             enemy.BeginRecovery();

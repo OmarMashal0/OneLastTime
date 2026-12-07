@@ -5,11 +5,13 @@ using UnityEngine.Events;
 public class Reina : Enemy, ILevel4Damageable
 {
     public Collider2D CounterHurtbox => hurtbox;
+    public bool IsHurtbox(Collider2D shape) => shape == hurtbox && hurtbox.enabled;
     public float CounterReach => strike != null ? Vector2.Distance(transform.position, strike.transform.TransformPoint(strike.offset)) + Vector2.Scale(strike.size, strike.transform.lossyScale).magnitude * 0.5f + 1f : 2.3f;
     [Header("Duel")]
     [SerializeField] float health = 120f;
     [SerializeField] float walkSpeed = 10f;
     [SerializeField] BoxCollider2D arenaEntry;
+    [SerializeField] AudioClip unsheatheCue;
     [SerializeField] float firstAttackDelay = 0.3f;
     [SerializeField] float attackCooldown = 0.35f;
     public UnityEvent OnFightStarted;
@@ -17,7 +19,6 @@ public class Reina : Enemy, ILevel4Damageable
     [SerializeField] float reach = 3f;
     [SerializeField] float attackRange = 0.25f;
     [SerializeField] float stopDistance = 0.05f;
-    [SerializeField] float stuckLimit = 2f;
     [SerializeField] float damage = 10f;
     [SerializeField] float windUp = 0.6f;
     [SerializeField] float recovery = 0.8f;
@@ -26,10 +27,14 @@ public class Reina : Enemy, ILevel4Damageable
     public UnityEvent OnDefeated;
     public UnityEvent<float> OnHitPlayer;
 
-    public override float WindUp => Mathf.Max(0.4f, windUp);
+    public override float WindUp => thrust ? windUp + 0.12f : windUp;
     public override bool InCombatStance => anim.GetCurrentAnimatorStateInfo(0).IsName("unsheathed_idle_reina");
-    public override float Recovery => Mathf.Max(0.4f, recovery);
-    float nextAttack;
+    public override float Recovery => thrust ? recovery + 0.08f : recovery;
+    enum Response { Advance, Guard, Backstep, Open, Reeling }
+    Response response;
+    float responseUntil, guardImpactUntil, nextAttack;
+    bool drawSoundPlayed, swingSoundPlayed;
+    float defeatAt, retreatDirection;
     Vector2 previousPlayerPosition;
     [Header("Arena greeting")]
     [SerializeField] TempleSubtitles subtitles;
@@ -49,8 +54,11 @@ public class Reina : Enemy, ILevel4Damageable
     Vector2 spawn;
     Vector3 initialScale;
     Color tint;
-    bool pierceNext, hit, ready;
-    float staggerUntil, immuneUntil, flashUntil, stuckSince;
+    int attackIndex, nextAttackIndex;
+    bool thrust => attackIndex == 2;
+    bool hit, ready;
+    float crowdedTime;
+    float flashUntil;
     int lastHit, attackID;
     float Left => arenaLeft ? arenaLeft.position.x : spawn.x - 20f;
     float Right => arenaRight ? arenaRight.position.x : spawn.x + 14f;
@@ -103,6 +111,10 @@ public class Reina : Enemy, ILevel4Damageable
     {
         if (!ready)
             return;
+        defeatAt = 0f;
+        response = Response.Advance;
+        responseUntil = guardImpactUntil = 0f;
+        drawSoundPlayed = false;
         MaxHealth = health;
         CurrentHealth = health;
         transform.localScale = initialScale;
@@ -118,14 +130,14 @@ public class Reina : Enemy, ILevel4Damageable
         if (subtitles)
             subtitles.Hide(this);
         nextAttack = 0;
-        stuckSince = Time.time;
         previousPlayerPosition = player.position;
         foreach (Collider2D shape in playerShapes)
             if (!shape.isTrigger)
                 Physics2D.IgnoreCollision(solid, shape);
         CloseHitbox();
-        pierceNext = false;
-        staggerUntil = immuneUntil = flashUntil = 0;
+        attackIndex = nextAttackIndex = 0;
+        crowdedTime = 0f;
+        flashUntil = 0;
         lastHit = 0;
         sprite.color = tint;
         StateMachine.Initialize(IdleState);
@@ -141,11 +153,19 @@ public class Reina : Enemy, ILevel4Damageable
     void StepDuel()
     {
         if (CurrentHealth <= 0)
+        {
+            if (defeatAt > 0f && Time.time >= defeatAt)
+            {
+                defeatAt = 0f;
+                OnDefeated?.Invoke();
+            }
             return;
+        }
+        if (hurtbox.enabled && response != Response.Reeling && response != Response.Backstep)
+            crowdedTime = BodiesOverlap() ? crowdedTime + Time.fixedDeltaTime : 0f;
         if (Time.time >= flashUntil)
             sprite.color = tint;
-        if (Time.time >= staggerUntil)
-            StateMachine.CurrentEnemyState.PhysicsUpdate();
+        StateMachine.CurrentEnemyState.PhysicsUpdate();
     }
 
     public override void CheckEntry()
@@ -154,9 +174,9 @@ public class Reina : Enemy, ILevel4Damageable
         {
             if (InCombatStance)
             {
+                PlayUnsheatheCue();
                 hurtbox.enabled = true;
                 nextAttack = Time.time + firstAttackDelay;
-                staggerUntil = nextAttack;
                 StateMachine.ChangeState(ChaseState);
                 OnFightStarted?.Invoke();
             }
@@ -182,9 +202,20 @@ public class Reina : Enemy, ILevel4Damageable
         FacePlayer();
         greetingStarted = true;
         float duration = greetingDuration;
-        if (subtitles)
+        var dialogue = FindObjectOfType<ReinaDialoguePanel>();
+        if (dialogue)
+            duration = dialogue.Show(greeting, greetingDuration, greetingVoice);
+        else if (subtitles)
             duration = subtitles.Show(this, greeting, greetingDuration, greetingVoice);
         drawAt = Time.time + duration;
+    }
+
+    public void PlayUnsheatheCue()
+    {
+        if (!drawing || drawSoundPlayed)
+            return;
+        drawSoundPlayed = true;
+        AudioManager.Play(unsheatheCue);
     }
 
     bool CrossedEntry(Vector2 position)
@@ -202,8 +233,17 @@ public class Reina : Enemy, ILevel4Damageable
 
     public override void DecideMovement()
     {
+        if (StepResponse())
+            return;
         FacePlayer();
         float gap = GapToPlayer();
+        if (crowdedTime >= 0.35f)
+        {
+            BeginBackstep();
+            if (StepResponse())
+                return;
+            FacePlayer();
+        }
         if (gap <= attackRange && Time.time >= nextAttack)
         {
             StateMachine.ChangeState(AttackState);
@@ -217,11 +257,60 @@ public class Reina : Enemy, ILevel4Damageable
                 stride = gap - stopDistance;
             step = stride * Mathf.Sign(player.position.x - RB.position.x);
         }
-        float moved = MoveInArena(step);
-        if (moved != 0f || gap <= attackRange)
-            stuckSince = Time.time;
-        else if (Time.time - stuckSince >= stuckLimit)
-            StateMachine.ChangeState(AttackState);
+        MoveInArena(step);
+    }
+
+    bool BodiesOverlap()
+    {
+        foreach (Collider2D shape in playerShapes)
+            if (shape && shape.enabled && !shape.isTrigger && solid.bounds.Intersects(shape.bounds))
+                return true;
+        return false;
+    }
+
+    bool StepResponse()
+    {
+        if (response == Response.Reeling && Time.time >= responseUntil)
+            BeginBackstep();
+
+        if (response == Response.Backstep)
+        {
+            if (Time.time < responseUntil && MoveInArena(retreatDirection * walkSpeed * 0.48f * Time.fixedDeltaTime))
+                return true;
+
+            crowdedTime = 0f;
+            response = Response.Advance;
+            return false;
+        }
+
+        if (response == Response.Advance)
+            return false;
+        if (Time.time >= responseUntil)
+        {
+            response = Response.Advance;
+            return false;
+        }
+
+        StopWalking();
+        if (response == Response.Guard)
+        {
+            FacePlayer();
+            if (movementPose != "block_reina" || (guardImpactUntil > 0f && Time.time >= guardImpactUntil))
+            {
+                guardImpactUntil = 0f;
+                HoldGuard();
+            }
+        }
+        return true;
+    }
+
+    void BeginBackstep()
+    {
+        FacePlayer();
+        retreatDirection = IsFacingRight ? -1f : 1f;
+        response = Response.Backstep;
+        responseUntil = Time.time + 0.26f;
+        crowdedTime = 0f;
     }
 
     float GapToPlayer()
@@ -233,25 +322,40 @@ public class Reina : Enemy, ILevel4Damageable
         return Mathf.Max(0f, Mathf.Abs(player.position.x - RB.position.x) - solid.bounds.extents.x - otherHalf);
     }
 
-    float MoveInArena(float step)
+    bool MoveInArena(float step)
     {
         float nextX = RB.position.x + step;
         Vector2 foot = new Vector2(nextX + Mathf.Sign(step) * solid.bounds.extents.x, solid.bounds.min.y + 0.2f);
-        if (nextX < Left || nextX > Right || !Physics2D.Raycast(foot, Vector2.down, 0.8f, LayerMask.GetMask("ground")))
+        if (nextX < Left || nextX > Right || !Physics2D.Raycast(foot, Vector2.down, 0.8f, LayerMask.GetMask("Ground", "ground")))
             step = 0;
         float speed = step / Time.fixedDeltaTime;
         RB.velocity = new Vector2(speed, RB.velocity.y);
-        string pose = step == 0 ? "unsheathed_idle_reina" : "unsheathed_run_reina";
+        string pose = step == 0 ? "unsheathed_idle_reina" :
+            response == Response.Backstep ? "unsheathed_walk_Reina" : "unsheathed_run_reina";
         if (movementPose != pose)
             PlayPose(pose);
         if (step != 0)
-            anim.speed = Mathf.Abs(speed) / 9.86f;
-        return step;
+            anim.speed = Mathf.Max(0.8f, Mathf.Abs(speed) / 9.86f);
+        return step != 0f;
+    }
+
+    public override void BeginRecovery()
+    {
+        CloseHitbox();
+        PlayChasePose();
     }
 
     public override void FinishRecovery()
     {
         nextAttack = Time.time + attackCooldown;
+        guardImpactUntil = 0f;
+        float choice = Random.value;
+        response = crowdedTime >= 0.35f ? Response.Backstep :
+            choice < 0.4f ? Response.Guard : choice < 0.7f ? Response.Backstep : Response.Open;
+        if (response == Response.Backstep)
+            BeginBackstep();
+        else
+            responseUntil = Time.time + (response == Response.Open ? 0.55f : 0.36f);
     }
 
     public override void StopWalking()
@@ -266,13 +370,25 @@ public class Reina : Enemy, ILevel4Damageable
 
     public override void PlayChasePose()
     {
-        PlayPose("unsheathed_idle_reina");
+        if (response == Response.Guard && Time.time < responseUntil)
+            HoldGuard();
+        else
+            PlayPose("unsheathed_idle_reina");
     }
 
-    public void PlayPose(string state)
+    void HoldGuard()
     {
-        anim.speed = 1;
-        anim.Play(state, 0, 0);
+        // The raised blade precedes the impact spark in the block clip.
+        PlayPose("block_reina", 0.30f, 0f);
+    }
+
+    public void PlayPose(string state) => PlayPose(state, 0f, 1f);
+
+    void PlayPose(string state, float normalizedTime, float speed)
+    {
+        anim.Play(state, 0, normalizedTime);
+        anim.speed = speed;
+        anim.Update(0f);
         movementPose = state;
     }
 
@@ -280,24 +396,24 @@ public class Reina : Enemy, ILevel4Damageable
     {
         StopWalking();
         CheckForLeftOrRightFacing(Vector2.right * (player.position.x - RB.position.x));
-        string pose = pierceNext ? "pierece_reina" : "slash_reina";
-        pierceNext = !pierceNext;
-        movementPose = pose;
-        anim.Play(pose, 0, 0.15f);
-        anim.Update(0);
-        // Read the swing length while the clip still runs at speed 1, then freeze on the wind-up frame.
-        float swing = anim.GetCurrentAnimatorStateInfo(0).length * 0.85f;
-        anim.speed = 0;
+        attackIndex = nextAttackIndex;
+        nextAttackIndex = (nextAttackIndex + 1) % 3;
+        string pose = thrust ? "pierece_reina" : attackIndex == 0 ? "duel_slash_one_reina" : "duel_slash_two_reina";
+        float windupFrame = thrust ? 0.23f : 0.24f;
+        PlayPose(pose, windupFrame, 0f);
+        float swing = anim.GetCurrentAnimatorStateInfo(0).length * (1f - windupFrame);
         attackID = DamageInfo.NewAttackID();
-        hit = false;
-        return Mathf.Max(0.4f, swing);
+        hit = swingSoundPlayed = false;
+        return Mathf.Max(0.2f, swing / SwingSpeed);
     }
+
+    float SwingSpeed => thrust ? 1.6f : 1.45f;
+    float ContactFrame => thrust ? 0.32f : attackIndex == 0 ? 0.35f : 0.41f;
 
     public override void ReleaseAttack()
     {
-        anim.speed = 1;
+        anim.speed = SwingSpeed;
         strike.enabled = true;
-        AudioManager.Play(Sfx.SwordSwing);
     }
 
     public override void CloseHitbox()
@@ -307,16 +423,29 @@ public class Reina : Enemy, ILevel4Damageable
 
     public override void CheckHit()
     {
-        if (hit)
+        if (hit || !strike.enabled || anim.GetCurrentAnimatorStateInfo(0).normalizedTime < ContactFrame)
             return;
+        if (!swingSoundPlayed)
+        {
+            swingSoundPlayed = true;
+            AudioManager.Play(Sfx.SwordSwing);
+        }
         foreach (Collider2D shape in playerShapes)
         {
             if (shape.isTrigger || !shape.enabled || !strike.Distance(shape).isOverlapped)
                 continue;
             hit = true;
-            AudioManager.Play(Sfx.SwordHit);
             if (playerHealth != null)
-                playerHealth.TakeDamage(new DamageInfo { amount = damage, attacker = this, attackID = attackID, sourcePosition = RB.position });
+            {
+                var health = playerHealth as OneLastTime.Player.PlayerHealth;
+                int before = health ? health.CurrentHealth : 0;
+                Vector2 source = RB.position;
+                if (solid.bounds.Intersects(shape.bounds))
+                    source.x = player.position.x + (IsFacingRight ? -0.35f : 0.35f);
+                playerHealth.TakeDamage(new DamageInfo { amount = damage, attacker = this, attackID = attackID, sourcePosition = source });
+                if (!health || health.CurrentHealth < before)
+                    AudioManager.Play(Sfx.SwordHit);
+            }
             else
             {
                 OnHitPlayer?.Invoke(damage);
@@ -331,6 +460,16 @@ public class Reina : Enemy, ILevel4Damageable
         if (!ready || !hurtbox.enabled || CurrentHealth <= 0 || info.amount <= 0 || (info.attackID != 0 && info.attackID == lastHit))
             return;
         lastHit = info.attackID;
+        float front = (info.sourcePosition.x - RB.position.x) * (IsFacingRight ? 1f : -1f);
+        if (response == Response.Guard && Time.time < responseUntil && front > 0f)
+        {
+            PlayPose("block_reina", 0.49f, 1.5f);
+            guardImpactUntil = Time.time + 0.09f;
+            var point = hurtbox.ClosestPoint(info.sourcePosition);
+            OneLastTime.Effects.ActionFeedback.Popup(point + Vector2.up * 0.8f, "BLOCK", new Color(0.8f, 0.9f, 1f));
+            AudioManager.Play(Sfx.SwordHit, 0.65f);
+            return;
+        }
         Damage(info.amount);
     }
 
@@ -349,19 +488,13 @@ public class Reina : Enemy, ILevel4Damageable
         if (!ready || !strike.enabled || CurrentHealth <= 0)
             return;
         StateMachine.ChangeState(ChaseState);
-        anim.Play("block_reina", 0, 0.5f);
-        anim.Update(0f);
-        anim.speed = 0;
-        movementPose = "block_reina";
-        FinishRecovery();
-        if (perfect && Time.time >= immuneUntil)
-        {
-            staggerUntil = Time.time + 0.65f;
-            immuneUntil = staggerUntil + 1.2f;
-            Damage(3);
-        }
-        else
-            staggerUntil = Time.time + 0.15f;
+        CloseHitbox();
+        crowdedTime = 0f;
+        guardImpactUntil = 0f;
+        response = Response.Reeling;
+        responseUntil = Time.time + (perfect ? 0.65f : 0.15f);
+        nextAttack = responseUntil;
+        PlayPose("hurt_reina");
     }
 
     public override void Die()
@@ -374,10 +507,8 @@ public class Reina : Enemy, ILevel4Damageable
         solid.enabled = hurtbox.enabled = false;
         RB.simulated = false;
         sprite.color = tint;
-        anim.speed = 1;
-        anim.Play("block_reina", 0, 0.999f);
+        PlayPose("defeated_reina");
         anim.Update(0);
-        anim.speed = 0;
-        OnDefeated?.Invoke();
+        defeatAt = Time.time + anim.GetCurrentAnimatorStateInfo(0).length;
     }
 }

@@ -1,3 +1,4 @@
+using OneLastTime.Systems;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -5,15 +6,26 @@ public class FlashbackTriggered : MonoBehaviour
 {
     [SerializeField] GameObject FlashbackEnv;
     [SerializeField] GameObject currentBackground;
-    [SerializeField] float flashbackDuration = 6f;
+    [SerializeField] float flashbackDuration = 18f;
     [SerializeField] FlashbackEffects flashbackEffects;
-    [SerializeField] float warningDuration = .5f;
+    [SerializeField] float warningDuration = .75f;
+    [SerializeField] AudioClip transitionCue;
+    [SerializeField] float entryThoughtDelay = 1.5f;
     public UnityEvent OnFlashbackStarted, OnFlashbackEnded;
 
     [SerializeField] string endThought = "These enemies... can't really kill me, can they?";
     [SerializeField]
     float endThoughtDelay = 1.1f;
-    [SerializeField] TempleSubtitles subtitles;
+    [SerializeField] string[] entryThoughts =
+    {
+        "What am I doing here?",
+        "Am I hallucinating? The war ended decades ago..."
+    };
+    RyuDialoguePanel dialogue;
+    PlayerMovement player;
+    bool movementWasEnabled, combatWasLocked;
+    int thoughtIndex;
+    float advanceAfter;
     [Header("Scene C ghost swarm")]
     [SerializeField] Transform[] spawnMarkers;
     [SerializeField] int flashbackMaxAlive = 3;
@@ -24,20 +36,21 @@ public class FlashbackTriggered : MonoBehaviour
     bool thoughtPending;
     float thoughtAt;
 
-    enum Phase { Armed, Warning, Playing, Fading, Done }
+    enum Phase { Armed, Warning, Arriving, Thinking, Playing, Fading, Done }
     Phase phase;
     BoxCollider2D zone;
-    Level4PlayerMovement player;
     HallucinationSystem system;
     Vector2 previous;
     float until;
+    double enterAtDspTime;
     bool oldFlashback, oldBackground, ready;
 
     void Start()
     {
+        dialogue = FindObjectOfType<RyuDialoguePanel>();
         zone = GetComponent<BoxCollider2D>();
-        player = FindObjectOfType<Level4PlayerMovement>();
         system = FindObjectOfType<HallucinationSystem>();
+        player = system ? system.Ryu : null;
         if (!zone || !zone.isTrigger || !player || !system || !FlashbackEnv || !currentBackground)
         {
             Debug.LogWarning("Flashback needs its trigger, two backgrounds, player and hallucination system.", this);
@@ -60,8 +73,8 @@ public class FlashbackTriggered : MonoBehaviour
         bool inside = zone.OverlapPoint(position);
         if (phase == Phase.Armed && player.isActiveAndEnabled && !system.PoweredDown && (inside || CrossedZone(position)))
             StartWarning();
-        else if (phase == Phase.Warning || phase == Phase.Playing)
-            StepSequence(inside);
+        else if (phase == Phase.Warning || phase == Phase.Arriving || phase == Phase.Thinking || phase == Phase.Playing)
+            StepSequence();
         else if (phase == Phase.Fading && flashbackEffects.Weight <= 0f)
         {
             Finish();
@@ -72,8 +85,17 @@ public class FlashbackTriggered : MonoBehaviour
         else if (thoughtPending && Time.time >= thoughtAt)
         {
             thoughtPending = false;
-            if (player && player.isActiveAndEnabled && subtitles && !subtitles.Showing)
-                subtitles.Show(this, endThought, 3f);
+            if (player.isActiveAndEnabled && dialogue && !dialogue.Showing)
+            {
+                dialogue.Show(endThought);
+                thoughtAt = Time.time + 3f;
+            }
+            else
+                return;
+        }
+        else if (phase == Phase.Done && sawVision && dialogue && dialogue.Showing && Time.time >= thoughtAt)
+        {
+            dialogue.Hide();
         }
         previous = position;
     }
@@ -91,38 +113,105 @@ public class FlashbackTriggered : MonoBehaviour
     void StartWarning()
     {
         phase = Phase.Warning;
-        until = Time.time + warningDuration;
+        enterAtDspTime = AudioManager.ScheduleCue(transitionCue) + warningDuration;
         flashbackEffects.SetStrength(.35f);
-        OnFlashbackStarted?.Invoke();
     }
 
-    void StepSequence(bool inside)
+    void StepSequence()
     {
-        if (!inside || !player.isActiveAndEnabled || system.PoweredDown)
+        if (!player.isActiveAndEnabled || system.PoweredDown)
         {
             FadeOut();
             return;
         }
-        if (Time.time < until)
-            return;
         if (phase == Phase.Playing)
         {
-            FadeOut();
+            if (Time.time >= until)
+                FadeOut();
             return;
         }
+        if (phase == Phase.Thinking)
+        {
+            if (Time.time < advanceAfter || !RyuDialoguePanel.AdvancePressed)
+                return;
+            if (++thoughtIndex < entryThoughts.Length)
+                ShowEntryThought();
+            else
+                StartSwarm();
+            return;
+        }
+        if (phase == Phase.Arriving)
+        {
+            if (Time.time >= until)
+                StartEntryDialogue();
+            return;
+        }
+        if (AudioSettings.dspTime < enterAtDspTime)
+            return;
         sawVision = true;
         FlashbackEnv.SetActive(true);
         currentBackground.SetActive(false);
+        flashbackEffects.SetStrength(1f);
+        if (dialogue && entryThoughts.Length > 0)
+        {
+            phase = Phase.Arriving;
+            system.SetFlashbackDialogue(true);
+            until = Time.time + entryThoughtDelay;
+            return;
+        }
+        StartSwarm();
+    }
+
+    void StartEntryDialogue()
+    {
+        phase = Phase.Thinking;
+        thoughtIndex = 0;
+        movementWasEnabled = player.canMove;
+        combatWasLocked = player.CombatActionLocked;
+        player.canMove = false;
+        player.CombatActionLocked = true;
+        var body = player.GetComponent<Rigidbody2D>();
+        if (body)
+            body.velocity = new Vector2(0f, body.velocity.y);
+        ShowEntryThought();
+    }
+
+    void ShowEntryThought()
+    {
+        dialogue.Show(entryThoughts[thoughtIndex], true);
+        advanceAfter = Time.time + 0.65f;
+    }
+
+    void ReleaseDialogue()
+    {
+        if (phase == Phase.Arriving || phase == Phase.Thinking)
+            system.SetFlashbackDialogue(false);
+        if (phase != Phase.Thinking)
+            return;
+        if (dialogue)
+            dialogue.Hide();
+        if (player)
+        {
+            player.canMove = movementWasEnabled;
+            player.CombatActionLocked = combatWasLocked;
+        }
+    }
+
+    void StartSwarm()
+    {
+        ReleaseDialogue();
         if (spawnMarkers != null && spawnMarkers.Length > 0)
-            system.BeginSwarm(spawnMarkers, flashbackMaxAlive, flashbackDuration, flashbackSpawnIntervalMin, flashbackSpawnIntervalMax);
+            system.BeginSwarm(spawnMarkers, flashbackMaxAlive, flashbackSpawnIntervalMin, flashbackSpawnIntervalMax);
         system.TriggerScriptedEvent();
         flashbackEffects.SetStrength(system.Intensity);
         phase = Phase.Playing;
         until = Time.time + flashbackDuration;
+        OnFlashbackStarted?.Invoke();
     }
 
     void FadeOut()
     {
+        ReleaseDialogue();
         if (phase == Phase.Playing)
             system.EndFlashback();
         phase = Phase.Fading;
@@ -145,18 +234,19 @@ public class FlashbackTriggered : MonoBehaviour
     {
         if (!ready)
             return;
+        ReleaseDialogue();
         if (phase == Phase.Playing && system)
             system.EndFlashback();
-        if (phase == Phase.Warning || phase == Phase.Playing || phase == Phase.Fading)
+        if (phase == Phase.Warning || phase == Phase.Arriving || phase == Phase.Thinking || phase == Phase.Playing || phase == Phase.Fading)
             Finish();
         if (flashbackEffects)
             flashbackEffects.SnapTo(0f);
-        if (subtitles)
-            subtitles.Hide(this);
+        if (sawVision && dialogue)
+            dialogue.Hide();
         sawVision = false;
         thoughtPending = false;
         phase = Phase.Armed;
-        previous = player ? player.transform.position : Vector2.zero;
+        previous = player ? (Vector2)player.transform.position : Vector2.zero;
     }
 
     void OnDisable() { ResetState(); }

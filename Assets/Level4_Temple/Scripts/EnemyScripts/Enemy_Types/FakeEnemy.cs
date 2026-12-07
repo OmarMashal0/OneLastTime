@@ -436,17 +436,10 @@ public class FakeEnemy : Enemy, ILevel4Damageable
         if (struck || !hitbox.IsTouching(other))
             return;
         struck = true;
-        int damage = Mathf.RoundToInt(ghostDamage);
-        var parry = player != null ? player.GetComponent<OneLastTime.Player.PlayerParry>() : null;
-        if (parry != null)
-        {
-            damage = parry.ResolveHit(damage, transform.position, out bool perfect);
-            if (perfect)
-            {
-                parry.Counter(this);
-                if (hallucinations != null) hallucinations.PerfectParry();
-            }
-        }
+        var health = other.GetComponentInParent<OneLastTime.Player.PlayerHealth>();
+        if (!health)
+            return;
+        int damage = health.TakeNonlethalHit(Mathf.RoundToInt(ghostDamage), transform.position, this);
         if (damage > 0) OnGhostHit?.Invoke(damage);
     }
 

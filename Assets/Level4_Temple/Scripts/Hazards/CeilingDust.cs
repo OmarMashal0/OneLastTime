@@ -1,3 +1,4 @@
+using OneLastTime.Systems;
 using UnityEngine;
 
 public class CeilingDust : MonoBehaviour
@@ -8,7 +9,11 @@ public class CeilingDust : MonoBehaviour
     {
         if (other.tag == "Player")
         {
-            Dust.Play();
+            if (Dust)
+            {
+                Dust.Play();
+                AudioManager.Play(Sfx.DebrisFall);
+            }
             GetComponent<Collider2D>().enabled = false;
         }
     }

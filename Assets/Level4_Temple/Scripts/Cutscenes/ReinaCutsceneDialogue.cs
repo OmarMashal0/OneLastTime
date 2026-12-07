@@ -11,6 +11,9 @@ public class ReinaCutsceneDialogue : MonoBehaviour
     [SerializeField, TextArea] string[] lines;
     [SerializeField] float charactersPerSecond = 35f;
 
+    RyuDialoguePanel ryuDialogue;
+    bool showingRyu, showingReina;
+    ReinaDialoguePanel reinaDialogue;
     PlayableDirector director;
     int lineIndex;
     int lastLine;
@@ -20,6 +23,8 @@ public class ReinaCutsceneDialogue : MonoBehaviour
     void Start()
     {
         director = GetComponent<PlayableDirector>();
+        ryuDialogue = FindObjectOfType<RyuDialoguePanel>();
+        reinaDialogue = FindObjectOfType<ReinaDialoguePanel>();
     }
 
     public void BeginDialogue()
@@ -44,7 +49,7 @@ public class ReinaCutsceneDialogue : MonoBehaviour
         if (!showing || Time.timeScale == 0f)
             return;
 
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || ((showingRyu || showingReina) && RyuDialoguePanel.AdvancePressed))
             Continue();
     }
 
@@ -61,6 +66,11 @@ public class ReinaCutsceneDialogue : MonoBehaviour
             return;
         }
 
+        if (showingRyu)
+            ryuDialogue.Hide();
+        if (showingReina)
+            reinaDialogue.Hide();
+        showingRyu = showingReina = false;
         lineIndex++;
         if (lineIndex < lastLine)
         {
@@ -75,6 +85,20 @@ public class ReinaCutsceneDialogue : MonoBehaviour
 
     void ShowLine()
     {
+        showingRyu = ryuDialogue && lines[lineIndex].StartsWith("Ryu:");
+        string line = lines[lineIndex];
+        showingReina = reinaDialogue && (line.StartsWith("Reina:") || line.StartsWith("Samurai-lady:"));
+        caption.enabled = !showingRyu && !showingReina;
+        if (showingReina)
+        {
+            reinaDialogue.Show(line.Substring(line.IndexOf(':') + 1).TrimStart());
+            return;
+        }
+        if (showingRyu)
+        {
+            ryuDialogue.Show(lines[lineIndex].Substring(4).TrimStart(), true);
+            return;
+        }
         if (lines[lineIndex].Length == 0)
         {
             caption.text = "";
@@ -83,6 +107,14 @@ public class ReinaCutsceneDialogue : MonoBehaviour
 
         AudioManager.Play(Sfx.DialogueCue);
         typing = StartCoroutine(TypeDialogue());
+    }
+
+    void OnDisable()
+    {
+        if (showingReina && reinaDialogue)
+            reinaDialogue.Hide();
+        if (showingRyu && ryuDialogue)
+            ryuDialogue.Hide();
     }
 
     IEnumerator TypeDialogue()

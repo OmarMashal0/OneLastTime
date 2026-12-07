@@ -1,3 +1,4 @@
+using OneLastTime.Player;
 using OneLastTime.Systems;
 using UnityEngine;
 using UnityEngine.Events;
@@ -14,7 +15,7 @@ public class FallingDebris : MonoBehaviour
     [Header("Timing and physics")]
     [SerializeField] private float warningTime = .8f;
     [SerializeField] private float platformDelay = .4f;
-    [SerializeField] private float gravityScale = 2f, maxFallSpeed = 22f, killSpeed = 2f;
+    [SerializeField] private float gravityScale = 2f, maxFallSpeed = 22f;
     [SerializeField] private float pitBottomY = 1f;
     [SerializeField] private float pixelsPerUnit = 15f;
     [Header("Dust")]
@@ -40,7 +41,7 @@ public class FallingDebris : MonoBehaviour
 
     enum Phase { Ready, Warning, Falling, Impact, Dropping, Landed }
     private Phase phase;
-    private float timer, dustTimer, downwardSpeed;
+    private float timer, dustTimer;
     private bool hitPlayer;
     private Rigidbody2D body, support;
     private ParticleSystem dust, curtain;
@@ -146,7 +147,6 @@ public class FallingDebris : MonoBehaviour
             curtain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         phase = Phase.Ready;
         hitPlayer = false;
-        downwardSpeed = 0;
     }
 
     static void Restore(Rigidbody2D rb, Vector2 position, float rotation)
@@ -191,16 +191,18 @@ public class FallingDebris : MonoBehaviour
             timer = Mathf.Max(.6f, warningTime);
             WarningDust(warningPuffsPerTick);
             AudioManager.Play(Sfx.DebrisWarning);
+            AudioManager.Play(Sfx.DebrisFall, 0.6f);
             OnWarning.Invoke();
         }
         else if (phase == Phase.Falling)
         {
-            if (hitPlayer || downwardSpeed < killSpeed)
+            if (hitPlayer || other.isTrigger || !hitbox.IsTouching(other))
                 return;
-            if (!hitbox.IsTouching(other))
+            PlayerHealth health = other.GetComponentInParent<PlayerHealth>();
+            if (!health || health.IsDead)
                 return;
             hitPlayer = true;
-            Debug.Log("Falling debris hit the player. Wire OnHitPlayer to the death handler.", this);
+            health.TakeFatalHit(other.ClosestPoint(hitbox.bounds.center));
             OnHitPlayer.Invoke();
         }
     }
@@ -222,7 +224,6 @@ public class FallingDebris : MonoBehaviour
                 break;
             case Phase.Falling:
                 Limit(body);
-                downwardSpeed = -body.velocity.y;
                 break;
             case Phase.Impact:
                 WarnBeforePlatformDrop();
@@ -242,6 +243,7 @@ public class FallingDebris : MonoBehaviour
             return;
         hitbox.enabled = true;
         Release(body);
+        AudioManager.Play(Sfx.DebrisFall);
         phase = Phase.Falling;
     }
 
@@ -250,6 +252,7 @@ public class FallingDebris : MonoBehaviour
         if (!wobble(platformVisual, platformVisualStart, platform))
             return;
         Release(support);
+        AudioManager.Play(Sfx.DebrisFall, 0.65f);
         phase = Phase.Dropping;
     }
 

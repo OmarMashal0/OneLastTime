@@ -5,7 +5,6 @@ using UnityEngine;
 // the previous scene has lifted, he says the only way left is forward.
 public class ArrivalThought : MonoBehaviour
 {
-    [SerializeField] TempleSubtitles subtitles;
     [SerializeField] string thought = "Only way is ahead.";
     [SerializeField]
     float delay = 1f;
@@ -14,7 +13,11 @@ public class ArrivalThought : MonoBehaviour
     IEnumerator Start()
     {
         yield return new WaitForSeconds(Mathf.Max(0f, delay));
-        if (subtitles && !subtitles.Showing)
-            subtitles.Show(this, thought, duration);
+        var dialogue = FindObjectOfType<RyuDialoguePanel>();
+        if (!dialogue || dialogue.Showing)
+            yield break;
+        dialogue.Show(thought);
+        yield return new WaitForSeconds(duration);
+        dialogue.Hide();
     }
 }

@@ -22,6 +22,8 @@ namespace Level3Bamboo
         public float zoomSmoothTime = 0.12f;
 
         [Header("Ground & World Clamping")]
+        public BoxCollider2D bounds;
+        public bool allowManualZoom = true;
         [Tooltip("Prevents the bottom of the camera from dipping below the grassy ground tiles into empty space.")]
         public bool clampGroundBottom = true;
         public float groundBottomY = -7.60f;
@@ -60,8 +62,12 @@ namespace Level3Bamboo
         private Camera cam;
         private float currentLead;
         private float leadVelocity;
-        private Vector3 currentVelocity;
         private BambooPlayerController player;
+        private PlayerMovement ryu;
+
+        public float? OverviewZoom { get; set; }
+        public Transform OverviewCenter { get; set; }
+        public float OverviewBlend { get; set; }
         private float focusX;        // centre of the dead zone
         private float groundY;       // ground height the camera frames (only changes outside the dead zone)
         private float xVelocity;
@@ -72,7 +78,11 @@ namespace Level3Bamboo
         public Transform Target
         {
             get => target;
-            set => target = value;
+            set
+            {
+                target = value;
+                CacheTargetControllers();
+            }
         }
 
         public float TargetZoom
@@ -113,16 +123,17 @@ namespace Level3Bamboo
         private void Update()
         {
             if (Time.timeScale > 0f)
-                HandleZoomInput();
+            {
+                if (allowManualZoom && !OverviewZoom.HasValue)
+                    HandleZoomInput();
+                UpdateZoom();
+            }
         }
 
         private void LateUpdate()
         {
-            if (Time.timeScale <= 0f)
+            if (Time.timeScale <= 0f || !target)
                 return;
-
-            if (player == null)
-                player = target.GetComponent<BambooPlayerController>();
 
             // 1. Dead zone: small steps left and right do not move the camera.
             float x = target.position.x;
@@ -143,7 +154,7 @@ namespace Level3Bamboo
             float y = target.position.y;
             if (holdForestHeight && y > forestStandY - 0.5f)
                 groundY = forestStandY;
-            else if (player == null || player.IsGrounded)
+            else if (player ? player.IsGrounded : !ryu || ryu.IsGrounded)
                 groundY = y;
             else if (y < groundY - 0.5f)
                 groundY = y;
@@ -186,8 +197,22 @@ namespace Level3Bamboo
                 targetZoom += zoomSpeed * Time.deltaTime * 2.5f;
             }
 
-            float fitX = clampHorizontalBounds ? (maxWorldX - minWorldX) / (2f * cam.aspect) : maxZoom;
-            float fitY = clampGroundBottom ? (worldTopY - groundBottomY) * 0.5f : maxZoom;
+        }
+
+        private void UpdateZoom()
+        {
+            if (!cam || !cam.orthographic)
+                return;
+
+            Bounds limits = ViewportBounds();
+            float fitX = bounds || clampHorizontalBounds ? limits.extents.x / cam.aspect : float.PositiveInfinity;
+            float fitY = bounds || clampGroundBottom ? limits.extents.y : float.PositiveInfinity;
+            if (OverviewZoom.HasValue)
+            {
+                cam.orthographicSize = Mathf.Max(0.01f, Mathf.Min(OverviewZoom.Value, Mathf.Min(fitX, fitY)));
+                zoomVelocity = 0f;
+                return;
+            }
             float zoomLimit = Mathf.Max(0.01f, Mathf.Min(maxZoom, Mathf.Min(fitX, fitY)));
             targetZoom = Mathf.Clamp(targetZoom, Mathf.Min(minZoom, zoomLimit), maxZoom);
             cam.orthographicSize = Mathf.Min(zoomLimit,
@@ -201,6 +226,12 @@ namespace Level3Bamboo
             // Rise only as much as needed to keep Ryu below the top edge (he is never centred).
             if (holdForestHeight && cam != null)
                 goal.y = Mathf.Max(goal.y, target.position.y + topMargin - cam.orthographicSize);
+            if (OverviewCenter)
+            {
+                Vector3 center = OverviewCenter.position;
+                center.z = goal.z;
+                goal = Vector3.Lerp(goal, center, OverviewBlend);
+            }
             return ClampViewport(goal);
         }
 
@@ -211,12 +242,23 @@ namespace Level3Bamboo
 
             float halfHeight = cam.orthographicSize;
             float halfWidth = halfHeight * cam.aspect;
-            if (clampGroundBottom)
-                center.y = ClampCenter(center.y, groundBottomY, worldTopY, halfHeight);
-            if (clampHorizontalBounds)
-                center.x = ClampCenter(center.x, minWorldX, maxWorldX, halfWidth);
+            Bounds limits = ViewportBounds();
+            if (bounds || clampGroundBottom)
+                center.y = ClampCenter(center.y, limits.min.y, limits.max.y, halfHeight);
+            if (bounds || clampHorizontalBounds)
+                center.x = ClampCenter(center.x, limits.min.x, limits.max.x, halfWidth);
 
             return center;
+        }
+
+        private Bounds ViewportBounds()
+        {
+            if (bounds)
+                return bounds.bounds;
+
+            Bounds limits = default;
+            limits.SetMinMax(new Vector3(minWorldX, groundBottomY), new Vector3(maxWorldX, worldTopY));
+            return limits;
         }
 
         private static float ClampCenter(float center, float min, float max, float extent)
@@ -251,8 +293,15 @@ namespace Level3Bamboo
             targetZoom = Mathf.Clamp(newZoom, minZoom, maxZoom);
         }
 
+        private void CacheTargetControllers()
+        {
+            player = target ? target.GetComponent<BambooPlayerController>() : null;
+            ryu = target ? target.GetComponent<PlayerMovement>() : null;
+        }
+
         public void ResetPositionImmediate()
         {
+            CacheTargetControllers();
             if (target != null)
             {
                 focusX = target.position.x;
@@ -263,7 +312,6 @@ namespace Level3Bamboo
                 yVelocity = 0f;
                 transform.position = GetTargetPosition();
                 followPosition = transform.position;
-                currentVelocity = Vector3.zero;
             }
         }
     }

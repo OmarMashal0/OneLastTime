@@ -86,7 +86,7 @@ namespace OneLastTime.Player
             artwork.sprite = frames[Time.time < holdPoseUntil ? impactFrame : Mathf.Clamp((int)(progress * frames.Length), 0, frames.Length - 1)];
         }
 
-        public int ResolveHit(int damage, Vector3 sourcePosition, out bool perfect)
+        public int ResolveHit(int damage, Vector3 sourcePosition, out bool perfect, bool reinaDuel = false)
         {
             perfect = false;
             float elapsed = Time.time - pressedAt;
@@ -96,7 +96,7 @@ namespace OneLastTime.Player
             if ((sourcePosition.x - transform.position.x) * Mathf.Sign(transform.localScale.x) < -0.15f)
                 return damage;
             resolved = true;
-            perfect = elapsed <= perfectWindow;
+            perfect = elapsed <= (reinaDuel ? Mathf.Max(perfectWindow, 0.14f) : perfectWindow);
             perfectResolved = perfect;
             if (sound != null)
             {

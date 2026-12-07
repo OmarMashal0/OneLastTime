@@ -637,17 +637,29 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
-    float footstepTimer;
+    float stepDistance;
+
 
     // footsteps while walking on the ground; quieter and slower while sneaking
+    Collider2D footstepGround;
+    OneLastTime.Systems.FootstepSurface footstepSurface;
+
     void UpdateFootsteps()
     {
-        bool moving = canMove && grounded && rb != null && Mathf.Abs(rb.velocity.x) > 0.5f;
-        if (!moving) { footstepTimer = 0.05f; return; }
-        footstepTimer -= Time.deltaTime;
-        if (footstepTimer > 0f) return;
-        footstepTimer = isSneaking ? 0.5f : 0.3f;
-        OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Footstep, isSneaking ? 0.35f : 1f);
+        bool moving = canMove && grounded && !IsDashing && !IsClimbing && rb != null && Mathf.Abs(rb.velocity.x) > 0.5f;
+        if (!moving)
+        {
+            stepDistance = 0f;
+            OneLastTime.Systems.AudioManager.StopFootstepLayer();
+            return;
+        }
+        stepDistance += Mathf.Abs(rb.velocity.x) * Time.fixedDeltaTime;
+        float stride = isSneaking ? 1.25f : 1.8f;
+        if (stepDistance < stride)
+            return;
+        stepDistance -= stride;
+        var sound = footstepSurface ? footstepSurface.Sound : OneLastTime.Systems.Sfx.Footstep;
+        OneLastTime.Systems.AudioManager.Play(sound, isSneaking ? 0.35f : 1f);
     }
 
     void ApplyJumpGravity()
@@ -661,9 +673,9 @@ public class PlayerMovement : MonoBehaviour
 
     void CheckGrounded()
     {
-        UpdateFootsteps();
         bool wasGrounded = grounded;
         CheckGroundedRays();
+        UpdateFootsteps();
         if (grounded) airJumpAvailable = true;
         if (grounded && !wasGrounded && Time.time - lastGroundedTime > 0.25f) OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Land);
         if (grounded) lastGroundedTime = Time.time;
@@ -693,6 +705,12 @@ public class PlayerMovement : MonoBehaviour
 
         if (hit.collider != null && hit.collider.gameObject != gameObject && !hit.collider.isTrigger)
         {
+            if (hit.collider != footstepGround)
+            {
+                OneLastTime.Systems.AudioManager.StopFootstepLayer();
+                footstepGround = hit.collider;
+                footstepSurface = footstepGround.GetComponentInParent<OneLastTime.Systems.FootstepSurface>();
+            }
             onStairs = SneakOnStairs && (Vector2.Angle(hit.normal, Vector2.up) > 5f || hit.collider.name.ToLowerInvariant().Contains("stair"));
             slopeNormal = hit.normal;
             slopeAngle = Vector2.Angle(slopeNormal, Vector2.up);

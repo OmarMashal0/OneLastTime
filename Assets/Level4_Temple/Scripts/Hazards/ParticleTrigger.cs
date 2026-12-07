@@ -1,4 +1,5 @@
 using System.Collections;
+using OneLastTime.Systems;
 using UnityEngine;
 
 public class ParticleTrigger : MonoBehaviour
@@ -32,7 +33,10 @@ public class ParticleTrigger : MonoBehaviour
             emission.rateOverTime = dustRate;
         }
         if (Particle)
+        {
             Particle.Play();
+            AudioManager.Play(Sfx.DebrisFall);
+        }
         if (debris)
             StartCoroutine(DropDebris());
         if (shake)
@@ -50,6 +54,7 @@ public class ParticleTrigger : MonoBehaviour
         if (Particle)
             debris.transform.position = Particle.transform.position;
         debris.Play();
+        AudioManager.Play(Sfx.DebrisImpact, 0.75f);
     }
 
     void DropChips()

@@ -1,3 +1,4 @@
+using OneLastTime.Player;
 using OneLastTime.Systems;
 using UnityEngine;
 using UnityEngine.Events;
@@ -77,9 +78,13 @@ public class AxeTrap : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D other)
     {
-        if (hasHit || other.tag != "Player")
+        if (hasHit || !blade.enabled || other.isTrigger)
+            return;
+        PlayerHealth health = other.GetComponentInParent<PlayerHealth>();
+        if (!health || health.IsDead)
             return;
         hasHit = true;
+        health.TakeFatalHit(other.ClosestPoint(blade.bounds.center));
         AudioManager.Play(Sfx.SwordHit);
         OnHitPlayer.Invoke();
     }

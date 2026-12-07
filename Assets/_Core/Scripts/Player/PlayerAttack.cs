@@ -455,10 +455,14 @@ namespace OneLastTime.Player
             if (ghost != null && !ghost.IsHurtbox(shape)) return false;
             var warrior = enemy as EnemyCombat;
             if (warrior != null && !warrior.IsHurtbox(shape)) return false;
+            var reina = enemy as Reina;
+            if (reina != null && !reina.IsHurtbox(shape)) return false;
             if (!chapterTargets.Add(enemy)) return false;
+            float reinaHealth = reina != null ? reina.CurrentHealth : 0f;
             if (village != null) village.TakeDamage(damage);
             else ((ILevel4Damageable)enemy).TakeDamage(new DamageInfo
                 { amount = damage, sourcePosition = transform.position, attackID = chapterSwingId, attacker = this });
+            if (reina != null && reina.CurrentHealth == reinaHealth) return false;
             Vector3 point = shape.ClosestPoint(origin);
             OneLastTime.Effects.ActionFeedback.DamageNumber(point, damage);
             OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordHit);

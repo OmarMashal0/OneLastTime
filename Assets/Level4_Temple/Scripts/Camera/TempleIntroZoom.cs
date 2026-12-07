@@ -1,6 +1,7 @@
+using Level3Bamboo;
 using UnityEngine;
 
-[RequireComponent(typeof(Camera), typeof(Level4CameraFollow))]
+[RequireComponent(typeof(Camera))]
 public class TempleIntroZoom : MonoBehaviour
 {
     [SerializeField] private Rigidbody2D player;
@@ -8,23 +9,19 @@ public class TempleIntroZoom : MonoBehaviour
     [SerializeField] private TempleIntroTrigger torii;
     [SerializeField] private TempleIntroTrigger firstPillar;
 
-    private Camera view;
-    private Level4CameraFollow follow;
-    private Vector3 gameplayOffset;
+    private CameraFollow2D follow;
     private float progress;
     private enum Phase { Waiting, Overview, Returning, Finished }
     private Phase phase;
 
     void Awake()
     {
-        view = GetComponent<Camera>();
-        follow = GetComponent<Level4CameraFollow>();
-        gameplayOffset = follow.offset;
+        follow = GetComponent<CameraFollow2D>();
     }
 
     void OnEnable()
     {
-        if (phase == Phase.Finished || !player || !torii || !firstPillar)
+        if (phase == Phase.Finished || !follow || !player || !torii || !firstPillar)
             return;
         CheckPosition(player);
         ApplyZoom();
@@ -44,7 +41,7 @@ public class TempleIntroZoom : MonoBehaviour
 
     void Update()
     {
-        if (phase == Phase.Finished || !player || !torii || !firstPillar)
+        if (phase == Phase.Finished || !follow || !player || !torii || !firstPillar)
             return;
         // A dash or checkpoint teleport can cross an entire trigger between physics steps.
         CheckPosition(player);
@@ -64,28 +61,18 @@ public class TempleIntroZoom : MonoBehaviour
     void ApplyZoom()
     {
         float blend = Mathf.SmoothStep(0f, 1f, progress);
-        float size = Mathf.Lerp(firstPillar.targetSize, torii.targetSize, blend);
-        if (follow.bounds != null)
-        {
-            Vector3 limit = follow.bounds.bounds.extents;
-            float fit = limit.y < limit.x / view.aspect ? limit.y : limit.x / view.aspect;
-            if (fit < size)
-                size = fit;
-        }
-        view.orthographicSize = size;
-        if (overviewCenter && follow.target)
-        {
-            Vector3 offset = overviewCenter.position - follow.target.position;
-            offset.z = gameplayOffset.z;
-            follow.offset = Vector3.Lerp(gameplayOffset, offset, blend);
-        }
+        follow.OverviewZoom = Mathf.Lerp(firstPillar.targetSize, torii.targetSize, blend);
+        follow.OverviewCenter = overviewCenter;
+        follow.OverviewBlend = blend;
     }
 
     void OnDisable()
     {
-        if (follow)
-            follow.offset = gameplayOffset;
-        if (view && firstPillar)
-            view.orthographicSize = firstPillar.targetSize;
+        if (!follow)
+            return;
+
+        follow.OverviewZoom = null;
+        follow.OverviewCenter = null;
+        follow.OverviewBlend = 0f;
     }
 }
