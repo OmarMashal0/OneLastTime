@@ -12,10 +12,30 @@ public class PlayerMovement : MonoBehaviour
     public float deceleration = 80f;
     public float jumpVelocity = 14.5f;
 
+    [Header("Dash")]
+    [SerializeField] private Texture2D dashSheet;
+    [SerializeField] private float dashSpeed = 18f;
+    [SerializeField] private float dashDuration = 0.24f;
+    [SerializeField] private float dashCooldown = 0.35f;
+    public bool IsDashing { get; private set; }
+    public bool IsSpecialDashing { get; set; }
+    public bool DashRecharging => Time.time < nextDashTime;
+    public float DashRecharge => Mathf.Clamp01(1f - (nextDashTime - Time.time) / Mathf.Max(0.01f, dashDuration + dashCooldown));
+    private float dashElapsed, nextDashTime, dashGravity, dashDirection;
+    private float nextDashEcho;
+    private float dashGroundGrace;
+    private Sprite[] dashFrames;
+    private SpriteRenderer dashRenderer;
+    private SpriteRenderer dashPose;
+    private bool rendererBeforeDash;
+    private Sprite spriteBeforeDash;
+    private bool animatorBeforeDash;
+    private readonly RaycastHit2D[] dashHits = new RaycastHit2D[8];
+    private readonly List<Collider2D> dashPassThrough = new List<Collider2D>();
+
     [Header("Sneak")]
     public float sneakSpeed = 3.2f;
     public KeyCode sneakKey = KeyCode.LeftShift;
-    public KeyCode altSneakKey = KeyCode.LeftControl;
 
     [Header("Jump Physics")]
     public float fallMultiplier = 2.2f;
@@ -40,8 +60,15 @@ public class PlayerMovement : MonoBehaviour
     public float wallCheckDistance = 0.2f;
 
     public bool canMove = true;
+    public bool CombatActionLocked { get; set; }
     public bool controlsInverted = false;
+    public bool SneakOnStairs;
+    private bool onStairs;
 
+    private OneLastTime.Player.PlayerHealing healing;
+    public bool IsHealing => healing != null && healing.IsHealing;
+    private OneLastTime.Player.PlayerParry parry;
+    public bool IsParrying => parry != null && parry.IsBusy;
     private Rigidbody2D rb;
     private Collider2D col;
     private Animator anim;
@@ -49,6 +76,12 @@ public class PlayerMovement : MonoBehaviour
     private bool grounded;
     private float moveInput;
     private float coyoteCounter;
+    private bool airJumpAvailable = true;
+    [Header("Double-jump flip")]
+    [SerializeField] private Sprite[] frontFlipFrames;
+    [SerializeField] private float frontFlipDuration = 0.48f;
+    private bool frontFlipActive;
+    private float frontFlipElapsed;
     private float jumpBufferCounter;
 
     private bool isTouchingWall;
@@ -79,6 +112,8 @@ public class PlayerMovement : MonoBehaviour
 
     void Start()
     {
+        healing = GetComponent<OneLastTime.Player.PlayerHealing>();
+        parry = GetComponent<OneLastTime.Player.PlayerParry>();
         rb = GetComponent<Rigidbody2D>();
         col = GetComponent<Collider2D>();
         anim = GetComponent<Animator>();
@@ -92,6 +127,14 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
+        dashRenderer = GetComponent<SpriteRenderer>();
+        if (dashSheet != null)
+        {
+            dashFrames = new Sprite[8];
+            for (int i = 0; i < dashFrames.Length; i++)
+                dashFrames[i] = Sprite.Create(dashSheet, new Rect(i * 96, 0, 96, 96),
+                    new Vector2(0.5f, 0.33f), 16f, 0, SpriteMeshType.FullRect);
+        }
         playerAttack = GetComponent<OneLastTime.Player.PlayerAttack>();
         if (playerAttack == null)
         {
@@ -101,18 +144,28 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
+        if (OneLastTime.UI.GameMenu.IsPaused) return;
+        if (IsDashing && (!canMove || OneLastTime.GameInput.Blocked)) EndDash();
+        bool dashPressed = OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Dash);
+        if (dashPressed && !IsDashing && !IsClimbing) CheckGroundedRays();
+        if (canMove && !CombatActionLocked && !IsHealing && !IsParrying && !IsClimbing && !IsDashing && Time.timeScale > 0f &&
+            Time.time >= nextDashTime && dashFrames != null && grounded && !(SneakOnStairs && onStairs) &&
+            (playerAttack == null || !playerAttack.IsAttacking) &&
+            dashPressed)
+            BeginDash();
         // check sneak input
-        isSneaking = canMove && (OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak) || (!OneLastTime.GameInput.Blocked && Input.GetKey(altSneakKey)));
+        isSneaking = canMove && (OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak) || (SneakOnStairs && onStairs));
 
         // horizontal input
-        moveInput = canMove ? OneLastTime.GameInput.Horizontal : 0f;
+        bool attacking = playerAttack != null && playerAttack.IsAttacking;
+        moveInput = canMove && !CombatActionLocked && !IsParrying && !IsHealing && !attacking ? OneLastTime.GameInput.Horizontal : 0f;
         if (controlsInverted) moveInput = -moveInput;
 
         // jump buffer lets players press jump slightly before hitting the ground
         bool spacePressed = OneLastTime.GameInput.Down(OneLastTime.GameInput.Action.Jump);
         bool jumpPressed = !(spacePressed && ConfrontationOverlay.SpaceAdvancesDialogue)
             && spacePressed;
-        if (canMove && !IsClimbing && jumpPressed)
+        if (canMove && !CombatActionLocked && !IsHealing && !IsParrying && !IsClimbing && !attacking && jumpPressed)
         {
             jumpBufferCounter = jumpBufferTime;
         }
@@ -154,7 +207,48 @@ public class PlayerMovement : MonoBehaviour
     void FixedUpdate()
     {
         if (rb == null) return;
+        if (!IsDashing) RestoreDashCollisions(false);
 
+        if (IsParrying || IsHealing || CombatActionLocked) { rb.velocity = new Vector2(0f, rb.velocity.y); jumpBufferCounter = 0f; return; }
+        if (playerAttack != null && playerAttack.IsAttacking)
+        {
+            rb.velocity = new Vector2(0f, rb.velocity.y);
+            jumpBufferCounter = 0f;
+            CheckGrounded();
+            ApplyJumpGravity();
+            return;
+        }
+        if (IsDashing)
+        {
+            if (!canMove || OneLastTime.GameInput.Blocked) { EndDash(); return; }
+            // Complete the last physics step before ending; clear Yami if the endpoint falls inside him.
+            if (dashElapsed >= dashDuration && (!OverlapsDashEnemy() || dashElapsed >= dashDuration + .5f))
+            { EndDash(); return; }
+            foreach (var enemy in dashPassThrough)
+                if (enemy != null && !Physics2D.GetIgnoreCollision(col, enemy)) Physics2D.IgnoreCollision(col, enemy, true);
+            CheckGroundedRays();
+            dashGroundGrace = grounded ? .08f : dashGroundGrace - Time.fixedDeltaTime;
+            if (dashGroundGrace <= 0) { EndDash(); return; }
+            float distance = dashSpeed * Time.fixedDeltaTime;
+            var filter = new ContactFilter2D();
+            filter.SetLayerMask(Physics2D.GetLayerCollisionMask(gameObject.layer));
+            filter.useTriggers = false;
+            int count = rb.Cast(Vector2.right * dashDirection, filter, dashHits, distance + 0.04f);
+            for (int i = 0; i < count; i++)
+                if (dashHits[i].collider.attachedRigidbody != rb && !IsDashEnemy(dashHits[i].collider) &&
+                    !Physics2D.GetIgnoreCollision(col, dashHits[i].collider) &&
+                    !(dashHits[i].distance < .001f && dashHits[i].collider.bounds.max.y <= col.bounds.min.y + .1f) &&
+                    Vector2.Dot(dashHits[i].normal, Vector2.right * dashDirection) < -0.5f)
+                { EndDash(); return; }
+            rb.velocity = new Vector2(dashDirection * dashSpeed, 0);
+            dashElapsed += Time.fixedDeltaTime;
+            if (dashElapsed >= nextDashEcho)
+            {
+                nextDashEcho = dashElapsed + 0.05f;
+                OneLastTime.Effects.ActionFeedback.Afterimage(dashPose);
+            }
+            return;
+        }
         if (IsClimbing)
         {
             if (canMove) AdvanceClimb();
@@ -169,7 +263,7 @@ public class PlayerMovement : MonoBehaviour
         {
             if (jumpBufferCounter <= 0f && TryStartClimb()) return;
 
-            float currentMaxSpeed = isSneaking ? sneakSpeed : moveSpeed;
+            float currentMaxSpeed = (isSneaking ? sneakSpeed : moveSpeed) * OneLastTime.PlayerProgression.SpeedMultiplier;
             float targetSpeed = moveInput * currentMaxSpeed;
             float rate = (moveInput != 0f) ? acceleration : deceleration;
 
@@ -204,6 +298,19 @@ public class PlayerMovement : MonoBehaviour
                     {
                         anim.SetTrigger("wallJump");
                     }
+                }
+                else if (!grounded && airJumpAvailable && OneLastTime.PlayerProgression.HasDoubleJump)
+                {
+                    airJumpAvailable = false;
+                    frontFlipActive = frontFlipFrames != null && frontFlipFrames.Length > 0;
+                    frontFlipElapsed = 0f;
+                    rb.velocity = new Vector2(rb.velocity.x, jumpVelocity);
+                    jumpBufferCounter = 0f;
+                    coyoteCounter = 0f;
+                    isWallSliding = false;
+                    OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Jump);
+                    OneLastTime.Effects.ActionFeedback.Burst(transform.position + Vector3.down * 0.4f,
+                        new Color(0.8f, 0.87f, 0.95f), 6);
                 }
             }
             else if (grounded && isOnSlope)
@@ -240,16 +347,7 @@ public class PlayerMovement : MonoBehaviour
                 }
                 else
                 {
-                    // faster fall and variable jump height
-                    bool jumpHeld = OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Jump);
-                    if (rb.velocity.y < 0)
-                    {
-                        rb.velocity += Vector2.up * Physics2D.gravity.y * (fallMultiplier - 1f) * Time.fixedDeltaTime;
-                    }
-                    else if (rb.velocity.y > 0 && !jumpHeld)
-                    {
-                        rb.velocity += Vector2.up * Physics2D.gravity.y * (lowJumpMultiplier - 1f) * Time.fixedDeltaTime;
-                    }
+                    ApplyJumpGravity();
                 }
             }
 
@@ -317,6 +415,7 @@ public class PlayerMovement : MonoBehaviour
     private static bool CanClimbSurface(Collider2D surface)
     {
         return surface != null
+            && surface.GetComponentInParent<NoClimbSurface>() == null
             && surface.GetComponentInParent<BreakableBarricade>() == null
             && surface.GetComponentInParent<JailBarLeverPuzzle>() == null;
     }
@@ -359,7 +458,152 @@ public class PlayerMovement : MonoBehaviour
 
     private void OnDisable()
     {
+        if (playerAttack != null) playerAttack.CancelAttack();
+        if (healing != null) healing.Cancel();
+        if (parry != null) parry.Cancel();
+        frontFlipActive = false;
+        EndDash();
+        RestoreDashCollisions(true);
         EndClimb();
+    }
+
+    private void LateUpdate()
+    {
+        if (frontFlipActive && Time.timeScale > 0f)
+        {
+            if (!canMove || CombatActionLocked || IsClimbing || IsDashing || IsParrying || IsHealing ||
+                (grounded && rb.velocity.y <= 0f) || (playerAttack != null && playerAttack.IsAttacking))
+                frontFlipActive = false;
+            else
+            {
+                frontFlipElapsed += Time.deltaTime;
+                if (frontFlipElapsed >= frontFlipDuration) frontFlipActive = false;
+                else if (dashRenderer != null)
+                    dashRenderer.sprite = frontFlipFrames[Mathf.Min(frontFlipFrames.Length - 1,
+                        (int)(frontFlipElapsed / frontFlipDuration * frontFlipFrames.Length))];
+            }
+        }
+        if (IsDashing && dashPose != null)
+        {
+            float progress = Mathf.Clamp01(dashElapsed / dashDuration);
+            float pose = Mathf.SmoothStep(0f, 1f, Mathf.Min(progress / 0.15f, (1f - progress) / 0.2f));
+            float height = Mathf.Lerp(1f, 0.84f, pose);
+            dashPose.sprite = dashFrames[Mathf.Min(7, (int)(progress * 8))];
+            dashPose.color = dashRenderer.color;
+            dashPose.transform.localScale = new Vector3(Mathf.Lerp(1f, 1.05f, pose), height, 1f);
+            float feet = spriteBeforeDash != null ? spriteBeforeDash.bounds.min.y : -1f;
+            dashPose.transform.localPosition = new Vector3(0.06f * pose, feet * (1f - height), 0f);
+            dashPose.transform.localRotation = Quaternion.Euler(0f, 0f, -10f * pose);
+        }
+    }
+
+    private void BeginDash()
+    {
+        if (!grounded) return;
+        IsDashing = true;
+        foreach (var boss in FindObjectsOfType<Level5Hideout.Enemies.Yami>())
+            {
+                foreach (var shape in boss.GetComponentsInChildren<Collider2D>()) IgnoreDuringDash(shape);
+                if (boss.shield != null) IgnoreDuringDash(boss.shield.barrier);
+            }
+        dashElapsed = 0f;
+        dashGroundGrace = .08f;
+        nextDashEcho = 0f;
+        OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordSwing, 0.55f);   // airy whoosh
+        OneLastTime.Effects.ActionFeedback.Burst(transform.position + Vector3.up * 0.2f, new Color(0.85f, 0.8f, 0.7f, 0.8f), 6, 1f);
+        nextDashTime = Time.time + dashDuration + dashCooldown;
+        dashDirection = Mathf.Sign(transform.localScale.x);
+        dashGravity = rb.gravityScale;
+        rb.gravityScale = 0f;
+        jumpBufferCounter = 0f;
+        spriteBeforeDash = dashRenderer.sprite;
+        rendererBeforeDash = dashRenderer.enabled;
+        if (dashPose == null)
+        {
+            dashPose = new GameObject("DashPose").AddComponent<SpriteRenderer>();
+            dashPose.transform.SetParent(transform, false);
+        }
+        dashPose.sortingLayerID = dashRenderer.sortingLayerID;
+        dashPose.sortingOrder = dashRenderer.sortingOrder;
+        dashPose.sharedMaterial = dashRenderer.sharedMaterial;
+        dashPose.flipX = dashRenderer.flipX;
+        dashPose.flipY = dashRenderer.flipY;
+        dashPose.color = dashRenderer.color;
+        dashPose.sprite = dashFrames[0];
+        dashPose.transform.localPosition = Vector3.zero;
+        dashPose.transform.localScale = Vector3.one;
+        dashPose.transform.localRotation = Quaternion.identity;
+        dashPose.enabled = true;
+        dashRenderer.enabled = false;
+        animatorBeforeDash = anim != null && anim.enabled;
+        if (animatorBeforeDash) anim.enabled = false;
+    }
+
+    private bool IsDashEnemy(Collider2D shape)
+    {
+        return shape != null && (shape.GetComponentInParent<Level5Hideout.Enemies.Yami>() != null ||
+            shape.GetComponentInParent<Level5Hideout.Enemies.YamiShield>() != null);
+    }
+
+    private readonly RaycastHit2D[] groundHits = new RaycastHit2D[16];
+    private RaycastHit2D GroundRay(Vector2 origin, float distance)
+    {
+        int count = Physics2D.RaycastNonAlloc(origin, Vector2.down, groundHits, distance, whatIsGround);
+        RaycastHit2D best = default(RaycastHit2D);
+        for (int i = 0; i < count; i++)
+        {
+            var hit = groundHits[i];
+            if (hit.collider == null || hit.collider.isTrigger || hit.collider.gameObject == gameObject || IsDashEnemy(hit.collider)) continue;
+            if (best.collider == null || hit.distance < best.distance) best = hit;
+        }
+        return best;
+    }
+
+    private void IgnoreDuringDash(Collider2D shape)
+    {
+        if (col == null || shape == null || shape.isTrigger || dashPassThrough.Contains(shape) || Physics2D.GetIgnoreCollision(col, shape)) return;
+        Physics2D.IgnoreCollision(col, shape, true);
+        dashPassThrough.Add(shape);
+    }
+
+    private void EndDash()
+    {
+        if (!IsDashing) return;
+        IsDashing = false;
+        RestoreDashCollisions(false);
+        nextDashTime = Mathf.Max(nextDashTime, Time.time + dashCooldown);
+        if (rb != null) { rb.gravityScale = dashGravity; rb.velocity = new Vector2(dashDirection * moveSpeed, 0f); }   // carry into a run instead of stopping dead
+        if (dashPose != null) dashPose.enabled = false;
+        if (dashRenderer != null)
+        {
+            dashRenderer.sprite = spriteBeforeDash;
+            dashRenderer.enabled = rendererBeforeDash;
+        }
+        if (anim != null && animatorBeforeDash) anim.enabled = true;
+    }
+
+    private bool OverlapsDashEnemy()
+    {
+        foreach (var enemy in dashPassThrough)
+            if (enemy != null && enemy.enabled && col != null && col.Distance(enemy).distance <= .05f) return true;
+        return false;
+    }
+
+    private void RestoreDashCollisions(bool force)
+    {
+        for (int i = dashPassThrough.Count - 1; i >= 0; i--)
+        {
+            var enemy = dashPassThrough[i];
+            if (!force && enemy != null && enemy.enabled && col != null && col.Distance(enemy).distance <= .05f) continue;
+            if (enemy != null && col != null) Physics2D.IgnoreCollision(col, enemy, false);
+            dashPassThrough.RemoveAt(i);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (dashFrames != null)
+            foreach (var frame in dashFrames) Destroy(frame);
     }
 
     private readonly RaycastHit2D[] wallHitBuffer = new RaycastHit2D[8];
@@ -474,11 +718,21 @@ public class PlayerMovement : MonoBehaviour
         OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Footstep, isSneaking ? 0.35f : 1f);
     }
 
+    void ApplyJumpGravity()
+    {
+        bool jumpHeld = OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Jump);
+        if (rb.velocity.y < 0)
+            rb.velocity += Vector2.up * Physics2D.gravity.y * (fallMultiplier - 1f) * Time.fixedDeltaTime;
+        else if (rb.velocity.y > 0 && !jumpHeld)
+            rb.velocity += Vector2.up * Physics2D.gravity.y * (lowJumpMultiplier - 1f) * Time.fixedDeltaTime;
+    }
+
     void CheckGrounded()
     {
         UpdateFootsteps();
         bool wasGrounded = grounded;
         CheckGroundedRays();
+        if (grounded) airJumpAvailable = true;
         if (grounded && !wasGrounded && Time.time - lastGroundedTime > 0.25f) OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.Land);
         if (grounded) lastGroundedTime = Time.time;
     }
@@ -490,14 +744,14 @@ public class PlayerMovement : MonoBehaviour
         Vector2 checkOrigin = (col != null) ? (Vector2)col.bounds.center : (Vector2)transform.position;
         float rayDistance = (col != null) ? (col.bounds.extents.y + groundCheckDistance) : (1.025f + groundCheckDistance);
 
-        RaycastHit2D hit = Physics2D.Raycast(checkOrigin, Vector2.down, rayDistance, whatIsGround);
+        RaycastHit2D hit = GroundRay(checkOrigin, rayDistance);
 
         // probe sides if center ray misses near edges
         if (hit.collider == null || hit.collider.gameObject == gameObject || hit.collider.isTrigger)
         {
             float probeOffset = (col != null) ? (col.bounds.extents.x * 0.6f) : 0.25f;
-            RaycastHit2D hitL = Physics2D.Raycast(checkOrigin + Vector2.left * probeOffset, Vector2.down, rayDistance, whatIsGround);
-            RaycastHit2D hitR = Physics2D.Raycast(checkOrigin + Vector2.right * probeOffset, Vector2.down, rayDistance, whatIsGround);
+            RaycastHit2D hitL = GroundRay(checkOrigin + Vector2.left * probeOffset, rayDistance);
+            RaycastHit2D hitR = GroundRay(checkOrigin + Vector2.right * probeOffset, rayDistance);
 
             if (hitL.collider != null && hitL.collider.gameObject != gameObject && !hitL.collider.isTrigger)
                 hit = hitL;
@@ -507,6 +761,7 @@ public class PlayerMovement : MonoBehaviour
 
         if (hit.collider != null && hit.collider.gameObject != gameObject && !hit.collider.isTrigger)
         {
+            onStairs = SneakOnStairs && (Vector2.Angle(hit.normal, Vector2.up) > 5f || hit.collider.name.ToLowerInvariant().Contains("stair"));
             slopeNormal = hit.normal;
             slopeAngle = Vector2.Angle(slopeNormal, Vector2.up);
 
@@ -524,6 +779,7 @@ public class PlayerMovement : MonoBehaviour
         else
         {
             grounded = false;
+            onStairs = false;
             isOnSlope = false;
             slopeNormal = Vector2.up;
             slopeAngle = 0f;

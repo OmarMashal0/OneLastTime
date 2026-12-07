@@ -31,7 +31,6 @@ namespace Level3Bamboo
 
         private bool hovered;
         private bool held;
-        private bool pausedByMe;
         private float clickedUntil;
 
         private void OnEnable()
@@ -42,8 +41,6 @@ namespace Level3Bamboo
         private void OnDisable()
         {
             button.onClick.RemoveListener(OnClick);
-            if (pausedByMe)
-                Resume();
             hovered = false;
             held = false;
         }
@@ -53,8 +50,8 @@ namespace Level3Bamboo
         {
             // Keyboard shortcuts do the same thing as clicking the button:
             // Esc or P pauses and resumes, M mutes and unmutes the music.
-            if (action == Action.Pause && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)))
-                OnClick();
+            // Esc belongs to GameMenu; handling it here too toggles pause twice.
+            if (action == Action.Pause && Input.GetKeyDown(KeyCode.P)) OnClick();
             if (action == Action.MuteMusic && Input.GetKeyDown(KeyCode.M))
                 OnClick();
 
@@ -88,24 +85,7 @@ namespace Level3Bamboo
                 return;
             }
 
-            if (pausedByMe)
-                Resume();
-            else if (Time.timeScale > 0f)
-                Pause();
-        }
-
-        private void Pause()
-        {
-            pausedByMe = true;
-            Time.timeScale = 0f;
-            EditorPauseFix.KeepPaused(true);
-        }
-
-        private void Resume()
-        {
-            pausedByMe = false;
-            EditorPauseFix.KeepPaused(false);
-            Time.timeScale = 1f;
+            OneLastTime.UI.GameMenu.TogglePause();
         }
 
         public void OnPointerEnter(PointerEventData eventData) => hovered = true;

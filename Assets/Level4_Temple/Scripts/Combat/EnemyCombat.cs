@@ -4,6 +4,8 @@ using UnityEngine.Events;
 public class EnemyCombat : MonoBehaviour, ILevel4Damageable
 {
     enum State { Idle, Chase, WindUp, Attack, Recovery, Stagger, Dead }
+    public Collider2D CounterHurtbox => hurtbox;
+    public float CounterReach => hitbox != null ? Vector2.Distance(transform.position, hitbox.transform.TransformPoint(hitbox.offset)) + Vector2.Scale(hitbox.size, hitbox.transform.lossyScale).magnitude * 0.5f + 1f : 2.3f;
     [Header("Scene references")]
     [SerializeField] Rigidbody2D player;
     [SerializeField] BoxCollider2D hitbox;
@@ -21,7 +23,7 @@ public class EnemyCombat : MonoBehaviour, ILevel4Damageable
     [SerializeField] float recovery = .5f;
     [SerializeField] float cooldown = 1;
     [Header("Damage and reactions")]
-    [SerializeField] float maxHealth = 3;
+    [SerializeField] float maxHealth = 30;
     [SerializeField] float damage = 10;
     [SerializeField] float knockback = 2;
     [SerializeField] bool hitInterruptsWindUp;
@@ -295,6 +297,7 @@ public class EnemyCombat : MonoBehaviour, ILevel4Damageable
             {
                 DamageInfo hit = new DamageInfo();
                 hit.amount = damage;
+                hit.attacker = this;
                 hit.attackID = attackID;
                 hit.sourcePosition = body.position;
                 playerHealth.TakeDamage(hit);

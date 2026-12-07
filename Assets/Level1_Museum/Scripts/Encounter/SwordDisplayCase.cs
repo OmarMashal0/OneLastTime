@@ -328,6 +328,7 @@ namespace OneLastTime.Interaction
             }
 
             katanaRestored = true;
+            OneLastTime.PlayerProgression.AwardXP(50, "museum.sword");
             yield return KatanaReclaimedMoment(camFollow, overlay);
             if (AudioManager.Instance != null) AudioManager.Instance.PlayMusic(swordRestoredMusic);
 
@@ -361,10 +362,10 @@ namespace OneLastTime.Interaction
             var shing = Resources.Load<AudioClip>("Audio/menu_confirm");
             if (overlay != null && overlay.OverlayAudioSource != null && shing != null)
                 overlay.OverlayAudioSource.PlayOneShot(shing, 1f);
-            yield return new WaitForSecondsRealtime(0.14f);
+            yield return OneLastTime.UI.GameMenu.WaitGameplayRealtime(0.14f);
             Time.timeScale = scale;
             if (camFollow != null) StartCoroutine(camFollow.Shake(0.55f, 0.38f));
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return OneLastTime.UI.GameMenu.WaitGameplayRealtime(0.4f);
         }
 
         IEnumerator StageParry(CameraFollow cameraFollow)
@@ -451,7 +452,7 @@ namespace OneLastTime.Interaction
                 bool pressed = false;
                 while (elapsed < Mathf.Max(0.8f, parryWindow))
                 {
-                    elapsed += Time.unscaledDeltaTime;
+                    elapsed += OneLastTime.UI.GameMenu.GameplayDeltaTime;
                     bullet.transform.position = Vector3.Lerp(origin, windupStart, elapsed / 0.68f);
                     tracer.transform.position = bullet.transform.position - direction * 0.16f;
                     tracer.enabled = elapsed >= 0.10f;
@@ -466,7 +467,7 @@ namespace OneLastTime.Interaction
                 if (!pressed)
                 {
                     if (overlay != null) overlay.ShowParryPrompt(false);
-                    for (float time = 0f; time < 0.18f; time += Time.unscaledDeltaTime)
+                    for (float time = 0f; time < 0.18f; time += OneLastTime.UI.GameMenu.GameplayDeltaTime)
                     {
                         bullet.transform.position = Vector3.Lerp(windupStart, playerTarget, time / 0.18f);
                         tracer.transform.position = bullet.transform.position - direction * 0.16f;
@@ -523,7 +524,7 @@ namespace OneLastTime.Interaction
             {
                 if (source == null) yield break;
                 source.PlayOneShot(bulletCutSound, volumes[i]);
-                yield return new WaitForSecondsRealtime(0.28f);
+                yield return OneLastTime.UI.GameMenu.WaitGameplayRealtime(0.28f);
             }
         }
 
@@ -573,7 +574,7 @@ namespace OneLastTime.Interaction
                 }
 
                 yield return null;
-                elapsed += Time.unscaledDeltaTime;
+                elapsed += OneLastTime.UI.GameMenu.GameplayDeltaTime;
             }
         }
 

@@ -8,6 +8,7 @@ public interface ILevel4Damageable
 public struct DamageInfo
 {
     public float amount;
+    public Component attacker;
     public Vector2 sourcePosition;
     public int attackID;
     public bool staggers;

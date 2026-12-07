@@ -53,6 +53,7 @@ namespace Level3Bamboo
         // Camera shake: Shake(seconds) adds a small random offset for a short time.
         [Header("Camera Shake")]
         public float shakeStrength = 0.12f;   // how far the camera jumps, in world units
+        private float shakeDuration, impactShakeStrength;
         private float shakeTimer;             // seconds of shaking left
         private Vector3 followPosition;       // where the camera would be without shaking
 
@@ -226,19 +227,22 @@ namespace Level3Bamboo
         }
 
         // Call this to shake the camera, e.g. Shake(0.25f) for a quarter of a second.
-        public void Shake(float seconds)
+        public void Shake(float seconds) => Shake(seconds, shakeStrength);
+
+        public void Shake(float seconds, float strength)
         {
-            shakeTimer = seconds;
+            if (shakeTimer <= 0f) impactShakeStrength = 0f;
+            shakeTimer = Mathf.Max(shakeTimer, seconds);
+            shakeDuration = shakeTimer;
+            impactShakeStrength = Mathf.Max(impactShakeStrength, strength);
         }
 
-        // A small random offset while the timer runs, zero afterwards.
         private Vector3 ShakeOffset()
         {
-            if (shakeTimer <= 0f)
-                return Vector3.zero;
-
-            shakeTimer -= Time.deltaTime;
-            Vector2 random = Random.insideUnitCircle * shakeStrength;
+            if (shakeTimer <= 0f) return Vector3.zero;
+            if (Time.timeScale > 0f) shakeTimer -= Time.unscaledDeltaTime;
+            Vector2 random = Random.insideUnitCircle * impactShakeStrength *
+                Mathf.Clamp01(shakeTimer / Mathf.Max(0.001f, shakeDuration));
             return new Vector3(random.x, random.y, 0f);
         }
 

@@ -15,6 +15,10 @@ GameObject:
   - component: {fileID: 7475819811607952824}
   - component: {fileID: 728553992813147529}
   - component: {fileID: 7475819811607952832}
+  - component: {fileID: 7475819811607952833}
+  - component: {fileID: 7475819811607952834}
+  - component: {fileID: 7475819811607952835}
+  - component: {fileID: 7475819811607952836}
   m_Layer: 7
   m_Name: player_ryu
   m_TagString: Player
@@ -100,12 +104,19 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 03048d13c496c494991a3cbe967aaebe, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   moveSpeed: 7.5
   acceleration: 80
   deceleration: 80
   jumpVelocity: 14.5
+  dashSheet: {fileID: 2800000, guid: ac9adeaa5515b8d48a9125f3993873cc, type: 3}
+  dashSpeed: 18
+  dashDuration: 0.24
+  dashCooldown: 0.35
+  sneakSpeed: 3.2
+  sneakKey: 304
+  altSneakKey: 306
   fallMultiplier: 2.2
   lowJumpMultiplier: 2.5
   maxSlopeAngle: 60
@@ -116,8 +127,22 @@ MonoBehaviour:
     m_Bits: 64
   coyoteTime: 0.15
   jumpBufferTime: 0.2
+  wallSlideSpeed: 2.5
+  wallJumpForce: {x: 9.5, y: 14.5}
+  wallJumpDuration: 0.2
+  wallCheckDistance: 0.2
   canMove: 1
   controlsInverted: 0
+  frontFlipFrames:
+  - {fileID: 21300100, guid: a70882edcfe44651a221d327daf3a154, type: 3}
+  - {fileID: 21300101, guid: a70882edcfe44651a221d327daf3a154, type: 3}
+  - {fileID: 21300102, guid: a70882edcfe44651a221d327daf3a154, type: 3}
+  - {fileID: 21300103, guid: a70882edcfe44651a221d327daf3a154, type: 3}
+  - {fileID: 21300104, guid: a70882edcfe44651a221d327daf3a154, type: 3}
+  - {fileID: 21300105, guid: a70882edcfe44651a221d327daf3a154, type: 3}
+  - {fileID: 21300106, guid: a70882edcfe44651a221d327daf3a154, type: 3}
+  - {fileID: 21300107, guid: a70882edcfe44651a221d327daf3a154, type: 3}
+  frontFlipDuration: 0.48
 --- !u!50 &7475819811607952831
 Rigidbody2D:
   serializedVersion: 4
@@ -155,7 +180,7 @@ Animator:
   m_ApplyRootMotion: 0
   m_LinearVelocityBlending: 0
   m_StabilizeFeet: 0
-  m_WarningMessage: 
+  m_WarningMessage:
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorControllerStateOnDisable: 0
@@ -175,6 +200,132 @@ CapsuleCollider2D:
   m_Offset: {x: 0, y: 0}
   m_Size: {x: 0.85, y: 2.05}
   m_Direction: 0
+--- !u!114 &7475819811607952832
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7475819811607952818}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b92365cf01ef4d75cca31c061ca09002, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  attacksUnlocked: 0
+  attack1Frames:
+  - {fileID: 1000548794, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000108389, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000280419, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000003475, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000008720, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000574030, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000375988, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  attack2Frames:
+  - {fileID: 1000152911, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
+  - {fileID: 1000716791, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
+  - {fileID: 1000163005, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
+  - {fileID: 1000336221, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
+  - {fileID: 1000405180, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
+  - {fileID: 1000262367, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
+  - {fileID: 1000870408, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
+  attack3Frames:
+  - {fileID: 1000793188, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
+  - {fileID: 1000381932, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
+  - {fileID: 1000867963, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
+  - {fileID: 1000270054, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
+  - {fileID: 1000811827, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
+  - {fileID: 1000421224, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
+  airAttackFrames:
+  - {fileID: 1000136805, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
+  - {fileID: 1000100981, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
+  - {fileID: 1000883560, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
+  - {fileID: 1000526056, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
+  - {fileID: 1000810371, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
+  - {fileID: 1000717478, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
+  wallCuts: {fileID: 0}
+  frameDuration: 0.065
+  comboResetDuration: 0.45
+  attackOffset: {x: 0.9, y: 0}
+  attackRadius: 1.1
+  enemyLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &7475819811607952833
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7475819811607952818}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d8f8075832f4ba19ad3a40f69ba8793, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  defendSheet: {fileID: 2800000, guid: 0148aab8146f7f8449b013a534a7efe4, type: 3}
+  perfectWindow: 0.1
+  regularWindow: 0.28
+  recoveryTime: 0.22
+  staggerSeconds: 0.65
+  perfectSlowSeconds: 0.24
+  perfectSlowScale: 0.12
+  parrySound: {fileID: 8300000, guid: 02ade9e13a42a574b8bab689403ce91b, type: 3}
+  perfectSound: {fileID: 8300000, guid: 731acc26f03f4f51807ecd16403e9835, type: 3}
+--- !u!114 &7475819811607952834
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7475819811607952818}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a025693515f740bb876ffefcc0918121, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  healingSheet: {fileID: 2800000, guid: 03d048980006e8d4ebc944023a717dca, type: 3}
+  itemIcon: {fileID: 21300000, guid: 8fbf792bdab64741bce37ab4c4a6b817, type: 3}
+  fullHealthNotice: {fileID: 2392726880931981253, guid: 1d61e54ef05c844488e2c72e640364eb, type: 3}
+  duration: 1.2
+--- !u!114 &7475819811607952835
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7475819811607952818}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 653d385e75cd4e14b8521c28a1d9017c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  coinIcon: {fileID: 21300000, guid: 9bdd2e5fc741421c826a1477b3fd5625, type: 3}
+--- !u!114 &7475819811607952836
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7475819811607952818}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8aac491a293c4cf3ac140e0fd063e6c1, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  traderArt: {fileID: 21300100, guid: 4e5ca6629a54406bba551ea4fa2044a1, type: 3}
+  tradePanelArt: {fileID: 21300000, guid: c0497278fb3fa0a43bdeb06409c01433, type: 3}
+  skillsBackground: {fileID: 21300000, guid: bf5941b97b0ce98468b37472eb2a1a1c, type: 3}
+  coinArt: {fileID: 21300000, guid: 9bdd2e5fc741421c826a1477b3fd5625, type: 3}
+  skillEmblems:
+  - {fileID: 4193263428549401942, guid: c8e952b7e9d8b2e40865109773a202ad, type: 3}
+  - {fileID: 7454325778655069840, guid: c8e952b7e9d8b2e40865109773a202ad, type: 3}
+  - {fileID: -4469490742756644688, guid: c8e952b7e9d8b2e40865109773a202ad, type: 3}
+  - {fileID: 387804630442467720, guid: c8e952b7e9d8b2e40865109773a202ad, type: 3}
+  - {fileID: 6412989102332469996, guid: c8e952b7e9d8b2e40865109773a202ad, type: 3}
+  - {fileID: -8430668365393325537, guid: c8e952b7e9d8b2e40865109773a202ad, type: 3}
+  skillRowArt: {fileID: 21300100, guid: 4547b37719fd4b1680f97d3751ce1fa5, type: 3}
+  skillPointIcon: {fileID: 21300100, guid: 413a252d5c68403f8a68144d552e7105, type: 3}
 --- !u!1 &7475819812304172865
 GameObject:
   m_ObjectHideFlags: 0
@@ -185,7 +336,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7475819812304172866}
   m_Layer: 7
-  m_Name: ryu
+  m_Name: Ryu
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -238,58 +389,3 @@ Transform:
   m_Father: {fileID: 7475819811607952819}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &7475819811607952832
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7475819811607952818}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b92365cf01ef4d75cca31c061ca09002, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  attacksUnlocked: 0
-  groundAttackKey: 106
-  airAttackKey: 107
-  attack1Frames:
-  - {fileID: 1000548794, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000108389, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000280419, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000003475, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000008720, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000574030, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  - {fileID: 1000375988, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
-  attack2Frames:
-  - {fileID: 1000152911, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000716791, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000163005, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000336221, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000405180, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000262367, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  - {fileID: 1000870408, guid: 0f435225a1f95e940b6bf910baa071f1, type: 3}
-  attack3Frames:
-  - {fileID: 1000793188, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  - {fileID: 1000381932, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  - {fileID: 1000867963, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  - {fileID: 1000270054, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  - {fileID: 1000811827, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  - {fileID: 1000421224, guid: 22bd254a13fdc5447a0d9b8f3ef04241, type: 3}
-  airAttackFrames:
-  - {fileID: 1000136805, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  - {fileID: 1000100981, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  - {fileID: 1000883560, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  - {fileID: 1000526056, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  - {fileID: 1000810371, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  - {fileID: 1000717478, guid: b0a69f9dface5f54eb99733f5ccd03b4, type: 3}
-  frameDuration: 0.065
-  comboResetDuration: 0.45
-  attackOffset: {x: 0.9, y: 0}
-  attackRadius: 1.1
-  enemyLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  attack1Impulse: 0
-  attack2Impulse: 0
-  attack3Impulse: 0

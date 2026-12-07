@@ -30,7 +30,7 @@ namespace Level3Bamboo
         private int nextHitSound;
         public AudioClip hurtSound;     // when the katana hits
         public AudioClip deathSound;    // when health reaches 0
-        public int katanaDamage = 10;
+        public int katanaDamage = 1;
         public float moveSpeed = 2.25f;
         public float attackSpeed = 8f;
         public float detectionRange = 9f;
@@ -60,6 +60,7 @@ namespace Level3Bamboo
         private MaterialPropertyBlock crystalProperties;
         private static readonly int CrystalFlashId = Shader.PropertyToID("_CrystalFlash");
         private bool initialized;
+        private string rewardId;
         private readonly System.Collections.Generic.List<RaycastHit2D> hits = new System.Collections.Generic.List<RaycastHit2D>();
 
         // Start is called before the first frame update
@@ -75,6 +76,7 @@ namespace Level3Bamboo
                 player.KatanaSwung -= OnSwing;
             initialized = true;
             home = position;
+            rewardId = gameObject.scene.path + ":" + kind + ":" + position.ToString("F3");
             transform.position = position;
             Health = maxHealth;
             phase = Phase.Idle;
@@ -163,8 +165,8 @@ namespace Level3Bamboo
         // Ryu's short invulnerability after a hit stops this from draining his health at once.
         void OnTriggerStay2D(Collider2D other)
         {
-            if (kind == Kind.Badawy && Alive && CanBeHit && other.tag == "Player")
-                player.TakeDamage(contactDamage);
+            if (kind == Kind.Badawy && Alive && CanBeHit && phase != Phase.Hurt && phase != Phase.Dead && other.tag == "Player")
+                player.TakeDamage(contactDamage, this);
         }
 
         // Plays a sound only if both the speaker and the clip were set in the Inspector.
@@ -223,8 +225,9 @@ namespace Level3Bamboo
             if (!chargeHit && swept.Intersects(playerCollider.bounds) && !Blocked(center, target))
             {
                 chargeHit = true;
-                player.TakeDamage(contactDamage);
+                player.TakeDamage(contactDamage, this);
             }
+            if (phase != Phase.Charge) return;
             if (allowed < distance || chargeRemaining <= 0.001f)
                 Recover();
         }
@@ -300,7 +303,33 @@ namespace Level3Bamboo
             if (offset.x * facing < -0.12f || Mathf.Abs(offset.x) > 1.22f || Mathf.Abs(offset.y) > 0.83f || Blocked(origin, target))
                 return;
 
-            Health = Mathf.Max(0, Health - katanaDamage);
+            ApplyDamage(player.SwordDamage, target);
+            OneLastTime.Effects.ActionFeedback.SwordHit(target, Health == 0);
+        }
+
+        public void Stagger(float seconds)
+        {
+            if (!Alive || !CanBeHit) return;
+            phase = Phase.Hurt;
+            timer = Mathf.Max(hurtSeconds, seconds);
+            chargeHit = true;
+            Play("Hurt");
+        }
+
+        public void Parried(int damage, float staggerDuration)
+        {
+            if (!Alive || !CanBeHit) return;
+            ApplyDamage(damage, damageCollider.bounds.center, true);
+            if (Alive) timer = Mathf.Max(timer, staggerDuration);
+        }
+
+        private void ApplyDamage(int damage, Vector2 target, bool critical = false)
+        {
+            int before = Health;
+            Health = Mathf.Max(0, Health - damage);
+            OneLastTime.Effects.ActionFeedback.DamageNumber(
+                new Vector3(damageCollider.bounds.center.x, damageCollider.bounds.max.y, transform.position.z),
+                before - Health, Health == 0 || damage > OneLastTime.PlayerProgression.SwordDamage(katanaDamage), critical);
             healthBar.SetHealth(Health, maxHealth);
             if (hitEffect != null)
                 Instantiate(hitEffect, target, Quaternion.identity).Play(hitColor, hitAccent, false);
@@ -318,6 +347,7 @@ namespace Level3Bamboo
                 timer = deathSeconds;
                 Play("Death");
                 PlaySound(deathSound);
+                OneLastTime.PlayerProgression.AwardXP(kind == Kind.Badawy ? 60 : 20, rewardId);
                 Defeated?.Invoke(this);
             }
             else
