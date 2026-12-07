@@ -97,6 +97,7 @@ namespace OneLastTime.UI
             GameSave.Record(scene);
             if (main && Systems.AudioManager.Instance != null) Systems.AudioManager.Instance.StopMusic();
             if (OverlayOpen) CloseOverlay();
+            ApplyAudio();   // a muted game stays muted in the next level
         }
 
         void Update()
@@ -137,6 +138,10 @@ namespace OneLastTime.UI
             AudioListener.volume = MasterVolume;
             if (VillageAudioManager.Instance != null) VillageAudioManager.Instance.RefreshMusicMute();
             if (Systems.AudioManager.Instance != null) Systems.AudioManager.Instance.RefreshMusicVolume();
+            // levels that play their own track (e.g. Level 3's "LevelMusic") follow the music button too
+            foreach (var source in FindObjectsOfType<AudioSource>(true))
+                if (source.gameObject.name.IndexOf("music", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    source.mute = !MusicOn;
         }
 
         void ResetSounds()
@@ -366,13 +371,13 @@ namespace OneLastTime.UI
 
         void Header(RectTransform page, string label)
         {
-            var t = MenuKit.NewText(page, label + " Header", label, 30f, style.header, TextAlignmentOptions.MidlineLeft);
+            var t = MenuKit.NewText(page, label + " Header", label, 36f, style.header, TextAlignmentOptions.MidlineLeft);
             MenuKit.Size(t.rectTransform, 40f);
         }
 
         void Note(RectTransform page, string text)
         {
-            var t = MenuKit.NewText(page, "Note", text, 26f, style.dim);
+            var t = MenuKit.NewText(page, "Note", text, 30f, style.dim);
             t.enableWordWrapping = true;
             MenuKit.Size(t.rectTransform, 46f);
         }
@@ -419,7 +424,7 @@ namespace OneLastTime.UI
             LeftButton(list, "CONTROLS", () => Open(controlsPage));
             LeftButton(list, "MAIN MENU", () => Open(confirmPage));
 
-            var hint = MenuKit.NewText(mainPage, "Hint", "W / S   CHOOSE        ENTER   CONFIRM        ESC   RESUME", 32f, new Color32(255, 244, 222, 255), TextAlignmentOptions.Left);
+            var hint = MenuKit.NewText(mainPage, "Hint", "W / S   CHOOSE        ENTER   CONFIRM        ESC   RESUME", 36f, new Color32(255, 244, 222, 255), TextAlignmentOptions.Left);
             hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = hint.rectTransform.pivot = new Vector2(0f, 0f);
             hint.rectTransform.anchoredPosition = new Vector2(90f, 44f);
             hint.rectTransform.sizeDelta = new Vector2(1200f, 40f);
@@ -432,7 +437,7 @@ namespace OneLastTime.UI
         {
             TextMeshProUGUI text;
             Image cursor;
-            var row = MenuKit.AddRow(parent, label, 66f, 92f, MenuStyle.Dark, out text, out cursor);
+            var row = MenuKit.AddRow(parent, label, 80f, 104f, MenuStyle.Dark, out text, out cursor);
             text.characterSpacing = 4f;
             text.rectTransform.anchorMax = new Vector2(1f, 1f);
             text.rectTransform.offsetMin = new Vector2(128f, 0f);
@@ -512,10 +517,10 @@ namespace OneLastTime.UI
         {
             TextMeshProUGUI labelText;
             Image cursor;
-            var row = MenuKit.AddRow(page, label, 34f, 58f, style, out labelText, out cursor);
+            var row = MenuKit.AddRow(page, label, 42f, 66f, style, out labelText, out cursor);
             float value = PlayerPrefs.GetFloat(key, def);
 
-            var valueText = MenuKit.NewText(row, "Value", Mathf.RoundToInt(value * 100f).ToString(), 32f, style.normal, TextAlignmentOptions.MidlineRight);
+            var valueText = MenuKit.NewText(row, "Value", Mathf.RoundToInt(value * 100f).ToString(), 40f, style.normal, TextAlignmentOptions.MidlineRight);
             var vr = valueText.rectTransform;
             vr.anchorMin = new Vector2(0.88f, 0f);
             vr.anchorMax = Vector2.one;
@@ -580,8 +585,8 @@ namespace OneLastTime.UI
         {
             TextMeshProUGUI labelText;
             Image cursor;
-            var row = MenuKit.AddRow(page, label, 34f, 58f, style, out labelText, out cursor);
-            var state = MenuKit.NewText(row, "State", get() ? "ON" : "OFF", 34f, style.normal, TextAlignmentOptions.MidlineRight);
+            var row = MenuKit.AddRow(page, label, 42f, 66f, style, out labelText, out cursor);
+            var state = MenuKit.NewText(row, "State", get() ? "ON" : "OFF", 42f, style.normal, TextAlignmentOptions.MidlineRight);
             var sr = state.rectTransform;
             sr.anchorMin = new Vector2(0.5f, 0f);
             sr.anchorMax = Vector2.one;
@@ -606,8 +611,8 @@ namespace OneLastTime.UI
         {
             TextMeshProUGUI labelText;
             Image cursor;
-            var row = MenuKit.AddRow(page, GameInput.Label(action), 34f, 56f, style, out labelText, out cursor);
-            var key = MenuKit.NewText(row, "Key", KeyName(GameInput.Get(action)), 34f, style.normal, TextAlignmentOptions.MidlineRight);
+            var row = MenuKit.AddRow(page, GameInput.Label(action), 40f, 60f, style, out labelText, out cursor);
+            var key = MenuKit.NewText(row, "Key", KeyName(GameInput.Get(action)), 40f, style.normal, TextAlignmentOptions.MidlineRight);
             var kr = key.rectTransform;
             kr.anchorMin = new Vector2(0.5f, 0f);
             kr.anchorMax = Vector2.one;

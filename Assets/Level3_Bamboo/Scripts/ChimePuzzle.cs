@@ -17,7 +17,21 @@ namespace Level3Bamboo
     {
         [Header("Puzzle")]
         public string[] correctOrder = { "Moon", "Leaf", "Sun" };
-        public ChimeInteract[] chimes;
+        public Chime[] bells;
+
+        // One bamboo chime: its symbol, ring animation, note and the art that flashes red when wrong.
+        [System.Serializable]
+        public class Chime
+        {
+            public string symbol;
+            public Transform root;
+            public Animator animator;
+            public AudioSource sound;
+            public SpriteRenderer art;
+            public Vector2 interactionOffset = new Vector2(0f, 0.6f);
+            [System.NonSerialized] public float wrongFlash;
+            public Vector2 InteractionPoint => (Vector2)root.position + interactionOffset;
+        }
         [Tooltip("How close Ryu must be to a chime to ring it.")]
         public float interactionDistance = 1f;
         public int nextIndex;
@@ -61,7 +75,13 @@ namespace Level3Bamboo
         // Update is called once per frame
         void Update()
         {
-            ChimeInteract nearest = CanInteract() ? FindClosestChime() : null;
+            // a short reddish flash after a wrong chime (deltaTime is 0 while paused)
+            foreach (var b in bells)
+            {
+                b.wrongFlash = Mathf.Max(0f, b.wrongFlash - Time.deltaTime);
+                b.art.color = Color.Lerp(Color.white, new Color(1f, 0.55f, 0.5f), Mathf.Clamp01(b.wrongFlash / 0.45f));
+            }
+            Chime nearest = CanInteract() ? FindClosestChime() : null;
 
             // Tell LogCollection (and through it the camera's E zoom) that E is in use here.
             logCollection.OtherInteractionInRange = nearest != null;
@@ -69,7 +89,7 @@ namespace Level3Bamboo
             if (nearest == null)
                 return;
 
-            keyPrompt.transform.position = nearest.transform.position + (Vector3)promptOffset;
+            keyPrompt.transform.position = nearest.root.position + (Vector3)promptOffset;
             if (Input.GetKeyDown(KeyCode.E))
                 Press(nearest);
         }
@@ -81,12 +101,12 @@ namespace Level3Bamboo
                 && !logCollection.BusyWithLog;
         }
 
-        private ChimeInteract FindClosestChime()
+        private Chime FindClosestChime()
         {
             Vector2 from = playerCollider.bounds.center;
-            ChimeInteract closest = null;
+            Chime closest = null;
             float bestDistance = interactionDistance;
-            foreach (ChimeInteract chime in chimes)
+            foreach (Chime chime in bells)
             {
                 float distance = Vector2.Distance(from, chime.InteractionPoint);
                 if (distance <= bestDistance)
@@ -98,15 +118,16 @@ namespace Level3Bamboo
             return closest;
         }
 
-        private void Press(ChimeInteract chime)
+        private void Press(Chime chime)
         {
-            chime.Ring();
+            chime.animator.Play("Ring", 0, 0f);
+            chime.sound.Play();
 
             if (chime.symbol != correctOrder[nextIndex])
             {
                 // Wrong: brief feedback, then start the sequence again.
                 nextIndex = 0;
-                chime.ShowWrong();
+                chime.wrongFlash = 0.45f;
                 feedback.PlayOneShot(wrongSound);
                 return;
             }

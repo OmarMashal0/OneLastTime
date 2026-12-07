@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 5514562406510183704}
   - component: {fileID: 3593704377100505844}
   - component: {fileID: 5290499611302676205}
-  - component: {fileID: 766990879094244790}
+  - component: {fileID: 9114298660903218035}
   m_Layer: 0
   m_Name: Dragonfly
   m_TagString: Untagged
@@ -106,7 +106,7 @@ Animator:
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorControllerStateOnDisable: 0
---- !u!114 &766990879094244790
+--- !u!114 &9114298660903218035
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -115,10 +115,14 @@ MonoBehaviour:
   m_GameObject: {fileID: 5480254545312658106}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a868ab46f7e473945b1a96d5529151d3, type: 3}
+  m_Script: {fileID: 11500000, guid: b01b4b15a53260a44ad0e1b69bebcec3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  range: {x: 0.83, y: 0.21}
-  speed: 0.9
+  kind: 5
+  art: {fileID: 3593704377100505844}
   phase: 0
-  driftAcross: 0
+  speed: 0.9
+  brightness: 0.8
+  range: {x: 0.83, y: 0.21}
+  wingsUp: {fileID: 0}
+  flapEverySeconds: 5

@@ -17,7 +17,6 @@ namespace Level3Bamboo
         [Header("Scene links")]
         public BambooPlayerController player;
         public Camera gameplayCamera;
-        public ForestWind wind;
 
         [Header("Zone markers (only their x position is used)")]
         public Transform snowFullUntil;
@@ -156,7 +155,7 @@ namespace Level3Bamboo
             var rainEmission = rain.emission;
             rainEmission.rateOverTime = rainAmount <= 0.001f ? 0f : Mathf.Lerp(lightRainRate, steadyRainRate, rainAmount);
             var rainVelocity = rain.velocityOverLifetime;
-            float windX = rainWindX * (1f + wind.GustAt(cam.x) * 0.6f);
+            float windX = rainWindX;
             // All three velocity axes use "random between two constants", so x must too.
             rainVelocity.x = new ParticleSystem.MinMaxCurve(windX * 0.92f, windX * 1.08f);
             if (rainAmount > 0.001f && !rain.isPlaying)

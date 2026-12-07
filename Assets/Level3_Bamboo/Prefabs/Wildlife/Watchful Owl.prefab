@@ -177,7 +177,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8002246790330012536}
-  - component: {fileID: 3194434699079631576}
   m_Layer: 0
   m_Name: Watchful Owl
   m_TagString: Untagged
@@ -202,29 +201,3 @@ Transform:
   m_Father: {fileID: 0}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &3194434699079631576
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6229760751286326433}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 84573f056c53fce48972fb6ac68c9a60, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  extraReach: 1
-  body: {fileID: 9020287252386769328}
-  front: {fileID: -2725012311477874419, guid: ead224d36c4ed914d9bb0bbca3634888, type: 3}
-  blink: {fileID: 3669597671648897909, guid: ead224d36c4ed914d9bb0bbca3634888, type: 3}
-  lookRight: {fileID: 6088387903334496958, guid: ead224d36c4ed914d9bb0bbca3634888, type: 3}
-  ruffle: {fileID: 3205316310210366686, guid: ead224d36c4ed914d9bb0bbca3634888, type: 3}
-  watchRange: 7
-  turnMargin: 0.5
-  minHold: 0.7
-  settleSeconds: 2.2
-  blinkEvery: {x: 3, y: 7}
-  blinkSeconds: 0.14
-  ruffleEvery: {x: 28, y: 45}
-  ruffleSeconds: 0.55

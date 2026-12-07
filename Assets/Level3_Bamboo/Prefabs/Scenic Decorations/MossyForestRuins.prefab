@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 8624469961381340574}
   - component: {fileID: 2503687549928138271}
-  - component: {fileID: 4026436078149189808}
   m_Layer: 0
   m_Name: MossyForestRuins
   m_TagString: Untagged
@@ -42,7 +41,7 @@ Animator:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6387876031363210897}
-  m_Enabled: 1
+  m_Enabled: 0
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 9100000, guid: 4e6553359b2d90b4998ee6035ce954b0, type: 2}
   m_CullingMode: 1
@@ -54,25 +53,6 @@ Animator:
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorControllerStateOnDisable: 0
---- !u!114 &4026436078149189808
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6387876031363210897}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ed744b9ebbdb78f43bcb83e784402691, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  animator: {fileID: 2503687549928138271}
-  animationSpeed: 1
-  phase: 0
-  mistRenderer: {fileID: 0}
-  opacity: 1
-  driftDistance: 1.25
-  driftSeconds: 18
 --- !u!1 &7032764691942493195
 GameObject:
   m_ObjectHideFlags: 0
