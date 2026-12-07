@@ -9,6 +9,9 @@ public class ReinaCutsceneDialogue : MonoBehaviour
     [Header("Dialogue")]
     [SerializeField] TMP_Text caption;
     [SerializeField, TextArea] string[] lines;
+    [SerializeField] AudioClip[] voices;
+    [SerializeField] GameObject nameReveal;
+    [SerializeField] AudioClip nameVoice;
     [SerializeField] float charactersPerSecond = 35f;
 
     RyuDialoguePanel ryuDialogue;
@@ -19,6 +22,22 @@ public class ReinaCutsceneDialogue : MonoBehaviour
     int lastLine;
     Coroutine typing;
     bool showing;
+    float voiceEndsAt;
+
+    public void RevealName()
+    {
+        nameReveal.SetActive(true);
+        if (nameVoice)
+            StartCoroutine(PlayNameVoice());
+    }
+
+    IEnumerator PlayNameVoice()
+    {
+        director.Pause();
+        AudioManager.Play(nameVoice);
+        yield return new WaitForSecondsRealtime(nameVoice.length + 0.25f);
+        director.Resume();
+    }
 
     void Start()
     {
@@ -38,6 +57,8 @@ public class ReinaCutsceneDialogue : MonoBehaviour
             return;
 
         director.Pause();
+        if (nameReveal)
+            nameReveal.SetActive(false);
         showing = true;
         caption.enabled = true;
         lastLine = Mathf.Clamp(lineNumber, 1, lines.Length);
@@ -55,6 +76,8 @@ public class ReinaCutsceneDialogue : MonoBehaviour
 
     public void Continue()
     {
+        if (Time.unscaledTime < voiceEndsAt)
+            return;
         if (!showing)
             return;
 
@@ -87,16 +110,18 @@ public class ReinaCutsceneDialogue : MonoBehaviour
     {
         showingRyu = ryuDialogue && lines[lineIndex].StartsWith("Ryu:");
         string line = lines[lineIndex];
+        AudioClip voice = voices != null && lineIndex < voices.Length ? voices[lineIndex] : null;
+        voiceEndsAt = Time.unscaledTime + (voice ? voice.length : 0f);
         showingReina = reinaDialogue && (line.StartsWith("Reina:") || line.StartsWith("Samurai-lady:"));
         caption.enabled = !showingRyu && !showingReina;
         if (showingReina)
         {
-            reinaDialogue.Show(line.Substring(line.IndexOf(':') + 1).TrimStart());
+            reinaDialogue.Show(line.Substring(line.IndexOf(':') + 1).TrimStart(), voice: voice, waitForAdvance: true);
             return;
         }
         if (showingRyu)
         {
-            ryuDialogue.Show(lines[lineIndex].Substring(4).TrimStart(), true);
+            ryuDialogue.Show(line.Substring(4).TrimStart(), true, voice);
             return;
         }
         if (lines[lineIndex].Length == 0)

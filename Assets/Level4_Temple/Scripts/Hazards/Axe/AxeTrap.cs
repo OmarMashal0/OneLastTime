@@ -73,7 +73,8 @@ public class AxeTrap : MonoBehaviour
         hasHit = false;
         timer = 0f;
         blade.enabled = false;
-        pivot.MoveRotation(restAngle);
+        pivot.angularVelocity = 0f;
+        pivot.rotation = restAngle;
     }
 
     void OnTriggerEnter2D(Collider2D other)

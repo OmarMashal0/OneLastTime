@@ -6,6 +6,7 @@ using UnityEngine;
 public class ArrivalThought : MonoBehaviour
 {
     [SerializeField] string thought = "Only way is ahead.";
+    [SerializeField] AudioClip voice;
     [SerializeField]
     float delay = 1f;
     [SerializeField] float duration = 2.5f;
@@ -16,8 +17,8 @@ public class ArrivalThought : MonoBehaviour
         var dialogue = FindObjectOfType<RyuDialoguePanel>();
         if (!dialogue || dialogue.Showing)
             yield break;
-        dialogue.Show(thought);
-        yield return new WaitForSeconds(duration);
+        dialogue.Show(thought, voice: voice);
+        yield return new WaitForSeconds(voice ? Mathf.Max(duration, voice.length) : duration);
         dialogue.Hide();
     }
 }

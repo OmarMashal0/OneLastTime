@@ -33,6 +33,32 @@ namespace OneLastTime.Player
         private Sprite originalSprite;
         private Sprite[] frames;
         private AudioSource sound;
+        private bool cinematicPose, cinematicAnimator;
+        private Sprite cinematicOriginal;
+
+        public void SetCinematicParry(bool active)
+        {
+            if (active == cinematicPose || frames == null)
+                return;
+
+            cinematicPose = active;
+            if (active)
+            {
+                Cancel();
+                cinematicOriginal = artwork.sprite;
+                cinematicAnimator = animator && animator.enabled;
+                if (cinematicAnimator)
+                    animator.enabled = false;
+                artwork.sprite = frames[2];
+                OneLastTime.Systems.AudioManager.Play(parrySound, 0.85f);
+            }
+            else
+            {
+                artwork.sprite = cinematicOriginal;
+                if (cinematicAnimator)
+                    animator.enabled = true;
+            }
+        }
 
         private void Awake()
         {

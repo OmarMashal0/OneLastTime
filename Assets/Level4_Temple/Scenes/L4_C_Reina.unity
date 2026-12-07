@@ -8975,7 +8975,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 612557241}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 130.23, y: -4.62, z: 0}
+  m_LocalPosition: {x: 134.73, y: -4.62, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -17676,7 +17676,7 @@ MonoBehaviour:
   OnFightReset:
     m_PersistentCalls:
       m_Calls: []
-  reach: 2
+  reach: 2.5
   attackRange: 0.7
   stopDistance: 0.05
   damage: 10
@@ -17705,7 +17705,7 @@ MonoBehaviour:
   subtitles: {fileID: 2119000014}
   greeting: "Ry\u016Bnosuke, we finally meet."
   greetingDuration: 3
-  greetingVoice: {fileID: 0}
+  greetingVoice: {fileID: 8300000, guid: d2956fcb6ef726b408e48b7db70b8c03, type: 3}
 --- !u!1 &1174964215
 GameObject:
   m_ObjectHideFlags: 0
@@ -23820,6 +23820,9 @@ MonoBehaviour:
       m_Calls: []
   endThought: These enemies... can't really kill me, can they?
   endThoughtDelay: 1.5
+  entryVoices:
+  - {fileID: 8300000, guid: ad2f8b6f1f6f2634887508f1bd85d580, type: 3}
+  - {fileID: 8300000, guid: 0b6a45872ffca734fb4ee4df84e32c91, type: 3}
   entryThoughts:
   - What am I doing here?
   - Am I hallucinating? The war ended decades ago...
@@ -36060,6 +36063,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   thought: Only way is ahead.
+  voice: {fileID: 8300000, guid: 5cb4ad60b14f8c54e97c998466fefe12, type: 3}
   delay: 1
   duration: 2.5
 --- !u!1 &2122709644

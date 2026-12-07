@@ -8,12 +8,12 @@ public class ReinaDialoguePanel : MonoBehaviour
     [SerializeField] TMP_Text label;
     float hideAt;
 
-    public float Show(string line, float seconds = 0f, AudioClip voice = null)
+    public float Show(string line, float seconds = 0f, AudioClip voice = null, bool waitForAdvance = false)
     {
         if (voice)
-            seconds = voice.length;
-        hideAt = seconds > 0f ? Time.time + seconds : float.PositiveInfinity;
-        label.text = seconds > 0f ? line : line + "\n<size=65%>Enter to continue</size>";
+            seconds = Mathf.Max(seconds, voice.length);
+        hideAt = seconds > 0f && !waitForAdvance ? Time.time + seconds : float.PositiveInfinity;
+        label.text = seconds <= 0f || waitForAdvance ? line + "\n<size=65%>Enter to continue</size>" : line;
         panel.SetActive(true);
         if (voice)
             AudioManager.Play(voice);

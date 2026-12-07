@@ -10,6 +10,7 @@ namespace OneLastTime.Player
         public float holdDeadPoseDuration = 0.8f;
 
         public event System.Action RespawnRequested;
+        public event System.Action Respawned;
         private Vector3 initialSpawn;
         private Rigidbody2D rb;
         private Animator anim;
@@ -199,6 +200,7 @@ namespace OneLastTime.Player
 
         public void RestorePlayer()
         {
+            bool wasDead = isDead;
             isDead = false;
             combatHealth = MaxHealth;
 
@@ -217,6 +219,9 @@ namespace OneLastTime.Player
             {
                 playerMovement.canMove = true;
             }
+
+            if (wasDead)
+                Respawned?.Invoke();
         }
     }
 }

@@ -20,6 +20,23 @@ public class ParticleTrigger : MonoBehaviour
     float debrisDelay = .3f;
 
     bool played;
+    ParticleSystem chips;
+
+    public void ResetState()
+    {
+        if (!played)
+            return;
+
+        StopAllCoroutines();
+        if (Particle)
+            Particle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (debris)
+            debris.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (chips)
+            chips.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        GetComponent<Collider2D>().enabled = true;
+        played = false;
+    }
 
     void OnTriggerEnter2D(Collider2D other)
     {
@@ -61,7 +78,7 @@ public class ParticleTrigger : MonoBehaviour
     {
         GameObject host = new GameObject("Falling ceiling chips");
         host.transform.SetParent(Particle.transform, false);
-        ParticleSystem chips = host.AddComponent<ParticleSystem>();
+        chips = host.AddComponent<ParticleSystem>();
         chips.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         ParticleSystem.MainModule main = chips.main;
         main.loop = false;

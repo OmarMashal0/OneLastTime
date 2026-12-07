@@ -7151,10 +7151,10 @@ MonoBehaviour:
           m_CallState: 2
     - m_PersistentCalls:
         m_Calls:
-        - m_Target: {fileID: 1443759617}
-          m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
-          m_MethodName: SetActive
-          m_Mode: 6
+        - m_Target: {fileID: 734909655}
+          m_TargetAssemblyTypeName: ReinaCutsceneDialogue, Assembly-CSharp
+          m_MethodName: RevealName
+          m_Mode: 1
           m_Arguments:
             m_ObjectArgument: {fileID: 0}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
@@ -7302,7 +7302,7 @@ MonoBehaviour:
           m_Arguments:
             m_ObjectArgument: {fileID: 0}
             m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-            m_IntArgument: 10
+            m_IntArgument: 15
             m_FloatArgument: 0
             m_StringArgument: 
             m_BoolArgument: 0
@@ -7340,6 +7340,24 @@ MonoBehaviour:
   - 'Reina: ...I will help you. Make no mistake, it is for my father.'
   - 'Ryu: Thank you, Reina.'
   - 'Reina: Very well. Let''s find them.'
+  voices:
+  - {fileID: 8300000, guid: b4349877e0dfa2447bcd2d0a833148c7, type: 3}
+  - {fileID: 8300000, guid: a2a4e20172773f642a42b3c5ee41d19a, type: 3}
+  - {fileID: 8300000, guid: f9ce25ca19ff494439da80a05ad2c744, type: 3}
+  - {fileID: 8300000, guid: 6f835f5a9c1225548ad7c03f79c6af06, type: 3}
+  - {fileID: 8300000, guid: 40dd82032ad023644ba1af7487252f50, type: 3}
+  - {fileID: 8300000, guid: 08c9760f75c4599428b9602cd0a74531, type: 3}
+  - {fileID: 8300000, guid: 3338acc7d2c5432469491afad8853d90, type: 3}
+  - {fileID: 8300000, guid: 03be6fc82acbc7c45a36e07e627286b9, type: 3}
+  - {fileID: 8300000, guid: 980c9ea2e0ab6ca4d89c02f4e1ecf8a7, type: 3}
+  - {fileID: 8300000, guid: 8081d2293624b97449aecfdb0bc26b2f, type: 3}
+  - {fileID: 8300000, guid: 15b07aca50a930344b10fbcc9b0ca8c7, type: 3}
+  - {fileID: 8300000, guid: 1c99bc6ca85b772439509e5e0c08ce10, type: 3}
+  - {fileID: 8300000, guid: e65e4b83436920940a05d13546b77a30, type: 3}
+  - {fileID: 8300000, guid: 43caf536459c24d45b41d706d181dd3d, type: 3}
+  - {fileID: 8300000, guid: 33b9fb7a71571a04daaab6a9743e7190, type: 3}
+  nameReveal: {fileID: 1443759617}
+  nameVoice: {fileID: 8300000, guid: cc99ef42ad57d464ca0998d719ab841d, type: 3}
   charactersPerSecond: 35
 --- !u!1 &738166508
 GameObject:

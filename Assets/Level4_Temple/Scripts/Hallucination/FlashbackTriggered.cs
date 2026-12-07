@@ -14,6 +14,8 @@ public class FlashbackTriggered : MonoBehaviour
     public UnityEvent OnFlashbackStarted, OnFlashbackEnded;
 
     [SerializeField] string endThought = "These enemies... can't really kill me, can they?";
+    [SerializeField] AudioClip endVoice;
+    [SerializeField] AudioClip[] entryVoices;
     [SerializeField]
     float endThoughtDelay = 1.1f;
     [SerializeField] string[] entryThoughts =
@@ -87,8 +89,8 @@ public class FlashbackTriggered : MonoBehaviour
             thoughtPending = false;
             if (player.isActiveAndEnabled && dialogue && !dialogue.Showing)
             {
-                dialogue.Show(endThought);
-                thoughtAt = Time.time + 3f;
+                dialogue.Show(endThought, voice: endVoice);
+                thoughtAt = Time.time + (endVoice ? Mathf.Max(3f, endVoice.length) : 3f);
             }
             else
                 return;
@@ -178,8 +180,9 @@ public class FlashbackTriggered : MonoBehaviour
 
     void ShowEntryThought()
     {
-        dialogue.Show(entryThoughts[thoughtIndex], true);
-        advanceAfter = Time.time + 0.65f;
+        AudioClip voice = entryVoices != null && thoughtIndex < entryVoices.Length ? entryVoices[thoughtIndex] : null;
+        dialogue.Show(entryThoughts[thoughtIndex], true, voice);
+        advanceAfter = Time.time + (voice ? Mathf.Max(0.65f, voice.length) : 0.65f);
     }
 
     void ReleaseDialogue()
