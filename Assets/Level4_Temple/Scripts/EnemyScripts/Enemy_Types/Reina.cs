@@ -164,7 +164,7 @@ public class Reina : Enemy, ILevel4Damageable
 
         if (greetingStarted)
         {
-            if (Time.time >= drawAt)
+            if (Time.time >= drawAt || (subtitles && !subtitles.Showing))
             {
                 drawing = true;
                 PlayPose("unsheath_reina");
