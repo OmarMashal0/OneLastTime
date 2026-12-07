@@ -49,6 +49,7 @@ namespace OneLastTime.Systems
         private float musicLevel, ambienceLevel;
         private AudioSource dialogueSource, activeDialogue;
         private float dialogueDuck;
+        private float nextDuelSwing, nextDuelImpact;
 
         private void Update()
         {
@@ -193,6 +194,7 @@ namespace OneLastTime.Systems
                 activeDialogue.Stop();
             activeDialogue = null;
             dialogueDuck = 0f;
+            nextDuelSwing = nextDuelImpact = 0f;
             PlayMusicLayer(null);
             if (!scene.path.StartsWith("Assets/Level4_Temple/"))
             {
@@ -232,6 +234,12 @@ namespace OneLastTime.Systems
                 Instance.footstepLayerSource.Stop();
         }
 
+        public static void CancelScheduledCue(AudioClip clip)
+        {
+            if (Instance && Instance.timedCueSource && Instance.timedCueSource.clip == clip)
+                Instance.timedCueSource.Stop();
+        }
+
         public static void Play(AudioClip clip, float volume = 1f)
         {
             if (Instance && Instance.soundSource && clip)
@@ -254,6 +262,9 @@ namespace OneLastTime.Systems
             if (!source)
                 return;
 
+            if (Instance && Instance.activeDialogue && Instance.activeDialogue != source)
+                Instance.activeDialogue.Stop();
+            source.Stop();
             source.playOnAwake = false;
             source.spatialBlend = 0f;
             source.bypassReverbZones = true;
@@ -288,6 +299,10 @@ namespace OneLastTime.Systems
             foreach (var entry in Instance.soundEffects)
             {
                 if (entry.id != id || entry.clips == null || entry.clips.Length == 0) continue;
+                if ((id == Sfx.SwordSwing || id == Sfx.SwordHit) &&
+                    UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "L4_C_Reina" &&
+                    !Instance.TryPlayDuelSound(id))
+                    return;
                 var clip = entry.clips[Random.Range(0, entry.clips.Length)];
                 float basePitch = entry.pitch > 0f ? entry.pitch : 1f;
                 if (Instance.soundSource != null)
@@ -309,6 +324,22 @@ namespace OneLastTime.Systems
                 }
                 return;
             }
+        }
+
+        private bool TryPlayDuelSound(Sfx id)
+        {
+            float now = Time.unscaledTime;
+            if (id == Sfx.SwordSwing)
+            {
+                if (now < nextDuelSwing) return false;
+                nextDuelSwing = now + 0.08f;
+            }
+            else
+            {
+                if (now < nextDuelImpact) return false;
+                nextDuelImpact = now + 0.08f;
+            }
+            return true;
         }
     }
 }
