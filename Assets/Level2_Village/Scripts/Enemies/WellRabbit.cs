@@ -71,6 +71,7 @@ public sealed class WellRabbit : VillageEnemy
     public IEnumerator ChasePlayer(Collider2D target, float floor)
     {
         SpriteRenderer rabbit = GetComponent<SpriteRenderer>();
+        var player = target.GetComponentInParent<VillagePlayerController>();
         Vector2 rim = transform.position;
         float side = target.bounds.center.x < rim.x ? -1f : 1f;
         rabbit.flipX = side < 0f;
@@ -94,8 +95,18 @@ public sealed class WellRabbit : VillageEnemy
         const float windup = 0.32f;
         for (int shot = 0; shot < 6 && target != null; shot++)
         {
-            while (Time.time < nextThrow && target != null)
+            while (target != null)
             {
+                if (player != null && player.IsMovementLocked)
+                {
+                    rabbit.sprite = hopFrames[0];
+                    nextThrow = Mathf.Max(nextThrow + Time.deltaTime, Time.time + windup);
+                    yield return null;
+                    continue;
+                }
+
+                if (Time.time >= nextThrow) break;
+
                 float dx = target.bounds.center.x - x;
                 if (Mathf.Abs(dx) > 0.05f) side = Mathf.Sign(dx);
                 rabbit.flipX = side < 0f;

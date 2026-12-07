@@ -14,9 +14,14 @@ public sealed class NoteThief : MonoBehaviour
     [SerializeField] private Camera villageCamera;
     [SerializeField] private RectTransform topBar;
     [SerializeField] private RectTransform bottomBar;
+    [SerializeField] private Sprite stolenNoteSprite;
+    [SerializeField] private Vector2 scrollHandOffset = new Vector2(0.26f, -0.04f);
+    private SpriteRenderer displayedNote;
+    private bool taunting;
     private bool frozen;
+    private Quaternion thiefRestRotation;
     private float previousTimeScale;
-    public bool Escaped => !frozen && !escaping && ScrollHotbar.DecodedScrollCollected && !ScrollHotbar.HasDecodedScroll;
+    public bool Escaped => !frozen && !taunting && !escaping && ScrollHotbar.DecodedScrollCollected && !ScrollHotbar.HasDecodedScroll;
     private bool chasing;
     private bool escaping;
     private float runTime;
@@ -33,6 +38,13 @@ public sealed class NoteThief : MonoBehaviour
 
     private void Update()
     {
+        if (taunting)
+        {
+            if (!dialogue.CanSpeak) return;
+            taunting = false;
+            escaping = true;
+        }
+
         if (!chasing && !escaping) return;
 
         Vector3 position = thief.transform.position;
@@ -52,6 +64,7 @@ public sealed class NoteThief : MonoBehaviour
         {
             escaping = false;
             thief.enabled = false;
+            if (displayedNote != null) displayedNote.enabled = false;
         }
         else if (chasing && thief.bounds.max.x >= player.bounds.min.x && thief.bounds.min.x <= player.bounds.max.x && thief.bounds.max.y >= player.bounds.min.y && thief.bounds.min.y <= player.bounds.max.y
             && dialogue.CanSpeak && ScrollHotbar.TryStealDecodedScroll())
@@ -64,20 +77,64 @@ public sealed class NoteThief : MonoBehaviour
     private IEnumerator Impact()
     {
         frozen = true;
+        thiefRestRotation = thief.transform.localRotation;
         dialogue.CinematicLock = true;
         previousTimeScale = Time.timeScale;
         Time.timeScale = 0f;
+        Vector3 noteStart = player.bounds.center + Vector3.up * 0.45f;
+        if (stolenNoteSprite != null)
+        {
+            var visual = new GameObject("Stolen note");
+            visual.transform.SetParent(thief.transform, true);
+            visual.transform.localScale = Vector3.one * (0.43f / stolenNoteSprite.bounds.size.y /
+                Mathf.Abs(thief.transform.lossyScale.y));
+            displayedNote = visual.AddComponent<SpriteRenderer>();
+            displayedNote.sprite = stolenNoteSprite;
+            displayedNote.sortingLayerID = thief.sortingLayerID;
+            displayedNote.sortingOrder = thief.sortingOrder + 1;
+        }
+
         float elapsed = 0f;
         while (elapsed < 0.76f)
         {
             elapsed += Time.unscaledDeltaTime;
             float amount = Mathf.Min(elapsed / 0.18f, (0.76f - elapsed) / 0.22f);
             SetBars(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(amount)));
+            float grab = Mathf.SmoothStep(0f, 1f, elapsed / 0.45f);
+            float lean = Mathf.Sin(grab * Mathf.PI) * (thief.flipX ? 12f : -12f);
+            thief.transform.localRotation = thiefRestRotation * Quaternion.Euler(0f, 0f, lean);
+            if (displayedNote != null)
+            {
+                Vector3 position = Vector3.Lerp(noteStart, ThiefHandPosition(), grab);
+                position.y += Mathf.Sin(grab * Mathf.PI) * 0.55f;
+                displayedNote.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, 0f, 375f * grab));
+            }
             yield return null;
         }
         ReleaseFreeze();
-        escaping = true;
-        dialogue.SpeakAsSamurai("Noooo, my noote!");
+        UpdateHeldNote();
+        taunting = true;
+        dialogue.BeginTheftDialogue("I will steal this thaaaaaaank youuu ha ha ha", "Noooo, my noote!");
+    }
+
+    private Vector3 ThiefHandPosition()
+    {
+        Bounds bounds = thief.bounds;
+        float direction = thief.flipX ? -1f : 1f;
+        return bounds.center + new Vector3(bounds.size.x * scrollHandOffset.x * direction,
+            bounds.size.y * scrollHandOffset.y, -0.01f);
+    }
+
+    private void LateUpdate()
+    {
+        if (taunting || escaping) UpdateHeldNote();
+    }
+
+    private void UpdateHeldNote()
+    {
+        if (displayedNote == null) return;
+        displayedNote.transform.SetPositionAndRotation(ThiefHandPosition(),
+            Quaternion.Euler(0f, 0f, thief.flipX ? 28f : -28f));
     }
 
     private void SetBars(float amount)
@@ -91,6 +148,7 @@ public sealed class NoteThief : MonoBehaviour
     {
         if (!frozen) return;
         Time.timeScale = previousTimeScale;
+        thief.transform.localRotation = thiefRestRotation;
         frozen = false;
         dialogue.CinematicLock = false;
         SetBars(0f);

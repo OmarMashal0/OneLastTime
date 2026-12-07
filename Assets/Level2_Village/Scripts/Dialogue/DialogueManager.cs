@@ -1,6 +1,5 @@
 using System.Collections;
 using TMPro;
-using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,25 +13,36 @@ public class DialogueManager : MonoBehaviour
     [SerializeField] private AudioSource talkingEffect;
     [SerializeField] private RawImage interactPrompt;
     [SerializeField] private GameObject continueHint;
-    [SerializeField, Min(1f)] private float wordsPerSecond = 5f;
+    [SerializeField, Min(0.001f)] private float typingDelay = 0.02f;
     private bool playerNearby;
     private NPCDialogue speaker;
     private bool villagerFirst;
     private bool samuraiMonologue;
     private string samuraiLineBeforeMonologue;
+    private string villagerLineBeforeTheft;
+    private bool thiefSpeaking;
+    private Sprite villagerPortrait;
+    [SerializeField] private Sprite thiefDialoguePanel;
     [SerializeField] private Cam_Follow villageCamera;
     public bool CinematicLock { get; set; }
     public bool CanSpeak => isActiveAndEnabled && activeLabel == null && !CinematicLock;
 
-    public void SpeakAsSamurai(string line)
+    public void BeginTheftDialogue(string taunt, string response)
     {
         samuraiMonologue = true;
         interactPrompt.gameObject.SetActive(false);
         movement = player.GetComponent<VillagePlayerController>();
         movement.SetMovementLocked(true);
         samuraiLineBeforeMonologue = samuraiLine.text;
-        samuraiLine.text = line;
-        ShowSpeaker(false);
+        samuraiLine.text = response;
+        villagerLineBeforeTheft = villagerLine.text;
+        villagerLine.text = taunt;
+        var panel = villagerPanel.GetComponent<Image>();
+        villagerPortrait = panel.sprite;
+        villagerPanel.GetComponent<DialoguePanelAnimation>().enabled = false;
+        panel.sprite = thiefDialoguePanel;
+        thiefSpeaking = true;
+        ShowSpeaker(true);
     }
     private VillagePlayerController movement;
     private TMP_Text activeLabel;
@@ -109,6 +119,12 @@ public class DialogueManager : MonoBehaviour
 
         if (samuraiMonologue)
         {
+            if (thiefSpeaking)
+            {
+                RestoreThiefPanel();
+                ShowSpeaker(false);
+                return;
+            }
             CloseDialogue();
             return;
         }
@@ -157,11 +173,13 @@ public class DialogueManager : MonoBehaviour
 
     private IEnumerator TypeLine()
     {
-        var wordDelay = new WaitForSecondsRealtime(1f / Mathf.Max(1f, wordsPerSecond));
-        foreach (Match word in Regex.Matches(fullLine, @"\S+"))
+        activeLabel.ForceMeshUpdate();
+        int length = activeLabel.textInfo.characterCount;
+        var delay = new WaitForSecondsRealtime(typingDelay);
+        for (int visible = 1; visible <= length; visible++)
         {
-            yield return wordDelay;
-            activeLabel.maxVisibleCharacters = word.Index + word.Length;
+            yield return delay;
+            activeLabel.maxVisibleCharacters = visible;
         }
 
         activeLabel.maxVisibleCharacters = int.MaxValue;
@@ -177,10 +195,22 @@ public class DialogueManager : MonoBehaviour
         talkingEffect.Stop();
     }
 
+    private void RestoreThiefPanel()
+    {
+        if (!thiefSpeaking) return;
+        villagerPanel.SetActive(false);
+        villagerLine.text = villagerLineBeforeTheft;
+        var panel = villagerPanel.GetComponent<Image>();
+        panel.sprite = villagerPortrait;
+        villagerPanel.GetComponent<DialoguePanelAnimation>().enabled = true;
+        thiefSpeaking = false;
+    }
+
     private void CloseDialogue()
     {
         if (typing != null)
             FinishTyping();
+        RestoreThiefPanel();
         samuraiPanel.SetActive(false);
         villagerPanel.SetActive(false);
         continueHint.SetActive(false);
