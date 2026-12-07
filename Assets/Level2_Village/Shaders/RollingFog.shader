@@ -1,58 +1,98 @@
-Shader "Unlit/NewUnlitShader"
+Shader "OneLastTime/Level2/Rolling Fog"
 {
     Properties
     {
-        _MainTex ("Texture", 2D) = "white" {}
+        [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
+        _FogColor ("Fog Color", Color) = (0, 0, 0, 0.46)
+        _FogSpeed ("Fog Speed", Vector) = (0.4, 0, 0, 0)
+        _FogSize ("Fog Size", Float) = 16
     }
+
     SubShader
     {
-        Tags { "RenderType"="Opaque" }
-        LOD 100
+        Tags
+        {
+            "RenderPipeline" = "UniversalPipeline"
+            "Queue" = "Transparent"
+            "RenderType" = "Transparent"
+            "CanUseSpriteAtlas" = "True"
+        }
 
         Pass
         {
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            // make fog work
-            #pragma multi_compile_fog
+            Name "RollingFog2D"
+            Tags { "LightMode" = "Universal2D" }
 
-            #include "UnityCG.cginc"
+            Cull Off
+            ZWrite Off
+            Blend SrcAlpha OneMinusSrcAlpha
 
-            struct appdata
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            TEXTURE2D(_MainTex);
+            SAMPLER(sampler_MainTex);
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _FogColor;
+                float4 _FogSpeed;
+                float _FogSize;
+            CBUFFER_END
+
+            struct Attributes
             {
-                float4 vertex : POSITION;
+                float3 positionOS : POSITION;
                 float2 uv : TEXCOORD0;
+                half4 color : COLOR;
             };
 
-            struct v2f
+            struct Varyings
             {
+                float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
-                UNITY_FOG_COORDS(1)
-                float4 vertex : SV_POSITION;
+                half4 color : COLOR;
             };
 
-            sampler2D _MainTex;
-            float4 _MainTex_ST;
-
-            v2f vert (appdata v)
+            Varyings Vert(Attributes input)
             {
-                v2f o;
-                o.vertex = UnityObjectToClipPos(v.vertex);
-                o.uv = TRANSFORM_TEX(v.uv, _MainTex);
-                UNITY_TRANSFER_FOG(o,o.vertex);
-                return o;
+                Varyings output;
+                output.positionCS = TransformObjectToHClip(input.positionOS);
+                output.uv = input.uv;
+                output.color = input.color;
+                return output;
             }
 
-            fixed4 frag (v2f i) : SV_Target
+            float GridValue(float2 cell)
             {
-                // sample the texture
-                fixed4 col = tex2D(_MainTex, i.uv);
-                // apply fog
-                UNITY_APPLY_FOG(i.fogCoord, col);
-                return col;
+                return frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
             }
-            ENDCG
+
+            float ValueNoise(float2 position)
+            {
+                float2 cell = floor(position);
+                float2 weight = frac(position);
+                weight = weight * weight * (3.0 - 2.0 * weight);
+
+                float bottom = lerp(GridValue(cell), GridValue(cell + float2(1, 0)), weight.x);
+                float top = lerp(GridValue(cell + float2(0, 1)), GridValue(cell + float2(1, 1)), weight.x);
+                return lerp(bottom, top, weight.y);
+            }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                float2 fogUV = (input.uv + _Time.y * _FogSpeed.xy) * _FogSize;
+                float density = ValueNoise(fogUV) * 0.125
+                    + ValueNoise(fogUV * 0.5) * 0.25
+                    + ValueNoise(fogUV * 0.25) * 0.5;
+
+                half spriteAlpha = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).a;
+                half4 fog = _FogColor * density * input.color;
+                fog.a *= spriteAlpha;
+                return fog;
+            }
+            ENDHLSL
         }
     }
 }

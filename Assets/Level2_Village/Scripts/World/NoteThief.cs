@@ -7,7 +7,7 @@ public sealed class NoteThief : MonoBehaviour
     [SerializeField] private Transform spawnPoint;
     [SerializeField] private SpriteRenderer thief;
     [SerializeField] private Sprite[] runFrames;
-    [SerializeField] private BoxCollider2D player;
+    [SerializeField] private Collider2D player;
     [SerializeField] private Collider2D ground;
     [SerializeField] private DialogueManager dialogue;
     [SerializeField, Min(0.1f)] private float runSpeed = 10f;

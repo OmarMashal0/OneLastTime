@@ -345,7 +345,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5869566836503523498}
-  - component: {fileID: 3762428734317489286}
   m_Layer: 0
   m_Name: Leaf Frog
   m_TagString: Untagged
@@ -372,31 +371,3 @@ Transform:
   m_Father: {fileID: 0}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &3762428734317489286
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4737454146083887757}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 18ca55e932b309343b43f74ccc8dbd6c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  extraReach: 1
-  body: {fileID: 2702184654839031895}
-  idle: {fileID: -7456299181232967900, guid: ead224d36c4ed914d9bb0bbca3634888, type: 3}
-  blink: {fileID: -4632209316875090590, guid: ead224d36c4ed914d9bb0bbca3634888, type: 3}
-  puff: {fileID: 1860383242912521147, guid: ead224d36c4ed914d9bb0bbca3634888, type: 3}
-  crouch: {fileID: 3093235813315633913, guid: ead224d36c4ed914d9bb0bbca3634888, type: 3}
-  leftCover: {fileID: 1025610388738429238}
-  rightCover: {fileID: 4039918039938305801}
-  noticeDistance: 2.3
-  crouchSeconds: 0.22
-  hopSeconds: 0.42
-  hopHeight: 0.24
-  blinkEvery: {x: 2.5, y: 6}
-  blinkSeconds: 0.14
-  puffEvery: {x: 7, y: 13}
-  puffSeconds: 0.75

@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 public sealed class MamaRabbit : VillageEnemy
 {
-    private const int BossHealth = 15;
+    private const int BossHealth = 150;
     [SerializeField] private PlayerStats playerStats;
     private static readonly Color HitTint = new Color32(211, 92, 108, 255);
     private static readonly Color WindupTint = new Color32(143, 100, 126, 255);
@@ -26,7 +26,7 @@ public sealed class MamaRabbit : VillageEnemy
 
     private SpriteRenderer rabbit;
     private BoxCollider2D rabbitCollider;
-    private BoxCollider2D playerCollider;
+    private Collider2D playerCollider;
     private Sprite idleSprite;
     private Color idleColor;
     private Vector3 swipePosition;
@@ -41,7 +41,7 @@ public sealed class MamaRabbit : VillageEnemy
     {
         rabbit = GetComponent<SpriteRenderer>();
         rabbitCollider = GetComponent<BoxCollider2D>();
-        playerCollider = player.GetComponent<BoxCollider2D>();
+        playerCollider = player.GetComponent<Collider2D>();
         idleSprite = rabbit.sprite;
         idleColor = rabbit.color;
         swipePosition = swipeHitbox.transform.localPosition;
@@ -77,7 +77,7 @@ public sealed class MamaRabbit : VillageEnemy
             while (Time.time - swipeStart < 0.22f && !finished)
             {
                 if (Time.time - swipeStart >= 0.13f) rabbit.sprite = rabbitFrames[5];
-                if (!connected && swipeHitbox.bounds.Intersects(playerCollider.bounds))
+                if (!connected && swipeHitbox.Distance(playerCollider).isOverlapped)
                 {
                     connected = true;
                     HitPlayer();
@@ -126,10 +126,13 @@ public sealed class MamaRabbit : VillageEnemy
         }
     }
 
-    public override void TakeHit()
+    public override void TakeHit() => TakeDamage(1);
+
+    public override void TakeDamage(int amount)
     {
+        if (amount <= 0) return;
         if (finished) return;
-        bossHits++;
+        bossHits = Mathf.Min(BossHealth, bossHits + amount);
         bossFill.fillAmount = (BossHealth - bossHits) / (float)BossHealth;
         flashUntil = Time.time + 0.14f;
         if (bossHits < BossHealth) return;
@@ -152,7 +155,9 @@ public sealed class MamaRabbit : VillageEnemy
 
     private void HitPlayer()
     {
-        if (!playerStats.TakeDamage()) return;
+        var health = player.GetComponent<OneLastTime.Player.PlayerHealth>();
+        health.TakeCombatHit(25, transform.position, this);
+        if (!health.IsDead) return;
         player.GetComponent<Rigidbody2D>().velocity = Vector2.zero;
         player.enabled = false;
         Finish("YOU FELL IN THE CISTERN");

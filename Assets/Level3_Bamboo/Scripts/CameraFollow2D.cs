@@ -53,6 +53,7 @@ namespace Level3Bamboo
         // Camera shake: Shake(seconds) adds a small random offset for a short time.
         [Header("Camera Shake")]
         public float shakeStrength = 0.12f;   // how far the camera jumps, in world units
+        private float shakeDuration, impactShakeStrength;
         private float shakeTimer;             // seconds of shaking left
         private Vector3 followPosition;       // where the camera would be without shaking
 
@@ -115,7 +116,33 @@ namespace Level3Bamboo
                 HandleZoomInput();
         }
 
+        // Background/foreground layers moved by a fraction of the camera's movement, after it has followed Ryu.
+        // Positive parallax lags behind (far away); negative moves against the camera (close foreground).
+        [System.Serializable]
+        public class ParallaxLayer
+        {
+            public Transform layer;
+            [Range(-0.6f, 0.4f)] public float parallax = 0.1f;
+            [Tooltip("Foreground pieces: measure from the layer's own x, so it sits at its placed spot when the camera is centred on it.")]
+            public bool measureFromOwnPosition;
+            [System.NonSerialized] public Vector3 start;
+            [System.NonSerialized] public float from = float.NaN;
+        }
+        public ParallaxLayer[] parallaxLayers = new ParallaxLayer[0];
+
         private void LateUpdate()
+        {
+            foreach (var p in parallaxLayers)   // remember where everything started, before the first follow
+                if (float.IsNaN(p.from)) { p.start = p.layer.localPosition; p.from = p.measureFromOwnPosition ? p.layer.position.x : transform.position.x; }
+            Follow();
+            float x = transform.position.x;
+            foreach (var p in parallaxLayers)
+            {
+                p.layer.localPosition = p.start + Vector3.right * ((x - p.from) * p.parallax);
+            }
+        }
+
+        private void Follow()
         {
             if (Time.timeScale <= 0f)
                 return;
@@ -226,19 +253,22 @@ namespace Level3Bamboo
         }
 
         // Call this to shake the camera, e.g. Shake(0.25f) for a quarter of a second.
-        public void Shake(float seconds)
+        public void Shake(float seconds) => Shake(seconds, shakeStrength);
+
+        public void Shake(float seconds, float strength)
         {
-            shakeTimer = seconds;
+            if (shakeTimer <= 0f) impactShakeStrength = 0f;
+            shakeTimer = Mathf.Max(shakeTimer, seconds);
+            shakeDuration = shakeTimer;
+            impactShakeStrength = Mathf.Max(impactShakeStrength, strength);
         }
 
-        // A small random offset while the timer runs, zero afterwards.
         private Vector3 ShakeOffset()
         {
-            if (shakeTimer <= 0f)
-                return Vector3.zero;
-
-            shakeTimer -= Time.deltaTime;
-            Vector2 random = Random.insideUnitCircle * shakeStrength;
+            if (shakeTimer <= 0f) return Vector3.zero;
+            if (Time.timeScale > 0f) shakeTimer -= Time.unscaledDeltaTime;
+            Vector2 random = Random.insideUnitCircle * impactShakeStrength *
+                Mathf.Clamp01(shakeTimer / Mathf.Max(0.001f, shakeDuration));
             return new Vector3(random.x, random.y, 0f);
         }
 

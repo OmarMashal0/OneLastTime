@@ -87,7 +87,8 @@ public class DialogueManager : MonoBehaviour
             interactPrompt.uvRect = new Rect(frame % 8 / 8f, (5 - frame / 8) / 6f, 1f / 8f, 1f / 6f);
         }
 
-        if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.F))
+        if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.F) ||
+            (activeLabel != null && Input.GetKeyDown(KeyCode.Space)))
             Interact();
     }
 

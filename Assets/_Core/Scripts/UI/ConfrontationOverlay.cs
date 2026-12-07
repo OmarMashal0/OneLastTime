@@ -138,8 +138,8 @@ namespace OneLastTime.UI
                 && !screenFading && (health == null || !health.IsDead);
             bool inScene = cinematicLock || advanceOwner != null
                 || (subtitleCanvasGroup != null && subtitleCanvasGroup.alpha > 0.01f);
-            letterboxAmount = Mathf.MoveTowards(letterboxAmount, inScene ? 1f : 0f, Time.unscaledDeltaTime * 4.8f);
-            dramaticAmount = Mathf.MoveTowards(dramaticAmount, DramaticLetterbox ? 1f : 0f, Time.unscaledDeltaTime * (DramaticLetterbox ? 0.4f : 3.5f));
+            letterboxAmount = Mathf.MoveTowards(letterboxAmount, inScene ? 1f : 0f, OneLastTime.UI.GameMenu.GameplayDeltaTime * 4.8f);
+            dramaticAmount = Mathf.MoveTowards(dramaticAmount, DramaticLetterbox ? 1f : 0f, OneLastTime.UI.GameMenu.GameplayDeltaTime * (DramaticLetterbox ? 0.4f : 3.5f));
             float height = Mathf.SmoothStep(0f, 0.112f, letterboxAmount) + Mathf.SmoothStep(0f, 0.11f, dramaticAmount);
             topRail.anchorMin = new Vector2(0f, 1f - height);
             bottomRail.anchorMax = new Vector2(1f, height);
@@ -147,7 +147,7 @@ namespace OneLastTime.UI
             if (playingRyuPortrait && ryuDialogueFrames != null && ryuDialogueFrames.Length > 0)
             {
                 bool dialogueVisible = subtitleCanvasGroup.alpha > 0.01f;
-                portraitElapsed = dialogueVisible ? portraitElapsed + Time.unscaledDeltaTime : 0f;
+                portraitElapsed = dialogueVisible ? portraitElapsed + OneLastTime.UI.GameMenu.GameplayDeltaTime : 0f;
                 int frame = (int)(portraitElapsed * PortraitFramesPerSecond) % ryuDialogueFrames.Length;
                 Sprite sprite = ryuDialogueFrames[frame];
                 if (sprite != null && illustratedArtwork.sprite != sprite) illustratedArtwork.sprite = sprite;
@@ -175,6 +175,7 @@ namespace OneLastTime.UI
             var titleFont = HasUsableAtlas(speakerFont) ? speakerFont
                 : subtitleText != null && HasUsableAtlas(subtitleText.font) ? subtitleText.font : fallbackFont;
             var bodyFont = HasUsableAtlas(dialogueFont) ? dialogueFont : fallbackFont;
+            if (MenuKit.UsesPressStart) { titleFont = MenuKit.CombatFont; bodyFont = MenuKit.CombatFont; }
             illustratedTitleFont = titleFont;
             illustratedBodyFont = bodyFont;
             var ink = new Color32(49, 33, 31, 255);
@@ -244,8 +245,8 @@ namespace OneLastTime.UI
         private static void StyleLine(TextMeshProUGUI line)
         {
             line.enableAutoSizing = true;
-            line.fontSizeMin = 22f;
-            line.fontSizeMax = 33f;
+            line.fontSizeMin = MenuKit.UsesPressStart ? 14f : 22f;
+            line.fontSizeMax = MenuKit.UsesPressStart ? 22f : 33f;
             line.alignment = TextAlignmentOptions.Left;
             line.useMaxVisibleDescender = false;
         }
@@ -277,7 +278,8 @@ namespace OneLastTime.UI
         {
             var text = CreateRect(label, parent, low, high, insetLow, insetHigh).gameObject.AddComponent<TextMeshProUGUI>();
             text.font = font;
-            text.fontSize = size;
+            text.fontSize = MenuKit.UsesPressStart ? size * 0.65f : size;
+            if (MenuKit.UsesPressStart) { text.enableAutoSizing = true; text.fontSizeMin = Mathf.Min(10, size * 0.65f); text.fontSizeMax = size * 0.65f; }
             text.color = tint;
             text.alignment = TextAlignmentOptions.MidlineLeft;
             text.raycastTarget = false;
@@ -382,7 +384,7 @@ namespace OneLastTime.UI
                         ShowWords(words, shown);
                     }
 
-                    if (Time.frameCount != firstFrame && ReferenceEquals(advanceOwner, this) &&
+                    if (!GameMenu.IsPaused && Time.frameCount != firstFrame && ReferenceEquals(advanceOwner, this) &&
                         (Input.GetKeyDown(KeyCode.Space) || advanceClicked))
                     {
                         if (Input.GetKeyDown(KeyCode.Space)) lastSpaceFrame = Time.frameCount;
@@ -429,10 +431,10 @@ namespace OneLastTime.UI
             try
             {
                 float elapsed = 0f;
-                while (elapsed < duration || (overlay != null && overlay.voiceSource != null && overlay.voiceSource.isPlaying))
+                while (GameMenu.IsPaused || elapsed < duration || (overlay != null && overlay.voiceSource != null && overlay.voiceSource.isPlaying))
                 {
                     bool ownsPrompt = overlay == null || ReferenceEquals(overlay.advanceOwner, token);
-                    if (Time.frameCount != firstFrame && ownsPrompt)
+                    if (!GameMenu.IsPaused && Time.frameCount != firstFrame && ownsPrompt)
                     {
                         bool space = Input.GetKeyDown(KeyCode.Space);
                         bool alternatePressed = alternate != KeyCode.None && Input.GetKeyDown(alternate);
@@ -566,9 +568,9 @@ namespace OneLastTime.UI
             while (parryPrompt.activeSelf)
             {
                 SetParryKeyPressed(true);
-                yield return new WaitForSecondsRealtime(0.12f);
+                yield return OneLastTime.UI.GameMenu.WaitGameplayRealtime(0.12f);
                 SetParryKeyPressed(false);
-                yield return new WaitForSecondsRealtime(0.18f);
+                yield return OneLastTime.UI.GameMenu.WaitGameplayRealtime(0.18f);
             }
         }
 
@@ -592,7 +594,7 @@ namespace OneLastTime.UI
             parryPrompt.transform.localScale = Vector3.one;
             ((RectTransform)parryPrompt.transform).anchoredPosition = Vector2.zero;
             parryFlash.gameObject.SetActive(true);
-            for (float elapsed = 0f; elapsed < 0.35f; elapsed += Time.unscaledDeltaTime)
+            for (float elapsed = 0f; elapsed < 0.35f; elapsed += OneLastTime.UI.GameMenu.GameplayDeltaTime)
             {
                 float progress = elapsed / 0.35f;
                 parryTop.anchoredPosition = new Vector2(18f, 100f) * progress;
@@ -690,9 +692,25 @@ namespace OneLastTime.UI
             if (clip == null) return;
             if (voiceSource == null)
             {
-                voiceSource = gameObject.AddComponent<AudioSource>();
+                // Ryu's thoughts play on their own child object so the "inside his head" filters
+                // (a soft, close echo and a slight muffle) touch only the voice, not the UI sounds.
+                var thought = new GameObject("Thought Voice");
+                thought.transform.SetParent(transform, false);
+                voiceSource = thought.AddComponent<AudioSource>();
                 voiceSource.playOnAwake = false;
                 voiceSource.spatialBlend = 0f;
+                var muffle = thought.AddComponent<AudioLowPassFilter>();
+                muffle.cutoffFrequency = 5200f;
+                var echo = thought.AddComponent<AudioReverbFilter>();
+                echo.reverbPreset = AudioReverbPreset.User;
+                echo.dryLevel = 0f;
+                echo.room = -1400f;
+                echo.roomHF = -1800f;
+                echo.decayTime = 1.1f;
+                echo.reflectionsLevel = -600f;
+                echo.reverbLevel = -500f;
+                echo.diffusion = 100f;
+                echo.density = 100f;
             }
             voiceSource.Stop();
             voiceSource.clip = clip;
@@ -737,11 +755,11 @@ namespace OneLastTime.UI
                     illustratedName.text = name;
                     bool usePixelFont = isRyu && HasUsableAtlas(pressStartFont);
                     illustratedName.font = usePixelFont ? pressStartFont : illustratedTitleFont;
-                    illustratedName.fontSize = usePixelFont ? 24f : 31f;
+                    illustratedName.fontSize = MenuKit.UsesPressStart ? 20f : 30f;
                     illustratedName.characterSpacing = usePixelFont ? 0f : 5f;
                     illustratedLine.font = usePixelFont ? pressStartFont : illustratedBodyFont;
-                    illustratedLine.fontSizeMin = usePixelFont ? 16f : 22f;
-                    illustratedLine.fontSizeMax = usePixelFont ? 24f : 33f;
+                    illustratedLine.fontSizeMin = MenuKit.UsesPressStart ? 13f : 20f;
+                    illustratedLine.fontSizeMax = MenuKit.UsesPressStart ? 20f : 30f;
                 }
             }
             if (plainCard != null)
@@ -777,7 +795,7 @@ namespace OneLastTime.UI
             while (subtitleText != null && revealCount < lineCharacters)
             {
                 yield return null;
-                revealCount += Time.unscaledDeltaTime * revealRate;
+                revealCount += OneLastTime.UI.GameMenu.GameplayDeltaTime * revealRate;
                 subtitleText.maxVisibleCharacters = Mathf.Min(lineCharacters, (int)revealCount);
             }
             dialogueRoutine = null;

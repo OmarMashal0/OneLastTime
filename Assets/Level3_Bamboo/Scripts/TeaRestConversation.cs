@@ -61,7 +61,6 @@ namespace Level3Bamboo
         [Tooltip("These draw above the dark tint during the conversation (travellers, lanterns, glows).")]
         public SpriteRenderer[] keepBright;
         public int brightOrderBoost = 60;
-        public TeaLanternGlow[] lanterns;
 
         [Header("Audio")]
         public AudioSource music;
@@ -85,6 +84,31 @@ namespace Level3Bamboo
 
         // True while the conversation has the camera (the level title waits for it).
         public bool Running => running;
+
+        [Header("Skip button (shown only while the talk runs; Space does the same)")]
+        public GameObject skipButton;
+        public AudioSource skipClickSource;
+        public AudioClip skipClickSound;
+
+        // Space = Skip. LateUpdate: the player script already read this frame's keys while Ryu was locked,
+        // so the same Space press cannot also make him jump.
+        void LateUpdate()
+        {
+            if (skipButton != null && skipButton.activeSelf != running)
+                skipButton.SetActive(running);
+            if (running && Time.timeScale > 0f && Input.GetKeyDown(KeyCode.Space))
+                SkipClicked();
+        }
+
+        // The Skip button's On Click.
+        public void SkipClicked()
+        {
+            if (skipClickSource != null && skipClickSound != null)
+                skipClickSource.PlayOneShot(skipClickSound, 0.5f);
+            Skip();
+            if (UnityEngine.EventSystems.EventSystem.current != null)
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+        }
         private Vector3 savedCameraPosition;
         private float savedCameraSize;
         private float savedMusicVolume;
@@ -160,8 +184,6 @@ namespace Level3Bamboo
                 savedOrders[i] = keepBright[i].sortingOrder;
                 keepBright[i].sortingOrder += brightOrderBoost;
             }
-            foreach (TeaLanternGlow lantern in lanterns)
-                lantern.conversationGlow = true;
             drone.volume = 0f;
             drone.Play();
 
@@ -277,9 +299,6 @@ namespace Level3Bamboo
                 if (music != null)
                     music.volume = savedMusicVolume;
             }
-            foreach (TeaLanternGlow lantern in lanterns)
-                if (lantern != null)
-                    lantern.conversationGlow = false;
             if (cinematicLook != null) cinematicLook.alpha = 0f;
             if (drone != null) drone.Stop();
             if (dialogueSound != null) dialogueSound.Stop();   // death, scene exit or interruption

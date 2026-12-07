@@ -14,28 +14,21 @@ public sealed class VillageHUD : MonoBehaviour
     private float targetHealth;
     private float elapsed;
 
-    private void OnEnable()
+    private void Start()
     {
-        displayedHealth = Mathf.Clamp01(player.Fraction);
+        displayedHealth = targetHealth = Mathf.Clamp01(player.Fraction);
         healthDrain.sprite = damageStages[0];
-        SetHealth(player.Fraction);
-        AnimateHealth();
-        player.HealthChanged += SetHealth;
     }
 
-    private void OnDisable() => player.HealthChanged -= SetHealth;
-
-    private void SetHealth(float health)
+    private void AnimateHealth(float health)
     {
-        drainStart = displayedHealth;
-        targetHealth = Mathf.Clamp01(health);
-        elapsed = 0f;
-        blade.sprite = damageStages[Mathf.RoundToInt((1f - targetHealth) * (damageStages.Length - 1))];
-    }
+        if (health != targetHealth)
+        {
+            drainStart = displayedHealth;
+            targetHealth = health;
+            elapsed = 0f;
+        }
 
-    private void AnimateHealth()
-    {
-        float health = targetHealth;
         if (health >= displayedHealth)
             displayedHealth = health;
         else
@@ -55,6 +48,7 @@ public sealed class VillageHUD : MonoBehaviour
     [SerializeField] private Image pearl;
     [SerializeField] private Image pedestal;
     [SerializeField, Range(0, 1)] private float sanity = 1f;
+    public float Sanity => sanity;
     [SerializeField] private bool bossRoom;
     private static bool heardWarning;
     public void SetSanity(float normalized) => sanity = Mathf.Clamp01(normalized);
@@ -65,7 +59,15 @@ public sealed class VillageHUD : MonoBehaviour
 
     private void Update()
     {
-        AnimateHealth();
+        if (blade != null && blade.gameObject.activeSelf && FindObjectOfType<OneLastTime.UI.PlayerHUD>() != null)
+        {
+            blade.gameObject.SetActive(false);
+            if (pearl != null) pearl.gameObject.SetActive(false);
+            if (pedestal != null) pedestal.transform.parent.gameObject.SetActive(false);
+        }
+        float health = Mathf.Clamp01(player.Fraction);
+        blade.sprite = damageStages[Mathf.RoundToInt((1f - health) * (damageStages.Length - 1))];
+        AnimateHealth(health);
         primary.sprite = primaryStages[(bossRoom ? WellBossEntrance.Defeated : heardWarning) ? 1 : 0];
         secondary.sprite = secondaryStages[ScrollHotbar.DecodedScrollCollected ? 1 : 0];
         pearl.sprite = brainFrames[(int)(Time.unscaledTime * 5f) % brainFrames.Length];

@@ -8,7 +8,7 @@ public sealed class WellRabbit : VillageEnemy
     [SerializeField] private RabbitCarrot carrotPrefab;
     [SerializeField, Min(0.5f)] private float throwInterval = 4.5f;
     [SerializeField] private AudioClip hitSound;
-    private int hitsRemaining = 2;
+    private int hitsRemaining = 20;
     private SpriteRenderer rabbitSprite;
     private Color restingColor;
     private Coroutine hitFlash;
@@ -28,10 +28,13 @@ public sealed class WellRabbit : VillageEnemy
         return position;
     }
 
-    public override void TakeHit()
+    public override void TakeHit() => TakeDamage(1);
+
+    public override void TakeDamage(int amount)
     {
+        if (amount <= 0) return;
         if (hitsRemaining == 0) return;
-        hitsRemaining--;
+        hitsRemaining = Mathf.Max(0, hitsRemaining - amount);
         if (hitSound != null) VillageAudioManager.Instance?.PlayEffect(hitSound);
 
         if (hitsRemaining == 0)

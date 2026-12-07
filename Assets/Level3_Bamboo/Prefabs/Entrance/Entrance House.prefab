@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 685884286925311956}
   - component: {fileID: 2524871694025818909}
-  - component: {fileID: 500649431438446372}
   m_Layer: 0
   m_Name: Curtain Left
   m_TagString: Untagged
@@ -85,33 +84,6 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
   m_SpriteSortPoint: 0
---- !u!114 &500649431438446372
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2944957817708493818}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8619827ddb175a24b9957c17421e715e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  target: {fileID: 2524871694025818909}
-  frames:
-  - {fileID: 7453814568476240658, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  - {fileID: 8366507741459344665, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  - {fileID: 6488969440959066343, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  fps: 3.2
-  pingPong: 1
-  phase: 0
-  restVariation: 0.35
-  flicker: 0
-  baseColor: {r: 1, g: 1, b: 1, a: 1}
-  flickerAmount: 0.06
-  glow: {fileID: 0}
-  glowAlpha: 0.22
-  glowFlicker: 0.25
 --- !u!1 &3352558873434447961
 GameObject:
   m_ObjectHideFlags: 0
@@ -206,7 +178,6 @@ GameObject:
   m_Component:
   - component: {fileID: 6746830779948003494}
   - component: {fileID: 3758234894518456898}
-  - component: {fileID: 3442592991135577227}
   m_Layer: 0
   m_Name: Curtain Middle
   m_TagString: Untagged
@@ -281,33 +252,6 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
   m_SpriteSortPoint: 0
---- !u!114 &3442592991135577227
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3400403230357755816}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8619827ddb175a24b9957c17421e715e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  target: {fileID: 3758234894518456898}
-  frames:
-  - {fileID: -1301225101172123344, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  - {fileID: 8032289408531695610, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  - {fileID: 7782212753952294433, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  fps: 2.8
-  pingPong: 1
-  phase: 0.47
-  restVariation: 0.35
-  flicker: 0
-  baseColor: {r: 1, g: 1, b: 1, a: 1}
-  flickerAmount: 0.06
-  glow: {fileID: 0}
-  glowAlpha: 0.22
-  glowFlicker: 0.25
 --- !u!1 &3999300139388803359
 GameObject:
   m_ObjectHideFlags: 0
@@ -440,7 +384,6 @@ GameObject:
   m_Component:
   - component: {fileID: 2045141695878302658}
   - component: {fileID: 880121517331680810}
-  - component: {fileID: 5594611830345362236}
   m_Layer: 0
   m_Name: Hanging Lantern
   m_TagString: Untagged
@@ -516,36 +459,6 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
   m_SpriteSortPoint: 0
---- !u!114 &5594611830345362236
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5752545817028012135}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8619827ddb175a24b9957c17421e715e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  target: {fileID: 880121517331680810}
-  frames:
-  - {fileID: 7724801303290056096, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  - {fileID: -5777699596830844959, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  - {fileID: -7322927859996528177, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  - {fileID: 8563032642242156154, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  - {fileID: 4447567348159083540, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  - {fileID: 3613442181043113650, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  fps: 5
-  pingPong: 0
-  phase: 0
-  restVariation: 0
-  flicker: 1
-  baseColor: {r: 1, g: 1, b: 1, a: 1}
-  flickerAmount: 0.05
-  glow: {fileID: 635754821980111085}
-  glowAlpha: 0.22
-  glowFlicker: 0.25
 --- !u!1 &6886701418589303619
 GameObject:
   m_ObjectHideFlags: 0
@@ -724,7 +637,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1777377504895384094}
   - component: {fileID: 6368624413520468723}
-  - component: {fileID: 3438995314842059815}
   m_Layer: 0
   m_Name: Curtain Right
   m_TagString: Untagged
@@ -799,30 +711,3 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
   m_SpriteSortPoint: 0
---- !u!114 &3438995314842059815
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9060080028160037183}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8619827ddb175a24b9957c17421e715e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  target: {fileID: 6368624413520468723}
-  frames:
-  - {fileID: -997601234126657512, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  - {fileID: 4618347874834992225, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  - {fileID: -4410298080748407115, guid: c521ceff792f97f498f66c84398e73e9, type: 3}
-  fps: 3.6
-  pingPong: 1
-  phase: 0.21
-  restVariation: 0.35
-  flicker: 0
-  baseColor: {r: 1, g: 1, b: 1, a: 1}
-  flickerAmount: 0.06
-  glow: {fileID: 0}
-  glowAlpha: 0.22
-  glowFlicker: 0.25

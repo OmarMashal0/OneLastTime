@@ -1,33 +1,17 @@
 using UnityEngine;
+using OneLastTime.Player;
 
+// Village HUD compatibility: health and upgrades belong to the shared player.
+[RequireComponent(typeof(PlayerHealth))]
 public sealed class PlayerStats : MonoBehaviour
 {
-    [SerializeField, Min(1)] private int maxHealth = 4;
-    [SerializeField] private int health;
-    private VillagePlayerController movement;
-
-    public float Fraction => (float)health / maxHealth;
-    public event System.Action<float> HealthChanged;
-
-    public void Restore()
-    {
-        health = maxHealth;
-        HealthChanged?.Invoke(Fraction);
-    }
-
-    private void Awake()
-    {
-        movement = GetComponent<VillagePlayerController>();
-        Restore();
-    }
-
+    private PlayerHealth health;
+    private PlayerHealth Health => health != null ? health : (health = GetComponent<PlayerHealth>());
+    public float Fraction => (float)Health.CurrentHealth / Health.MaxHealth;
+    public void Restore() => Health.RestorePlayer();
     public bool TakeDamage()
     {
-        if (movement != null && movement.IsMovementLocked) return false;
-
-        health = Mathf.Max(0, health - 1);
-        movement?.HitByCarrot();
-        HealthChanged?.Invoke(Fraction);
-        return health == 0;
+        Health.TakeCombatHit(25, transform.position, null);
+        return Health.IsDead;
     }
 }

@@ -20,6 +20,7 @@ namespace OneLastTime.Systems
         private PlayerHealth playerHealth;
 
         private Vector3 entryPosition;
+        public void SetEntryPosition(Vector3 position) => entryPosition = position;
 
         void Awake()
         {

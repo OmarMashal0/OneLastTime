@@ -94,7 +94,6 @@ GameObject:
   m_Component:
   - component: {fileID: 3379290858400145204}
   - component: {fileID: 5036914352886023453}
-  - component: {fileID: 5515202456049371699}
   m_Layer: 0
   m_Name: RootsAndBamboo
   m_TagString: Untagged
@@ -126,7 +125,7 @@ Animator:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5635572653071061450}
-  m_Enabled: 1
+  m_Enabled: 0
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 9100000, guid: 155eb59fb399e784885d72f9f86953df, type: 2}
   m_CullingMode: 1
@@ -138,22 +137,3 @@ Animator:
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorControllerStateOnDisable: 0
---- !u!114 &5515202456049371699
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5635572653071061450}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ed744b9ebbdb78f43bcb83e784402691, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  animator: {fileID: 5036914352886023453}
-  animationSpeed: 1
-  phase: 0
-  mistRenderer: {fileID: 0}
-  opacity: 1
-  driftDistance: 1.25
-  driftSeconds: 18

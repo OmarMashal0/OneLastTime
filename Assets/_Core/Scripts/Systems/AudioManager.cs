@@ -82,16 +82,16 @@ namespace OneLastTime.Systems
             musicFade = null;
         }
 
-        public void PlayMusic(AudioClip clip)
+        public void PlayMusic(AudioClip clip, float startSeconds = 0f)
         {
             if (clip == null || musicSource == null) return;
             if (musicSource.clip == clip && musicSource.isPlaying) return;
 
             if (musicFade != null) StopCoroutine(musicFade);
-            musicFade = StartCoroutine(CrossfadeMusic(clip));
+            musicFade = StartCoroutine(CrossfadeMusic(clip, startSeconds));
         }
 
-        private IEnumerator CrossfadeMusic(AudioClip clip)
+        private IEnumerator CrossfadeMusic(AudioClip clip, float startSeconds)
         {
             musicSource.loop = true;
             musicSource.ignoreListenerVolume = true;
@@ -108,6 +108,8 @@ namespace OneLastTime.Systems
 
             musicSource.clip = clip;
             musicSource.volume = 0f;
+            if (startSeconds > 0f && clip.samples > 0)
+                musicSource.timeSamples = Mathf.Clamp(Mathf.RoundToInt(startSeconds * clip.frequency), 0, clip.samples - 1);
             musicSource.Play();
             for (float t = 0f; t < musicFadeDuration; t += Time.unscaledDeltaTime)
             {

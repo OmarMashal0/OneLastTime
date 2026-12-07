@@ -16,6 +16,8 @@ namespace OneLastTime.Pet
         [SerializeField] private float walkSpeed = 6.5f;
         [SerializeField] private float sprintSpeed = 11.0f;
         [SerializeField] private float teleportDistance = 15.0f;
+        [SerializeField] private bool steadyFollow;
+        [SerializeField] private bool hopOnlyOverSteps;
 
         [Header("Jump / Obstacle Handling")]
         [SerializeField] private float jumpForce = 10.0f;
@@ -32,6 +34,10 @@ namespace OneLastTime.Pet
         private bool isHiding;
         private Vector3 initialScale;
         private PlayerMovement targetMovement;
+        private Rigidbody2D targetBody;
+        private float followFacing;
+        private ContactFilter2D walkingGround;
+        private readonly RaycastHit2D[] groundHits = new RaycastHit2D[8];
         private VillagePlayerController villagePlayer;
         private float TargetFacing => villagePlayer != null ? villagePlayer.Facing : Mathf.Sign(target.localScale.x);
         private Coroutine hidingRoutine;
@@ -49,7 +55,7 @@ namespace OneLastTime.Pet
             if (spriteRenderer != null)
             {
                 originalColor = spriteRenderer.color;
-                if (System.Array.Exists(SortingLayer.layers, layer => layer.name == "ground"))
+                if (!steadyFollow && System.Array.Exists(SortingLayer.layers, layer => layer.name == "ground"))
                     spriteRenderer.sortingLayerName = "ground";
                 if (spriteRenderer.sortingOrder < 10)
                 {
@@ -84,8 +90,15 @@ namespace OneLastTime.Pet
                 targetMovement = target.GetComponent<PlayerMovement>();
                 villagePlayer = target.GetComponent<VillagePlayerController>();
 
+                if (steadyFollow)
+                {
+                    targetBody = target.GetComponent<Rigidbody2D>();
+                    walkingGround.SetLayerMask(groundLayer);
+                    walkingGround.useTriggers = false;
+                    IgnorePlayerCollisions();
+                }
                 SnapToPlayer();
-                IgnorePlayerCollisions();
+                if (!steadyFollow) IgnorePlayerCollisions();
             }
 
             IgnoreGuardCollisions();
@@ -95,7 +108,14 @@ namespace OneLastTime.Pet
         {
             if (rb == null || target == null) return;
             float behind = TargetFacing >= 0f ? -followDistance : followDistance;
-            rb.position = (Vector2)target.position + new Vector2(behind, 0f);
+            Vector2 spot = (Vector2)target.position + new Vector2(behind, 0f);
+            if (steadyFollow)
+            {
+                followFacing = behind <= 0f ? 1f : -1f;
+                if (FindWalkingSurface(spot + Vector2.up * 0.65f, Vector2.down, 2.65f, out var floor))
+                    spot.y = floor.point.y - (col.bounds.min.y - transform.position.y) + 0.02f;
+            }
+            rb.position = spot;
             rb.velocity = Vector2.zero;
         }
 
@@ -144,6 +164,12 @@ namespace OneLastTime.Pet
 
             // determine target follow spot behind ryu
             float playerFacing = TargetFacing;
+            float playerSpeed = targetBody != null ? targetBody.velocity.x : 0f;
+            if (steadyFollow)
+            {
+                if (Mathf.Abs(playerSpeed) > 0.5f) followFacing = Mathf.Sign(playerSpeed);
+                playerFacing = followFacing;
+            }
             float behindDirection = (playerFacing > 0f) ? -1f : 1f;
             Vector2 targetPosition = (Vector2)target.position + new Vector2(behindDirection * followDistance, 0f);
 
@@ -151,8 +177,13 @@ namespace OneLastTime.Pet
             float distToPlayer = Vector2.Distance(rb.position, target.position);
 
             // teleport if too far away (e.g. door transitions or large drops)
-            if (distToPlayer > teleportDistance)
+            if (distToPlayer > teleportDistance && (!steadyFollow || targetMovement == null || targetMovement.IsGrounded))
             {
+                if (steadyFollow)
+                {
+                    SnapToPlayer();
+                    return;
+                }
                 rb.position = targetPosition;
                 rb.velocity = Vector2.zero;
                 return;
@@ -161,7 +192,9 @@ namespace OneLastTime.Pet
             float horizontalDelta = targetPosition.x - rb.position.x;
             float absX = Mathf.Abs(horizontalDelta);
 
-            if (absX > stopDistance)
+            bool stoppedNearby = steadyFollow && Mathf.Abs(playerSpeed) < 0.12f
+                && Mathf.Abs(target.position.x - rb.position.x) <= followDistance + 0.8f;
+            if (absX > stopDistance && !stoppedNearby)
             {
                 isMoving = true;
                 float moveDir = Mathf.Sign(horizontalDelta);
@@ -176,11 +209,14 @@ namespace OneLastTime.Pet
                     speed = targetMovement.sneakSpeed;
                 }
 
+                if (steadyFollow) speed = Mathf.Min(speed, (absX - stopDistance) / Time.fixedDeltaTime);
                 rb.velocity = new Vector2(moveDir * speed, rb.velocity.y);
 
                 // jump over low ledges or when player is on a higher platform
                 bool playerHigher = (target.position.y - rb.position.y > 1.0f) && (absX < 3.5f);
-                if (isGrounded && (playerHigher || IsObstacleAhead(moveDir)))
+                if (hopOnlyOverSteps) playerHigher = false;
+                else if (steadyFollow) playerHigher &= targetMovement != null && targetMovement.IsGrounded;
+                if (isGrounded && (!steadyFollow || rb.velocity.y <= 0.05f) && (playerHigher || IsObstacleAhead(moveDir)))
                 {
                     rb.velocity = new Vector2(rb.velocity.x, jumpForce);
                 }
@@ -195,7 +231,8 @@ namespace OneLastTime.Pet
             {
                 // idle behind player
                 isMoving = false;
-                rb.velocity = new Vector2(Mathf.MoveTowards(rb.velocity.x, 0f, 25f * Time.fixedDeltaTime), rb.velocity.y);
+                float stopSpeed = steadyFollow ? 0f : Mathf.MoveTowards(rb.velocity.x, 0f, 25f * Time.fixedDeltaTime);
+                rb.velocity = new Vector2(stopSpeed, rb.velocity.y);
 
                 // face same direction as player when stationary
                 Vector3 s = transform.localScale;
@@ -304,6 +341,11 @@ namespace OneLastTime.Pet
         {
             Vector2 origin = (col != null) ? (Vector2)col.bounds.center : (Vector2)transform.position;
             float dist = (col != null) ? (col.bounds.extents.y + 0.15f) : 0.5f;
+            if (steadyFollow)
+            {
+                isGrounded = FindWalkingSurface(origin, Vector2.down, dist, out _);
+                return;
+            }
             RaycastHit2D hit = Physics2D.Raycast(origin, Vector2.down, dist, groundLayer);
             isGrounded = hit.collider != null && hit.collider.gameObject != gameObject && !hit.collider.isTrigger;
         }
@@ -311,8 +353,31 @@ namespace OneLastTime.Pet
         bool IsObstacleAhead(float dir)
         {
             Vector2 origin = (col != null) ? (Vector2)col.bounds.center : (Vector2)transform.position;
+            if (steadyFollow)
+            {
+                Vector2 forward = Vector2.right * dir;
+                Vector2 low = origin + Vector2.up * (hopOnlyOverSteps ? 0.2f : 0.12f);
+                if (!FindWalkingSurface(low, forward, wallCheckDistance, out var step)) return false;
+                return !hopOnlyOverSteps || (Mathf.Abs(step.normal.y) < 0.25f
+                    && !FindWalkingSurface(low + Vector2.up * 0.75f, forward, wallCheckDistance, out _));
+            }
             RaycastHit2D hit = Physics2D.Raycast(origin, Vector2.right * dir, wallCheckDistance, groundLayer);
             return hit.collider != null && hit.collider.gameObject != gameObject && !hit.collider.isTrigger;
+        }
+
+        private bool FindWalkingSurface(Vector2 origin, Vector2 direction, float distance, out RaycastHit2D surface)
+        {
+            int hits = Physics2D.Raycast(origin, direction, walkingGround, groundHits, distance);
+            for (int i = 0; i < hits; i++)
+            {
+                RaycastHit2D hit = groundHits[i];
+                if (hit.fraction <= 0f || hit.rigidbody == rb || hit.transform.IsChildOf(target)) continue;
+                if (Vector2.Dot(hit.normal, -direction) < 0.5f) continue;
+                surface = hit;
+                return true;
+            }
+            surface = default;
+            return false;
         }
     }
 }
