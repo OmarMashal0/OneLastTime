@@ -52,7 +52,6 @@ namespace OneLastTime.Player
             pickupTone.SetData(samples, 0);
             var healing = GetComponent<PlayerHealing>();
             PlayerHUD.Attach(gameObject, healing != null ? healing.Icon : null, coinIcon);
-            BuildCoinCounter();
         }
 
         private void BuildCoinCounter()
@@ -107,6 +106,8 @@ namespace OneLastTime.Player
             recentGain = gainTime > 0f ? recentGain + value : value;
             gainTime = 1.15f;
             if (gainLabel != null) gainLabel.text = "+" + recentGain;
+            var hud = GetComponent<PlayerHUD>();
+            if (hud != null) hud.ShowCoinPickup(value, worldPosition, coinIcon);
             if (coinCounter != null && Camera.main != null)
                 StartCoroutine(FlyToCounter(Camera.main.WorldToScreenPoint(worldPosition)));
         }

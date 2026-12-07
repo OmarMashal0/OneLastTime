@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Level3Bamboo
 {
     // The mother bear. Three simple states:
-    //   Sleeping - loops the sleep clip. If Ryu RUNS or JUMPS on the cave's lower path, she wakes.
+    //   Sleeping - loops the sleep clip. If Ryu walks normally, runs or jumps on the cave's lower path, she wakes.
     //              Walking slowly with Shift, or standing still, never wakes her.
     //   Waking   - a short warning (wake clip + growl) before she moves.
     //   Charging - she keeps running at Ryu, even if he stops. Touching him kills him through the
@@ -20,9 +20,7 @@ namespace Level3Bamboo
         public PlayerMovement movement;
         [Tooltip("Trigger along the cave floor, from the landing to the tunnel. Running or jumping here wakes her.")]
         public PlayerTriggerZone lowerPath;
-        [Tooltip("The wall-jump shaft. Jumps in here never wake her.")]
-        public WallClimbShaft escapeShaft;
-        public BearIntroduction introduction;
+        public CaveZone cave;
         [Tooltip("Plays the Sleep, Wake, Run and Stand clips (Animator triggers with the same names).")]
         public Animator animator;
         public SpriteRenderer art;
@@ -84,7 +82,7 @@ namespace Level3Bamboo
             }
         }
 
-        // True on the frame Ryu really runs or jumps on the lower path (after the introduction).
+        // True when Ryu walks normally, runs or jumps on the lower path (after the introduction).
         private bool HeardRyu()
         {
             bool grounded = player.IsGrounded;
@@ -93,14 +91,14 @@ namespace Level3Bamboo
 
             if (Time.timeScale <= 0f || player.IsDead || player.ControlsLocked)
                 return false;
-            if (!introduction.Listening || !lowerPath.PlayerInside || escapeShaft.PlayerInside)
+            if (!cave.Listening || !lowerPath.PlayerInside || cave.InShaft)
                 return false;
 
             // Check the held key directly: upgrades and leftover running velocity must not make sneaking noisy.
-            if (Input.GetKey(KeyCode.LeftShift) || OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak))
+            if (Input.GetKey(movement.sneakKey) || OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Sneak))
                 return false;
-            bool running = grounded && Mathf.Abs(playerBody.velocity.x) > 0.5f;
-            return running || jumped;
+            bool walking = grounded && Mathf.Abs(playerBody.velocity.x) > 0.1f;
+            return walking || jumped;
         }
 
         // Ryu touched her while she was charging: stop first (so this can only happen once), then kill him.

@@ -6,7 +6,7 @@ using OneLastTime.Player;
 
 namespace OneLastTime.UI
 {
-    // Compact medicine and level/XP cards; Level 3 keeps its own health display.
+    // Shared player counters and vitals across chapters.
     public sealed class PlayerHUD : MonoBehaviour
     {
         PlayerMovement movement;
@@ -14,20 +14,34 @@ namespace OneLastTime.UI
         TMP_FontAsset hudFont;
         GameObject canvas;
         CanvasGroup group;
-        RectTransform healthRow, dashTrack;
+        RectTransform healthRow, sanityRow, dashTrack;
         Image dashFill;
         Collider2D playerBody;
-        Image hpFill, hpGhost, xpFill, xpShine, healKeyBack, skillsKeyBack, medicineIcon;
+        Image hpFill, hpGhost, sanityFill, sanityGhost, xpFill, xpShine, healKeyBack, skillsKeyBack, medicineIcon, coinImage;
+        TextMeshProUGUI coinText;
+        Level3Bamboo.BambooPlayerController bamboo;
+        VillageHUD village;
+        float sanityTrail = 1f, lastSanity = -1f, sanityFlash;
         Vector2 healKeyHome, skillsKeyHome;
-        static Sprite plateSprite, badgeSprite, shadeSprite;
+        Sprite chipSprite, keySprite, barSprite;
+        bool hasSanity;
+        Vector2 healthHome, sanityHome;
+        RectTransform coinChip, pointsChip;
+        CanvasGroup coinGroup, pointsGroup;
+        float coinAttention = 3f;
+
+        const float PixelScale = 0.76f;    // 44-ppu art drawn at ~3 screen pixels per art pixel
+        static readonly Color HealthRed = new Color32(196, 30, 36, 255);
+        static readonly Color SanityPurple = new Color32(161, 113, 201, 255);
+        static readonly Color XPGold = new Color32(226, 176, 74, 255);
+        static readonly Color GoldText = new Color32(240, 196, 102, 255);
         TextMeshProUGUI gourdText, levelText, xpText, pointsText, healKey, skillsKey;
         int lastGourds = -1, lastLevel = -1, lastPoints = -1, lastXP = -1;
         float gourdPop, levelPop, ghost = 1f, hurtFlash;
         float lastHealth = -1f;
-        float pickupReveal, medicineFlash;
+        float pickupReveal, medicineFlash, coinPulse;
 
-        static readonly Color Ivory = new Color32(231, 231, 221, 255);
-        static readonly Color Gold = new Color32(192, 195, 183, 255);
+        static readonly Color Ivory = new Color32(244, 234, 214, 255);
 
         public static PlayerHUD Attach(GameObject player, Sprite gourdIcon, Sprite coinIcon)
         {
@@ -42,11 +56,13 @@ namespace OneLastTime.UI
             if (canvas != null) return;
             movement = GetComponent<PlayerMovement>();
             health = GetComponent<PlayerHealth>();
+            bamboo = GetComponent<Level3Bamboo.BambooPlayerController>();
+            village = FindObjectOfType<VillageHUD>();
             playerBody = GetComponent<Collider2D>();
-            hudFont = MenuKit.UsesPressStart ? MenuKit.CombatFont : Resources.Load<TMP_FontAsset>("Fonts/Lato SDF") ?? MenuKit.Font;
-            // Level 1 and Level 3 own their health displays separately.
-            bool ownHealthBar = health != null && GetComponent<VillagePlayerController>() == null && GetComponent<Level3Bamboo.BambooPlayerController>() == null
-                && !gameObject.scene.path.StartsWith("Assets/Level1_Museum/");
+            // one fixed font in every level (the menu font changes per scene, and the pixel font smears at HUD sizes)
+            hudFont = Resources.Load<TMP_FontAsset>("Fonts/Lato SDF");
+            if (hudFont == null) hudFont = MenuKit.Font;
+            bool ownHealthBar = health != null || bamboo != null;
 
             canvas = MenuKit.NewScreenUI(gameObject.scene, "Player HUD", 20);
             group = canvas.AddComponent<CanvasGroup>();
@@ -63,155 +79,229 @@ namespace OneLastTime.UI
             dashFill.rectTransform.offsetMax = new Vector2(-2, -2);
             dashTrack.gameObject.SetActive(false);
 
-            var panel = MenuKit.NewRect("Panel", canvas.transform);
-            panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.zero;
-            panel.anchoredPosition = new Vector2(24, 20);
-            panel.sizeDelta = new Vector2(332, ownHealthBar ? 160 : 112);
-            var content = MenuKit.NewRect("Vitals", panel);
-            Place(content, 0, 0, 332, 112);
-            var shade = MenuKit.NewImage(content, "SoftBackdrop", HudShade, new Color(0.07f, 0.08f, 0.075f, 0.88f));
-            Place(shade.rectTransform, -12, -10, 356, 134);
-            Badge(content, "GourdBadge", 12, 62, 46, new Color32(113, 118, 110, 255));
-            medicineIcon = MenuKit.NewImage(content, "Gourd", gourdIcon, Color.white);
-            medicineIcon.preserveAspect = true;
-            medicineIcon.rectTransform.anchorMin = medicineIcon.rectTransform.anchorMax = Vector2.zero;
-            medicineIcon.rectTransform.pivot = Vector2.one * 0.5f;
-            medicineIcon.rectTransform.anchoredPosition = new Vector2(35, 85);
-            medicineIcon.rectTransform.sizeDelta = new Vector2(28, 38);
-            var healTitle = MenuKit.NewText(content, "Label", "Heal", 17, Ivory, TextAlignmentOptions.MidlineLeft);
-            healTitle.fontStyle = FontStyles.Bold;
-            Place(healTitle.rectTransform, 68, 84, 58, 22);
-            gourdText = MenuKit.NewText(content, "Amount", "", 25, Ivory, TextAlignmentOptions.MidlineLeft);
-            Place(gourdText.rectTransform, 68, 57, 46, 28);
-            gourdText.enableAutoSizing = true;
-            gourdText.fontSizeMin = MenuKit.UsesPressStart ? 10 : 16;
-            gourdText.fontSizeMax = MenuKit.UsesPressStart ? 16 : 25;
-            healKey = Keycap(content, "HealKey", 120, 72, 21, 20, out healKeyBack);
-            healKeyHome = healKeyBack.rectTransform.anchoredPosition;
-            Badge(content, "LevelBadge", 12, 5, 44, new Color32(109, 122, 113, 255));
-            var levelLabel = MenuKit.NewText(content, "LevelCaption", "LV", 10, Gold);
-            Place(levelLabel.rectTransform, 18, 32, 32, 12);
-            levelText = MenuKit.NewText(content, "Level", "", 22, Ivory, TextAlignmentOptions.Center);
-            levelText.fontStyle = FontStyles.Bold;
-            Place(levelText.rectTransform, 18, 10, 32, 24);
-            var skillsLabel = MenuKit.NewText(content, "SkillsLabel", "Skills", 18, Ivory, TextAlignmentOptions.MidlineRight);
-            Place(skillsLabel.rectTransform, 202, 82, 58, 24);
-            skillsKey = Keycap(content, "SkillsKey", 282, 84, 36, 20, out skillsKeyBack);
-            skillsKeyHome = skillsKeyBack.rectTransform.anchoredPosition;
-            var trackRim = MenuKit.NewImage(content, "XPBorder", HudPlate, new Color32(88, 94, 89, 255));
-            trackRim.type = Image.Type.Sliced;
-            Place(trackRim.rectTransform, 70, 15, 248, 8);
-            var track = MenuKit.NewImage(trackRim.transform, "XPTrack", null, new Color32(23, 26, 25, 255));
-            Place(track.rectTransform, 1, 1, 246, 6);
-            xpFill = Bar(track.rectTransform, "XPFill", new Color32(158, 170, 151, 255));
-            xpFill.fillAmount = (float)PlayerProgression.XP / PlayerProgression.XPNeeded;
-            xpShine = Bar(track.rectTransform, "XPShine", new Color32(214, 222, 205, 150));
-            xpShine.rectTransform.anchorMin = new Vector2(0, 0.68f);
-            xpShine.fillAmount = xpFill.fillAmount;
-            for (int i = 1; i < 4; i++)
-            {
-                var tick = MenuKit.NewImage(track.transform, "Tick", null, new Color(0.13f, 0.08f, 0.09f, 0.4f));
-                Place(tick.rectTransform, 246f * i / 4f, 0, 1, 6);
-            }
-            xpText = MenuKit.NewText(content, "XP", "", 17, new Color32(192, 198, 188, 255), TextAlignmentOptions.MidlineLeft);
-            Place(xpText.rectTransform, 70, 28, 248, 20);
-            xpText.alignment = TextAlignmentOptions.MidlineRight;
-            pointsText = MenuKit.NewText(content, "SkillPoints", "", 17, Gold, TextAlignmentOptions.MidlineRight);
-            Place(pointsText.rectTransform, 178, 56, 140, 22);
+            // Layout follows the usual action-game priority: health is primary (big, top-left, never moves),
+            // sanity and heal charges are secondary (grouped right under it), coins and XP are tertiary
+            // (small chips that only brighten when they change).
+            //
+            //   (heart)==========================[health]=====]
+            //   (brain) ---------------------[sanity]-----        (levels with sanity only)
+            //   [gourd x2 (H)]  [coin 17]  [LV 3 ____xp___]  [* 1 SP (TAB)]
+            chipSprite = Resources.Load<Sprite>("HUD/HudChip");
+            keySprite = Resources.Load<Sprite>("HUD/HudKey");
+            barSprite = Resources.Load<Sprite>("HUD/HudBar");
+            hasSanity = true;   // shown in every level; stays full where nothing drains it
 
+            var panel = MenuKit.NewRect("Panel", canvas.transform);
+            panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0, 1);
+            panel.anchoredPosition = new Vector2(30, -26);
+            panel.sizeDelta = new Vector2(560, PanelH);
+
+            float chipsY = 4f;
             if (ownHealthBar)
             {
+                // 540 x 79 art at 0.8 scale; its channel spans x 97-483, y 27-48 (from the bottom)
+                const float k = 0.8f;
                 healthRow = MenuKit.NewRect("Health", panel);
-                Place(healthRow, 16f, 130f, 288f, 18f);
-                var back = MenuKit.NewImage(healthRow, "Back", null, new Color(0.05f, 0.02f, 0.02f, 0.85f));
-                MenuKit.Stretch(back.rectTransform);
-                back.rectTransform.offsetMin = new Vector2(-3f, -3f);
-                back.rectTransform.offsetMax = new Vector2(3f, 3f);
-                hpGhost = Bar(healthRow, "Ghost", new Color32(240, 214, 160, 255));
-                hpFill = Bar(healthRow, "Fill", new Color32(178, 38, 32, 255));
-                var shine = MenuKit.NewImage(hpFill.transform, "Shine", null, new Color(1f, 1f, 1f, 0.18f));
-                shine.rectTransform.anchorMin = new Vector2(0f, 0.55f);
-                shine.rectTransform.anchorMax = Vector2.one;
+                healthHome = new Vector2(0f, PanelH - 79f * k);
+                Place(healthRow, healthHome.x, healthHome.y, 540f * k, 79f * k);
+                var channel = new Rect(97f * k, 27f * k, 387f * k, 22f * k);
+                var bladeFrame = MenuKit.NewImage(healthRow, "Blade", Resources.Load<Sprite>("HUD/HealthBladeFrame"), Color.white);
+                MenuKit.Stretch(bladeFrame.rectTransform);
+                hpGhost = Bar(healthRow, "Ghost", new Color32(245, 226, 200, 255));
+                Place(hpGhost.rectTransform, channel.x, channel.y, channel.width, channel.height);
+                hpFill = Bar(healthRow, "Fill", HealthRed);
+                Place(hpFill.rectTransform, channel.x, channel.y, channel.width, channel.height);
+                var shine = MenuKit.NewImage(hpFill.transform, "Shine", null, new Color(1f, 0.85f, 0.8f, 0.28f));
+                shine.raycastTarget = false;
+                shine.rectTransform.anchorMin = new Vector2(0f, 0.62f);
+                shine.rectTransform.anchorMax = new Vector2(1f, 0.82f);
                 shine.rectTransform.offsetMin = shine.rectTransform.offsetMax = Vector2.zero;
+                var shade = MenuKit.NewImage(hpFill.transform, "Shade", null, new Color(0.2f, 0f, 0.02f, 0.35f));
+                shade.raycastTarget = false;
+                shade.rectTransform.anchorMin = Vector2.zero;
+                shade.rectTransform.anchorMax = new Vector2(1f, 0.3f);
+                shade.rectTransform.offsetMin = shade.rectTransform.offsetMax = Vector2.zero;
+
+                float y = healthHome.y - 4f;
+                if (hasSanity)
+                {
+                    sanityRow = MenuKit.NewRect("Sanity", panel);
+                    sanityHome = new Vector2(0f, y - 38f);
+                    Place(sanityRow, sanityHome.x, sanityHome.y, 540f * k, 38f);
+                    // badge sits under the heart, bar spans exactly the blade's channel
+                    var disc = MenuKit.NewImage(sanityRow, "Disc", Rounded(), new Color(0.07f, 0.04f, 0.1f, 0.8f));
+                    disc.type = Image.Type.Sliced;
+                    disc.pixelsPerUnitMultiplier = 0.45f;
+                    Place(disc.rectTransform, 20f, 0f, 38f, 38f);
+                    var brain = MenuKit.NewImage(sanityRow, "Brain", Resources.Load<Sprite>("HUD/SanityBrain"), Color.white);
+                    brain.preserveAspect = true;
+                    Place(brain.rectTransform, 24f, 4f, 30f, 30f);
+                    var frame = MenuKit.NewImage(sanityRow, "Frame", barSprite, Color.white);
+                    frame.type = Image.Type.Sliced;
+                    frame.pixelsPerUnitMultiplier = PixelScale;
+                    Place(frame.rectTransform, channel.x - 4f, 19f - (channel.height + 8f) / 2f, channel.width + 8f, channel.height + 8f);
+                    var well = MenuKit.NewImage(frame.rectTransform, "Well", null, new Color(0.08f, 0.04f, 0.1f, 1f));
+                    MenuKit.Stretch(well.rectTransform);
+                    well.rectTransform.offsetMin = new Vector2(4f, 4f);
+                    well.rectTransform.offsetMax = new Vector2(-4f, -4f);
+                    sanityGhost = Bar(well.rectTransform, "Trail", new Color32(237, 218, 255, 220));
+                    sanityFill = Bar(well.rectTransform, "Fill", SanityPurple);
+                    var sShine = MenuKit.NewImage(sanityFill.transform, "Shine", null, new Color(1f, 0.9f, 1f, 0.3f));
+                    sShine.raycastTarget = false;
+                    sShine.rectTransform.anchorMin = new Vector2(0f, 0.6f);
+                    sShine.rectTransform.anchorMax = new Vector2(1f, 0.85f);
+                    sShine.rectTransform.offsetMin = sShine.rectTransform.offsetMax = Vector2.zero;
+                    var sShade = MenuKit.NewImage(sanityFill.transform, "Shade", null, new Color(0.1f, 0f, 0.2f, 0.35f));
+                    sShade.raycastTarget = false;
+                    sShade.rectTransform.anchorMin = Vector2.zero;
+                    sShade.rectTransform.anchorMax = new Vector2(1f, 0.3f);
+                    sShade.rectTransform.offsetMin = sShade.rectTransform.offsetMax = Vector2.zero;
+                    y -= 44f;
+                }
+                chipsY = y - 42f;
             }
+            else chipsY = PanelH - 40f;
+
+
+            // heal charges
+            const float statsX = 20f, statsW = 370f;
+            var stats = Chip(panel, "Stats", statsX, chipsY - 2f, statsW, true);
+            stats.sizeDelta = new Vector2(statsW, 42f);
+            Divider(panel, statsX + 106f, chipsY);
+            Divider(panel, statsX + 200f, chipsY);
+            float x = statsX + 4f;
+            var heal = Chip(panel, "Heal", x, chipsY, 100f, false);
+            medicineIcon = MenuKit.NewImage(heal, "Gourd", gourdIcon, Color.white);
+            medicineIcon.preserveAspect = true;
+            Place(medicineIcon.rectTransform, 11f, 6f, 19f, 26f);
+            gourdText = Label(heal, "Count", 44f, 0f, 34f, 18f);
+            healKey = Keycap(heal, "HealKey", 74f, 13f, 22f, 22f, out healKeyBack);
+            healKeyHome = healKeyBack.rectTransform.anchoredPosition;
+            x += 100f + 8f;
+
+            // coins
+            coinChip = Chip(panel, "Coins", x, chipsY, 90f, false);
+            coinImage = MenuKit.NewImage(coinChip, "CoinIcon", coinIcon, Color.white);
+            coinImage.preserveAspect = true;
+            Place(coinImage.rectTransform, 10f, 8f, 22f, 22f);
+            coinText = Label(coinChip, "Amount", 38f, 0f, 60f, 18f);
+            coinGroup = coinChip.gameObject.AddComponent<CanvasGroup>();
+            x += 90f + 8f;
+
+            // level + XP
+            var level = Chip(panel, "Level", x + 4f, chipsY, 150f, false);
+            var lv = Label(level, "LV", 10f, 7f, 30f, 12f);
+            lv.text = "LV";
+            lv.color = GoldText;
+            levelText = Label(level, "Level", 34f, 5f, 40f, 18f);
+            xpText = Label(level, "XP", 74f, 9f, 66f, 9f);
+            xpText.alignment = TextAlignmentOptions.MidlineRight;
+            xpText.color = new Color32(186, 170, 140, 255);
+            var xpFrame = MenuKit.NewImage(level, "XPFrame", barSprite, Color.white);
+            xpFrame.type = Image.Type.Sliced;
+            xpFrame.pixelsPerUnitMultiplier = PixelScale * 1.5f;
+            Place(xpFrame.rectTransform, 9f, 4f, 132f, 8f);
+            xpFill = Bar(xpFrame.rectTransform, "Fill", XPGold);
+            xpFill.rectTransform.offsetMin = new Vector2(2f, 2f);
+            xpFill.rectTransform.offsetMax = new Vector2(-2f, -2f);
+            xpFill.fillAmount = (float)PlayerProgression.XP / PlayerProgression.XPNeeded;
+            xpShine = Bar(xpFill.rectTransform, "Shine", new Color(1f, 0.95f, 0.75f, 0.45f));
+            xpShine.rectTransform.anchorMin = new Vector2(0f, 0.6f);
+            x += 150f + 8f;
+
+            // unspent skill points: only shown when there is something to spend, so it reads as a call to action
+            pointsChip = Chip(panel, "SkillPoints", statsX, chipsY - 50f, 140f, true);   // own row under the stats
+            var menu = FindObjectOfType<ProgressionMenu>();
+            var pointIcon = MenuKit.NewImage(pointsChip, "Icon", menu != null ? menu.SkillPointIcon : null, Color.white);
+            pointIcon.preserveAspect = true;
+            Place(pointIcon.rectTransform, 9f, 9f, 20f, 20f);
+            pointsText = Label(pointsChip, "Points", 34f, 0f, 56f, 18f);
+            pointsText.color = GoldText;
+            skillsKey = Keycap(pointsChip, "SkillsKey", 96f, 13f, 38f, 22f, out skillsKeyBack);
+            skillsKeyHome = skillsKeyBack.rectTransform.anchoredPosition;
+            pointsGroup = pointsChip.gameObject.AddComponent<CanvasGroup>();
+            pointsGroup.alpha = 0f;
+
             foreach (var label in canvas.GetComponentsInChildren<TextMeshProUGUI>(true))
                 label.font = hudFont;
         }
 
-        static Sprite HudPlate => plateSprite != null ? plateSprite : (plateSprite = MakeShape(false));
-        static Sprite HudBadge => badgeSprite != null ? badgeSprite : (badgeSprite = MakeShape(true));
-
-        static Sprite MakeShape(bool circle)
+        RectTransform Chip(RectTransform parent, string name, float x, float y, float width, bool backed)
         {
-            const int size = 32;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            texture.name = circle ? "HUDBadge" : "HUDPlate";
-            texture.filterMode = FilterMode.Point;
-            texture.wrapMode = TextureWrapMode.Clamp;
-            var pixels = new Color[size * size];
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    float dx = Mathf.Abs(x + 0.5f - 16), dy = Mathf.Abs(y + 0.5f - 16);
-                    float alpha = circle ? Mathf.Clamp01(16 - Mathf.Sqrt(dx * dx + dy * dy))
-                        : Mathf.Clamp01(29 - dx - dy);
-                    pixels[y * size + x] = new Color(1, 1, 1, alpha);
-                }
-            texture.SetPixels(pixels);
-            texture.Apply();
-            return Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * 0.5f,
-                100, 0, SpriteMeshType.FullRect, circle ? Vector4.zero : Vector4.one * 4);
+            // soft dark pill, no border: readable on any background without boxing the art in
+            var chip = MenuKit.NewImage(parent, name, Rounded(), new Color(0.04f, 0.03f, 0.03f, 0.55f));
+            chip.type = Image.Type.Sliced;
+            chip.pixelsPerUnitMultiplier = 0.6f;
+            chip.color = new Color(0.05f, 0.035f, 0.04f, 0.72f);
+            var rim = MenuKit.NewImage(chip.rectTransform, "Rim", RoundedOutline(), new Color(0.85f, 0.68f, 0.4f, 0.45f));
+            rim.type = Image.Type.Sliced;
+            rim.pixelsPerUnitMultiplier = 0.6f;
+            rim.raycastTarget = false;
+            MenuKit.Stretch(rim.rectTransform);
+            Place(chip.rectTransform, x, y, width, 38f);
+            if (!backed) { chip.color = Color.clear; rim.enabled = false; }
+            return chip.rectTransform;
         }
 
-        static Sprite HudShade
+        void Divider(RectTransform parent, float x, float y)
         {
-            get
-            {
-                if (shadeSprite != null) return shadeSprite;
-                const int width = 128, height = 64;
-                var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-                texture.name = "HUDSoftBackdrop";
-                texture.wrapMode = TextureWrapMode.Clamp;
-                var pixels = new Color[width * height];
-                for (int y = 0; y < height; y++)
-                    for (int x = 0; x < width; x++)
-                    {
-                        float edgeX = Mathf.SmoothStep(0, 1, Mathf.Min(x, width - 1 - x) / 6f);
-                        float edgeY = Mathf.SmoothStep(0, 1, Mathf.Min(y, height - 1 - y) / 4f);
-                        pixels[y * width + x] = new Color(1, 1, 1, edgeX * edgeY);
-                    }
-                texture.SetPixels(pixels);
-                texture.Apply();
-                shadeSprite = Sprite.Create(texture, new Rect(0, 0, width, height), Vector2.one * 0.5f);
-                return shadeSprite;
-            }
+            var d = MenuKit.NewImage(parent, "Divider", null, new Color(0.85f, 0.68f, 0.4f, 0.3f));
+            d.raycastTarget = false;
+            Place(d.rectTransform, x, y + 7f, 1f, 24f);
         }
 
-        static void Badge(RectTransform parent, string name, float x, float y, float size, Color rim)
+        TextMeshProUGUI Label(RectTransform parent, string name, float x, float y, float width, float height)
         {
-            var border = MenuKit.NewImage(parent, name, HudBadge, rim);
-            Place(border.rectTransform, x, y, size, size);
-            var inset = MenuKit.NewImage(border.transform, "Inset", HudBadge, new Color32(33, 37, 34, 255));
-            Place(inset.rectTransform, 3, 3, size - 6, size - 6);
-            var highlight = MenuKit.NewImage(inset.transform, "Light", HudBadge, new Color(0.65f, 0.70f, 0.63f, 0.1f));
-            Place(highlight.rectTransform, 4, size * 0.46f, size - 14, size * 0.43f);
+            var t = MenuKit.NewText(parent, name, "", height, Ivory, TextAlignmentOptions.MidlineLeft);
+            Place(t.rectTransform, x, 10f + y, width, height + 4f);
+            t.enableAutoSizing = false;
+            t.fontSize = height * 1.25f;
+            t.margin = Vector4.zero;
+            // no TMP outline: it edits the shared font material, which some scenes restyle and garble
+            t.enableWordWrapping = false;
+            t.overflowMode = TextOverflowModes.Overflow;
+            return t;
         }
 
-        static TextMeshProUGUI Keycap(RectTransform parent, string name, float x, float y,
+        TextMeshProUGUI Keycap(RectTransform parent, string name, float x, float y,
             float width, float height, out Image back)
         {
-            var border = MenuKit.NewImage(parent, name + "Rim", HudPlate, new Color32(123, 132, 122, 180));
-            border.type = Image.Type.Sliced;
-            Place(border.rectTransform, x - 1, y - 1, width + 2, height + 2);
-            back = MenuKit.NewImage(parent, name, HudPlate, new Color32(40, 45, 41, 240));
+            // flat keycap: ivory outline, ivory letter, matching the pill style
+            back = MenuKit.NewImage(parent, name, RoundedOutline(), new Color(0.96f, 0.91f, 0.8f, 0.85f));
             back.type = Image.Type.Sliced;
-            Place(back.rectTransform, x, y, width, height);
-            var label = MenuKit.NewText(back.transform, "Key", "", 15, Ivory);
+            back.pixelsPerUnitMultiplier = 2f;
+            Place(back.rectTransform, x, y - 4f, width, height);
+            var label = MenuKit.NewText(back.transform, "Key", "", 10, Ivory);
             MenuKit.Stretch(label.rectTransform);
-            label.enableAutoSizing = true;
-            label.fontSizeMin = MenuKit.UsesPressStart ? 7 : 12;
-            label.fontSizeMax = MenuKit.UsesPressStart ? 10 : 15;
+            label.enableAutoSizing = false;
+            label.fontSize = 12;
+            label.alignment = TextAlignmentOptions.Midline;   // centers on the glyphs, not the line box
+            label.fontStyle = FontStyles.Bold;
+            label.margin = Vector4.zero;
             return label;
+        }
+
+        const float PanelH = 214f, RowX = 34f;
+        static Sprite rounded, roundedOutline;
+        internal static Sprite Rounded() => rounded != null ? rounded : rounded = MakeRounded(false);
+        internal static Sprite RoundedOutline() => roundedOutline != null ? roundedOutline : roundedOutline = MakeRounded(true);
+
+        // 9-sliceable rounded rect made at runtime (r = 8 px), optionally just a 2 px ring
+        static Sprite MakeRounded(bool outline)
+        {
+            const int r = 8, n = r * 2 + 2;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int py = 0; py < n; py++)
+                for (int px = 0; px < n; px++)
+                {
+                    float cx = Mathf.Clamp(px + 0.5f, r, n - r), cy = Mathf.Clamp(py + 0.5f, r, n - r);
+                    float d = Vector2.Distance(new Vector2(px + 0.5f, py + 0.5f), new Vector2(cx, cy));
+                    float a = Mathf.Clamp01(r - d + 0.5f);
+                    if (outline) a *= Mathf.Clamp01(d - (r - 2f) + 0.5f);
+                    tex.SetPixel(px, py, new Color(1f, 1f, 1f, a));
+                }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, n, n), Vector2.one * 0.5f, 100f, 0, SpriteMeshType.FullRect, new Vector4(r, r, r, r));
         }
 
         static Image Bar(RectTransform parent, string name, Color color)
@@ -239,6 +329,32 @@ namespace OneLastTime.UI
             pickupReveal = 1.1f;
             StartCoroutine(FlyMedicine(screen, sprite != null ? sprite : medicineIcon.sprite));
             return true;
+        }
+
+        public void ShowCoinPickup(int value, Vector3 worldPosition, Sprite sprite)
+        {
+            if (canvas == null || coinImage == null || Camera.main == null) return;
+            Vector3 screen = Camera.main.WorldToScreenPoint(worldPosition);
+            if (screen.z > 0f) StartCoroutine(FlyCoin(screen, sprite));
+            coinPulse = 0.4f;
+        }
+
+        IEnumerator FlyCoin(Vector3 screen, Sprite sprite)
+        {
+            var root = (RectTransform)canvas.transform;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, null, out var start);
+            var flying = MenuKit.NewImage(root, "CollectedCoin", sprite, Color.white);
+            flying.preserveAspect = true;
+            flying.rectTransform.sizeDelta = Vector2.one * 36f;
+            for (float elapsed = 0f; elapsed < 0.42f; elapsed += GameMenu.GameplayDeltaTime)
+            {
+                float t = Mathf.Clamp01(elapsed / 0.42f);
+                Vector2 end = root.InverseTransformPoint(coinImage.transform.position);
+                flying.rectTransform.anchoredPosition = Vector2.Lerp(start, end, t * t) + Vector2.up * Mathf.Sin(t * Mathf.PI) * 48f;
+                yield return null;
+            }
+            Destroy(flying.gameObject);
+            coinPulse = 0.4f;
         }
 
         IEnumerator FlyMedicine(Vector3 screen, Sprite sprite)
@@ -303,8 +419,14 @@ namespace OneLastTime.UI
             bool show = !GameInput.Blocked && movement != null && (movement.canMove || pickupReveal > 0);
             group.alpha = Mathf.MoveTowards(group.alpha, show ? 1f : 0f, Time.unscaledDeltaTime * 5f);
             float dt = Time.unscaledDeltaTime;
+            coinPulse = Mathf.Max(0f, coinPulse - dt);
+            if (coinImage != null) coinImage.rectTransform.localScale = Vector3.one * (1f + 0.18f * coinPulse / 0.4f);
 
             int gourds = PlayerHealing.Count;
+            string coins = PlayerProgression.Coins.ToString("N0");
+            if (coinText != null && coinText.text != coins) { coinText.text = coins; coinAttention = 3f; }
+            // coins are tertiary: full brightness for a few seconds after a change, then they settle back
+            coinAttention = Mathf.Max(0f, coinAttention - dt);
             if (gourds != lastGourds)
             {
                 if (lastGourds >= 0) gourdPop = 1f;
@@ -323,12 +445,12 @@ namespace OneLastTime.UI
                 lastLevel = PlayerProgression.Level;
                 lastPoints = PlayerProgression.Points;
                 levelText.text = lastLevel.ToString();
-                pointsText.text = lastPoints + (lastPoints == 1 ? " skill point" : " skill points");
+                pointsText.text = lastPoints + " SP";
             }
             if (lastXP != PlayerProgression.XP)
             {
                 lastXP = PlayerProgression.XP;
-                xpText.text = lastXP + " / " + PlayerProgression.XPNeeded + " XP";
+                xpText.text = lastXP + "/" + PlayerProgression.XPNeeded;
             }
             xpFill.fillAmount = Mathf.MoveTowards(xpFill.fillAmount,
                 (float)PlayerProgression.XP / PlayerProgression.XPNeeded, dt * 1.8f);
@@ -336,8 +458,12 @@ namespace OneLastTime.UI
             skillsKey.text = KeyName(GameInput.Action.Skills);
             bool healPressed = Input.GetKey(GameInput.Get(GameInput.Action.Heal));
             bool skillsPressed = Input.GetKey(GameInput.Get(GameInput.Action.Skills));
-            healKeyBack.color = healPressed ? new Color32(84, 99, 85, 255) : new Color32(40, 45, 41, 240);
-            skillsKeyBack.color = skillsPressed ? new Color32(84, 99, 85, 255) : new Color32(40, 45, 41, 240);
+            healKeyBack.color = healPressed ? new Color(0.75f, 0.7f, 0.6f) : Color.white;
+            skillsKeyBack.color = skillsPressed ? new Color(0.75f, 0.7f, 0.6f) : Color.white;
+            // unspent points: the chip slides in and breathes gently until they're spent
+            bool hasPoints = PlayerProgression.Points > 0;
+            pointsGroup.alpha = Mathf.MoveTowards(pointsGroup.alpha, hasPoints ? 1f : 0f, dt * 4f);
+            pointsChip.localScale = Vector3.one * (hasPoints ? 1f + 0.04f * Mathf.Sin(Time.unscaledTime * 3f) : 1f);
             healKeyBack.rectTransform.anchoredPosition = healKeyHome + (healPressed ? Vector2.down : Vector2.zero);
             skillsKeyBack.rectTransform.anchoredPosition = skillsKeyHome + (skillsPressed ? Vector2.down : Vector2.zero);
             xpShine.fillAmount = xpFill.fillAmount;
@@ -348,11 +474,13 @@ namespace OneLastTime.UI
             medicineFlash = Mathf.Max(0, medicineFlash - GameMenu.GameplayDeltaTime);
             medicineIcon.color = Color.Lerp(lastGourds > 0 ? Color.white : new Color(0.55f, 0.55f, 0.55f),
                 new Color(1f, 0.87f, 0.65f), medicineFlash / 0.35f);
-            levelText.color = Color.Lerp(Gold, Ivory, levelPop);
+            levelText.color = Color.Lerp(Ivory, GoldText, levelPop);
+            levelText.transform.localScale = Vector3.one * (1f + levelPop * 0.3f);
 
-            if (hpFill != null && health != null)
+            if (hpFill != null && (health != null || bamboo != null))
             {
-                float hp = Mathf.Clamp01((float)health.CurrentHealth / Mathf.Max(1, health.MaxHealth));
+                float hp = bamboo != null ? Mathf.Clamp01((float)bamboo.Health / Mathf.Max(1, bamboo.maxHealth))
+                    : Mathf.Clamp01((float)health.CurrentHealth / Mathf.Max(1, health.MaxHealth));
                 if (lastHealth >= 0f && hp < lastHealth - 0.001f) hurtFlash = 1f;
                 if (hp > ghost) ghost = hp;                       // heals fill straight away
                 else ghost = Mathf.MoveTowards(ghost, hp, dt * (hurtFlash > 0.4f ? 0.05f : 0.6f));   // damage drains after a beat
@@ -360,8 +488,24 @@ namespace OneLastTime.UI
                 hpFill.fillAmount = hp;
                 hpGhost.fillAmount = ghost;
                 hurtFlash = Mathf.MoveTowards(hurtFlash, 0f, dt * 2f);
-                hpFill.color = Color.Lerp(new Color32(178, 38, 32, 255), Color.white, hurtFlash * 0.7f);
-                healthRow.anchoredPosition = new Vector2(16f + Random.Range(-1f, 1f) * hurtFlash * 4f, 130f);
+                // low health: the bar pulses so it's noticed without reading the number
+                float low = hp < 0.3f ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f) : 0f;
+                hpFill.color = Color.Lerp(Color.Lerp(HealthRed, new Color32(255, 90, 80, 255), low * 0.6f), Color.white, hurtFlash * 0.7f);
+                healthRow.anchoredPosition = healthHome + new Vector2(Random.Range(-1f, 1f), Random.Range(-1f, 1f)) * hurtFlash * 4f;
+            }
+            if (sanityFill != null)
+            {
+                float sanity = bamboo != null ? Mathf.Clamp01((float)bamboo.Sanity / Mathf.Max(1, bamboo.maxSanity))
+                    : village != null ? village.Sanity : 1f;
+                if (lastSanity >= 0f && sanity < lastSanity) sanityFlash = 1f;
+                if (sanity > sanityTrail) sanityTrail = sanity;
+                else sanityTrail = Mathf.MoveTowards(sanityTrail, sanity, dt * (sanityFlash > 0.4f ? 0.05f : 0.6f));
+                sanityFill.fillAmount = sanity;
+                sanityGhost.fillAmount = sanityTrail;
+                sanityFlash = Mathf.MoveTowards(sanityFlash, 0f, dt * 2f);
+                sanityFill.color = Color.Lerp(SanityPurple, Color.white, sanityFlash * 0.6f);
+                sanityRow.anchoredPosition = sanityHome + Vector2.right * Random.Range(-1f, 1f) * sanityFlash * 3f;
+                lastSanity = sanity;
             }
         }
 
@@ -374,7 +518,7 @@ namespace OneLastTime.UI
         void OnDisable() { if (group != null) group.alpha = 0f; }
         void OnDestroy()
         {
-            foreach (var image in new[] { xpFill, xpShine, hpFill, hpGhost })
+            foreach (var image in new[] { xpFill, xpShine, hpFill, hpGhost, sanityFill, sanityGhost, dashFill })
                 if (image != null && image.sprite != null) Destroy(image.sprite);
             if (canvas != null) Destroy(canvas);
         }

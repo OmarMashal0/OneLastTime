@@ -100,7 +100,7 @@ namespace OneLastTime.Systems
             }
         }
 
-        private void SetLoop(Loop loop, AudioClip clip, bool isMusic)
+        private void SetLoop(Loop loop, AudioClip clip, bool isMusic, float startSeconds = 0f)
         {
             if (loop.current && loop.current.clip == clip && (!clip || loop.current.isPlaying))
                 return;
@@ -124,7 +124,11 @@ namespace OneLastTime.Systems
                 next.clip = clip;
                 next.volume = 0f;
                 if (clip)
+                {
+                    if (startSeconds > 0f && clip.samples > 0)
+                        next.timeSamples = Mathf.Clamp(Mathf.RoundToInt(startSeconds * clip.frequency), 0, clip.samples - 1);
                     next.Play();
+                }
             }
 
             loop.previous = loop.current;
@@ -266,10 +270,10 @@ namespace OneLastTime.Systems
             PlayMusicLayer(null);
         }
 
-        public void PlayMusic(AudioClip clip)
+        public void PlayMusic(AudioClip clip, float startSeconds = 0f)
         {
             if (clip)
-                SetLoop(music, clip, true);
+                SetLoop(music, clip, true, startSeconds);
         }
 
         public void PlaySFX(AudioClip clip, float volume = 1f)

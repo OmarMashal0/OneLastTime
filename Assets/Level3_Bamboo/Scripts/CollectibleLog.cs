@@ -12,6 +12,23 @@ namespace Level3Bamboo
 
         public Vector2 InteractionPoint => (Vector2)transform.position + interactionOffset;
 
+        private SpriteRenderer logArtwork;
+
+        private void Awake()
+        {
+            logArtwork = GetComponentInChildren<SpriteRenderer>(true);
+        }
+
+        public Vector2 PromptPoint
+        {
+            get
+            {
+                if (logArtwork == null) return InteractionPoint;
+                Bounds bounds = logArtwork.bounds;
+                return new Vector2(bounds.center.x, bounds.max.y);
+            }
+        }
+
         public void MarkCollected()
         {
             // The scene owns this object, so checkpoint respawns leave it collected.

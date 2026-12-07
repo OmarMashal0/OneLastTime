@@ -48,6 +48,7 @@ public sealed class VillageHUD : MonoBehaviour
     [SerializeField] private Image pearl;
     [SerializeField] private Image pedestal;
     [SerializeField, Range(0, 1)] private float sanity = 1f;
+    public float Sanity => sanity;
     [SerializeField] private bool bossRoom;
     private static bool heardWarning;
     public void SetSanity(float normalized) => sanity = Mathf.Clamp01(normalized);
@@ -58,6 +59,12 @@ public sealed class VillageHUD : MonoBehaviour
 
     private void Update()
     {
+        if (blade != null && blade.gameObject.activeSelf && FindObjectOfType<OneLastTime.UI.PlayerHUD>() != null)
+        {
+            blade.gameObject.SetActive(false);
+            if (pearl != null) pearl.gameObject.SetActive(false);
+            if (pedestal != null) pedestal.transform.parent.gameObject.SetActive(false);
+        }
         float health = Mathf.Clamp01(player.Fraction);
         blade.sprite = damageStages[Mathf.RoundToInt((1f - health) * (damageStages.Length - 1))];
         AnimateHealth(health);

@@ -136,6 +136,7 @@ namespace OneLastTime.Player
                 (playerMovement != null && (!playerMovement.isActiveAndEnabled || (!playerMovement.canMove && !isAttacking)))) return;
             if (!attacksUnlocked || (playerMovement != null && (playerMovement.IsDashing || playerMovement.IsParrying || playerMovement.IsHealing))) return;
             if (playerHealth != null && playerHealth.IsDead) return;
+            if (playerMovement != null && playerMovement.CombatActionLocked) return;
             if (playerMovement != null && playerMovement.IsClimbing) return;
 
             bool isGrounded = playerMovement != null && playerMovement.IsGrounded;

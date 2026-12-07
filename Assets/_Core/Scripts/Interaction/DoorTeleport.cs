@@ -13,9 +13,46 @@ namespace OneLastTime.Interaction
         [Header("Teleport Target")]
         [SerializeField] private Transform destination;
         [SerializeField] private string destinationScene;
+        [SerializeField] private string destinationEntry;
+        private static string pendingScene, pendingEntry;
+        private bool waitForInteractRelease;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetEntry()
+        {
+            SceneManager.sceneLoaded -= PlaceAtEntry;
+            pendingScene = pendingEntry = null;
+        }
+
+        private static void PlaceAtEntry(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.name != pendingScene) return;
+            SceneManager.sceneLoaded -= PlaceAtEntry;
+            var marker = GameObject.Find(pendingEntry);
+            pendingScene = pendingEntry = null;
+            var player = FindObjectOfType<PlayerMovement>();
+            if (marker == null || player == null)
+            {
+                Debug.LogError("Door arrival marker or player is missing in " + scene.name);
+                return;
+            }
+            player.transform.position = marker.transform.position;
+            var scale = player.transform.localScale;
+            scale.x = Mathf.Abs(scale.x) * Mathf.Sign(marker.transform.lossyScale.x);
+            player.transform.localScale = scale;
+            var body = player.GetComponent<Rigidbody2D>();
+            if (body != null) { body.position = marker.transform.position; body.velocity = Vector2.zero; }
+            Physics2D.SyncTransforms();
+            if (CheckpointManager.Instance != null) CheckpointManager.Instance.SetEntryPosition(marker.transform.position);
+            var pet = FindObjectOfType<OneLastTime.Pet.PetFollower>();
+            if (pet != null) pet.SnapToPlayer();
+            var camera = FindObjectOfType<CameraFollow>();
+            if (camera != null) camera.SnapToTarget();
+            foreach (var door in FindObjectsOfType<DoorTeleport>()) door.waitForInteractRelease = true;
+        }
 
         [Header("Interaction")]
-        [SerializeField] private KeyCode interactKey = KeyCode.E;
+
         [SerializeField] private GameObject interactionPrompt;
 
         [Header("Player Scaling")]
@@ -65,7 +102,7 @@ namespace OneLastTime.Interaction
             interactableTarget = GetComponent<InteractableTarget>();
             if (interactableTarget != null)
             {
-                interactableTarget.canInteractCheck = () => !isTransitioning;
+                interactableTarget.canInteractCheck = () => !isTransitioning && !waitForInteractRelease;
             }
         }
 
@@ -95,6 +132,11 @@ namespace OneLastTime.Interaction
 
         void Update()
         {
+            if (waitForInteractRelease)
+            {
+                waitForInteractRelease = OneLastTime.GameInput.Held(OneLastTime.GameInput.Action.Interact);
+                return;
+            }
             // if handled by interactable target, do not double-check key
             if (interactableTarget != null) return;
 
@@ -199,6 +241,13 @@ namespace OneLastTime.Interaction
                     yield break;
                 }
                 ScreenFader.PrepareArrival(destinationScene, fadeDuration, blackoutHoldTime);
+                if (!string.IsNullOrWhiteSpace(destinationEntry))
+                {
+                    pendingScene = destinationScene;
+                    pendingEntry = destinationEntry;
+                    SceneManager.sceneLoaded -= PlaceAtEntry;
+                    SceneManager.sceneLoaded += PlaceAtEntry;
+                }
                 SceneManager.LoadSceneAsync(destinationScene, LoadSceneMode.Single);
                 yield break;
             }

@@ -177,7 +177,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3175230268386632953}
-  - component: {fileID: 5323439714955404347}
   m_Layer: 0
   m_Name: Watching Fox
   m_TagString: Untagged
@@ -203,35 +202,6 @@ Transform:
   m_Father: {fileID: 0}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &5323439714955404347
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4024988968791157450}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2da1cbd640c437b45aef1e1d697e65d2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  extraReach: 7
-  body: {fileID: 3000039183188870917}
-  idle: {fileID: -2971693347848559960, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  walk:
-  - {fileID: 7720816472080039225, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  - {fileID: -1451632941621411111, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  - {fileID: 5432738012681621767, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  - {fileID: -2971693347848559960, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  - {fileID: 6424060211678205828, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  - {fileID: 3996485973837529798, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  walkFps: 9
-  walkSpeed: 1.15
-  westCover: {fileID: 6875863601771842691}
-  eastCover: {fileID: 8167335052824069733}
-  watchDistance: 11
-  noticeDistance: 4.2
-  pauseSeconds: {x: 0.8, y: 1.2}
 --- !u!1 &6980212687055480250
 GameObject:
   m_ObjectHideFlags: 0

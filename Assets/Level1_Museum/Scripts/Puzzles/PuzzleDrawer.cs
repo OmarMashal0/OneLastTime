@@ -18,7 +18,7 @@ namespace OneLastTime.Interaction
         [SerializeField] private bool keyCollected = false;
 
         [Header("Interaction")]
-        [SerializeField] private KeyCode interactKey = KeyCode.E;
+
         [SerializeField] private GameObject interactionPrompt;
         [SerializeField] private InteractionPromptView promptView;
         [SerializeField] private float interactDistance = 2.8f;

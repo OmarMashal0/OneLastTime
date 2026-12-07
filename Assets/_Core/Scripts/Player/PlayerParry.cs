@@ -59,6 +59,7 @@ namespace OneLastTime.Player
                     animator.enabled = true;
             }
         }
+        private float PerfectBeatSeconds => Mathf.Max(.65f, perfectSlowSeconds);
 
         private void Awake()
         {
@@ -127,25 +128,32 @@ namespace OneLastTime.Player
             if (sound != null)
             {
                 var clip = perfect ? perfectSound : parrySound;
-                if (clip != null) sound.PlayOneShot(clip, 0.7f * OneLastTime.UI.GameMenu.SfxVolume);
+                if (clip != null) sound.PlayOneShot(clip, (perfect ? .9f : .7f) * OneLastTime.UI.GameMenu.SfxVolume);
             }
             var impact = Vector3.Lerp(transform.position, sourcePosition, 0.45f);
             impact = transform.position + Vector3.ClampMagnitude(impact - transform.position, 1.1f);
             Color color = perfect ? new Color(1f, 0.88f, 0.4f) : new Color(0.78f, 0.86f, 0.93f);
-            OneLastTime.Effects.ActionFeedback.Burst(impact, color, perfect ? 12 : 6);
-            OneLastTime.Effects.ActionFeedback.Ring(impact, color, perfect ? 1.1f : 0.6f);
-            if (perfect) OneLastTime.Effects.ActionFeedback.SlowMotion(perfectSlowSeconds, perfectSlowScale);
+            OneLastTime.Effects.ActionFeedback.Burst(impact, color, perfect ? 20 : 6);
+            OneLastTime.Effects.ActionFeedback.Ring(impact, color, perfect ? 2.2f : 0.6f);
+            if (perfect)
+            {
+                OneLastTime.Effects.ActionFeedback.SwordHit(impact, true);
+                OneLastTime.Effects.ActionFeedback.HitFlash(artwork, .1f);
+                OneLastTime.Effects.ActionFeedback.SlowMotion(PerfectBeatSeconds, Mathf.Min(.1f, perfectSlowScale));
+                var duel = FindObjectOfType<Level5Hideout.Enemies.YamiFightIntro>();
+                if (duel != null) duel.FocusPerfectParry();
+            }
             else OneLastTime.Effects.ActionFeedback.HitStop(0.04f);
             OneLastTime.Effects.ActionFeedback.Popup(transform.position + Vector3.up * 0.9f,
                 perfect ? "PERFECT" : "PARRY", color, feedbackFont);
             impactFrame = Mathf.Clamp((int)(elapsed / (regularWindow + recoveryTime) * frames.Length), 0, frames.Length - 1);
             holdPoseUntil = Time.time + (perfect ? 0.055f : 0.025f);
             var camera = FindObjectOfType<OneLastTime.Systems.CameraFollow>();
-            if (camera != null) camera.StartCoroutine(camera.Shake(perfect ? 0.18f : 0.08f, perfect ? 0.12f : 0.025f));
+            if (camera != null) camera.StartCoroutine(camera.Shake(perfect ? 0.24f : 0.08f, perfect ? 0.2f : 0.025f));
             else
             {
                 var forestCamera = Camera.main != null ? Camera.main.GetComponent<Level3Bamboo.CameraFollow2D>() : null;
-                if (forestCamera != null) forestCamera.Shake(perfect ? 0.18f : 0.08f, perfect ? 0.12f : 0.025f);
+                if (forestCamera != null) forestCamera.Shake(perfect ? 0.24f : 0.08f, perfect ? 0.2f : 0.025f);
             }
             return perfect ? 0 : Mathf.CeilToInt(damage * 0.5f);
         }
@@ -153,6 +161,8 @@ namespace OneLastTime.Player
         public void Counter(Component attacker)
         {
             if (attacker == null || !IsBusy || !perfectResolved || counterRoutine != null) return;
+            var yami = attacker.GetComponentInParent<Level5Hideout.Enemies.Yami>();
+            if (yami != null) yami.PerfectParried();
             var forest = attacker.GetComponentInParent<Level3Bamboo.ForestEnemy>();
             if (forest != null) forest.Stagger(staggerSeconds + 0.5f);
             counterRoutine = StartCoroutine(CounterSequence(attacker));
@@ -161,7 +171,7 @@ namespace OneLastTime.Player
         private IEnumerator CounterSequence(Component attacker)
         {
             float beat = 0f;
-            while (beat < perfectSlowSeconds)
+            while (beat < PerfectBeatSeconds)
             {
                 yield return null;
                 if (!GameInput.Blocked && Time.timeScale > 0f) beat += Time.unscaledDeltaTime;
@@ -178,6 +188,7 @@ namespace OneLastTime.Player
         private void StrikeCounter(Component attacker)
         {
             if (attacker == null || !attacker.gameObject.activeInHierarchy) return;
+            if (attacker.GetComponentInParent<Level5Hideout.Enemies.Yami>() != null) return;
             var forest = attacker.GetComponentInParent<Level3Bamboo.ForestEnemy>();
             var guard = attacker.GetComponentInParent<EnemyCombat>();
             var ghost = attacker.GetComponentInParent<FakeEnemy>();

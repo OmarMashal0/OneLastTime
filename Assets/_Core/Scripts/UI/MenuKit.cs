@@ -37,6 +37,20 @@ namespace OneLastTime.UI
         static TMP_FontAsset font;
         static TMP_FontAsset combatFont;
         public static TMP_FontAsset CombatFont => combatFont != null ? combatFont : (combatFont = Resources.Load<TMP_FontAsset>("Fonts/PressStart2P-Regular SDF"));
+        public static void ApplyPressStartMenu(Transform root)
+        {
+            if (CombatFont == null || root == null) return;
+            foreach (var text in root.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                text.font = CombatFont;
+                bool title = text.name == "Title";
+                float size = title ? (text.text == "PAUSED" ? 72f : 40f) : text.name == "Note" ? 20f : text.name.EndsWith(" Header") ? 24f : 30f;
+                text.enableAutoSizing = true;
+                text.fontSizeMin = title ? 28f : 18f;   // only shrinks a label that truly does not fit
+                text.fontSizeMax = size;
+                text.fontSize = size;
+            }
+        }
         public static bool UsesPressStart => UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level1_Museum/") || UnityEngine.SceneManagement.SceneManager.GetActiveScene().path.StartsWith("Assets/Level4_Temple/");
         static TMP_FontAsset forestFont;
         public static TMP_FontAsset Font
@@ -151,7 +165,7 @@ namespace OneLastTime.UI
             if (Font != null) t.font = Font;
             t.text = text;
             t.fontSize = size;
-            if (UsesPressStart) { t.enableAutoSizing = true; t.fontSize = size * 0.65f; t.fontSizeMin = Mathf.Min(8f, size * 0.65f); t.fontSizeMax = size * 0.65f; t.margin = new Vector4(2, 1, 2, 1); }
+            if (UsesPressStart) { t.enableAutoSizing = false; t.fontSize = size * 0.8f; t.margin = new Vector4(2, 1, 2, 1); }   // the pixel font runs wide; fixed size so rows never shrink it
             t.color = color;
             t.alignment = align;
             t.raycastTarget = false;
@@ -206,7 +220,8 @@ namespace OneLastTime.UI
             var lr = labelText.rectTransform;
             lr.anchorMin = Vector2.zero;
             lr.anchorMax = new Vector2(0.5f, 1f);
-            lr.offsetMin = new Vector2(64f, 0f);
+            float cursorWidth = Mathf.Min(fontSize * 1.9f, 110f);
+            lr.offsetMin = new Vector2(Mathf.Max(64f, cursorWidth + 18f), 0f);   // text starts after the sword
             lr.offsetMax = Vector2.zero;
 
             cursor = NewImage(row, "Cursor", Sword, Color.white);
@@ -214,7 +229,7 @@ namespace OneLastTime.UI
             cr.anchorMin = cr.anchorMax = new Vector2(0f, 0.5f);
             cr.pivot = new Vector2(0f, 0.5f);
             cr.anchoredPosition = new Vector2(6f, 0f);
-            cr.sizeDelta = new Vector2(fontSize * 1.9f, fontSize * 0.7f);
+            cr.sizeDelta = new Vector2(cursorWidth, cursorWidth * 0.37f);
             cursor.enabled = false;
             return row;
         }

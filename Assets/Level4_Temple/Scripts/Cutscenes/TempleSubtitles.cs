@@ -102,7 +102,7 @@ public class TempleSubtitles : MonoBehaviour
             else
                 voice.UnPause();
         }
-        if (Time.time >= hideAt)
+        if (Time.time >= hideAt || (Time.timeScale > 0f && Input.GetKeyDown(KeyCode.Space)))
             Hide(speaker);
     }
 

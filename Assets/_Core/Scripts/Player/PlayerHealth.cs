@@ -17,6 +17,10 @@ namespace OneLastTime.Player
         private PlayerMovement playerMovement;
         private int combatHealth = 100;
         public int CurrentHealth => combatHealth;
+        internal void RestoreTransitionHealth(int value)
+        {
+            if (!isDead) combatHealth = Mathf.Clamp(value, 1, MaxHealth);
+        }
         public int MaxHealth => 100 + OneLastTime.PlayerProgression.HealthBonus;
         private int previousMaxHealth;
         private void ApplyUpgrades()
@@ -93,7 +97,7 @@ namespace OneLastTime.Player
         {
             bool protectedFromDamage = Time.time < protectedUntil;
             if (isDead || amount <= 0 || (protectedFromDamage && !(attacker is Reina)) ||
-                (playerMovement != null && (!playerMovement.isActiveAndEnabled || !playerMovement.canMove || playerMovement.IsDashing))) return 0;
+                (playerMovement != null && (!playerMovement.isActiveAndEnabled || !playerMovement.canMove || playerMovement.IsDashing || playerMovement.IsSpecialDashing))) return 0;
             var parry = GetComponent<PlayerParry>();
             if (parry != null)
             {

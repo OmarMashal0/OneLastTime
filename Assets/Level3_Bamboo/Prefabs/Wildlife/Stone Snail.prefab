@@ -186,7 +186,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3905703802613714909}
-  - component: {fileID: 6764077845946417843}
   m_Layer: 0
   m_Name: Stone Snail
   m_TagString: Untagged
@@ -214,35 +213,6 @@ Transform:
   m_Father: {fileID: 0}
   m_RootOrder: 0
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &6764077845946417843
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7827044260159993665}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0bc6dd531bd74b34b91f9eb887fe8f6c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  extraReach: 1
-  body: {fileID: 6775789064591001286}
-  crawl:
-  - {fileID: 8155158102783163604, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  - {fileID: -1247117920766313687, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  - {fileID: 5163570949772065826, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  - {fileID: -2266330674739711969, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  - {fileID: 749750500756387894, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  - {fileID: -6976490319274998101, guid: f359c3c5f0edabd468d9ba89d959a20d, type: 3}
-  path:
-  - {fileID: 8702131277934921287}
-  - {fileID: 5262728389667865166}
-  - {fileID: 332466153202814171}
-  speed: 0.03
-  crawlFps: 3
-  crawlFor: {x: 4, y: 9}
-  restFor: {x: 2, y: 5}
 --- !u!1 &8516380424165326058
 GameObject:
   m_ObjectHideFlags: 0

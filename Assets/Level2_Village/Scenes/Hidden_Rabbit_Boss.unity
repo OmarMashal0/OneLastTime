@@ -1300,24 +1300,8 @@ PrefabInstance:
       value: 0.018869318
       objectReference: {fileID: 0}
     - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: moveSpeed
-      value: 5.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: jumpVelocity
-      value: 11.25
-      objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: wallJumpForce.x
-      value: 7
-      objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
-      propertyPath: wallJumpForce.y
-      value: 11.25
-      objectReference: {fileID: 0}
-    - target: {fileID: 7475819811607952830, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
       propertyPath: whatIsGround.m_Bits
-      value: 8
+      value: 72
       objectReference: {fileID: 0}
     - target: {fileID: 7475819811607952832, guid: 673ad64c4a5c3be4c8da20b950bf9810, type: 3}
       propertyPath: attacksUnlocked
@@ -1545,6 +1529,7 @@ MonoBehaviour:
   target: {fileID: 277353527}
   dialogueZoom: 1.3
   dialogueDrop: 0.85
+  villageGround: {fileID: 0}
 --- !u!1001 &733954693
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2846,7 +2831,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -12, y: -27}
+  m_AnchoredPosition: {x: -12, y: -112}
   m_SizeDelta: {x: 340, y: 100}
   m_Pivot: {x: 1, y: 1}
 --- !u!222 &1812000042
@@ -3739,7 +3724,7 @@ Transform:
   m_GameObject: {fileID: 1860000201}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -5.24, y: -23.15, z: 0}
-  m_LocalScale: {x: 0.1499, y: 0.1499, z: 0.1499}
+  m_LocalScale: {x: 0.12, y: 0.12, z: 0.12}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 0}
@@ -3882,6 +3867,8 @@ MonoBehaviour:
   walkSpeed: 6.5
   sprintSpeed: 11
   teleportDistance: 15
+  steadyFollow: 1
+  hopOnlyOverSteps: 0
   jumpForce: 10
   wallCheckDistance: 0.4
   groundLayer:
