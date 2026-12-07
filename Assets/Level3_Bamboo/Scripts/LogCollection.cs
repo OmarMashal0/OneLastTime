@@ -63,7 +63,7 @@ namespace Level3Bamboo
         public Sprite released;
         [Min(0f)] public float interactionDistance = 1.25f;
         public LayerMask obstructionLayers = ~0;
-        [Min(0f)] public float promptHeight = 1.38f;
+        [Min(0f)] public float promptHeight = 0.08f;
         [Min(0.01f)] public float pressedSeconds = 0.12f;
         [Min(0.01f)] public float releasedSeconds = 0.12f;
 
@@ -72,7 +72,6 @@ namespace Level3Bamboo
         private CollectibleLog candidate;
         private Vector2 feedbackPosition;
         private float feedbackElapsed;
-        private float promptBob;
         private float readyElapsed;
         private bool showingFeedback;
         private bool consumedKey;
@@ -209,7 +208,6 @@ namespace Level3Bamboo
 
             // Keep the ready animation quiet until E is pressed.
             float wave = Mathf.Sin(readyElapsed * Mathf.PI * 2f / 1.45f);
-            promptBob = wave * 3.5f;
             prompt.sprite = wave >= 0.15f ? highlighted : idle;
             float brightness = Mathf.Lerp(0.78f, 1f, (wave + 1f) * 0.5f);
             prompt.color = new Color(brightness, brightness, brightness, 1f);
@@ -232,9 +230,9 @@ namespace Level3Bamboo
             if (!prompt.enabled)
                 return;
 
-            Vector2 target = showingFeedback ? feedbackPosition : candidate.InteractionPoint;
+            if (!showingFeedback && candidate == null) return;
+            Vector2 target = showingFeedback ? feedbackPosition : candidate.PromptPoint;
             Vector3 screen = gameplayCamera.WorldToScreenPoint(target + Vector2.up * promptHeight);
-            screen.y += promptBob;
             var promptParent = (RectTransform)prompt.transform.parent;
             var uiCamera = hudCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : hudCanvas.worldCamera;
             if (screen.z <= 0f || !RectTransformUtility.ScreenPointToLocalPointInRectangle(promptParent, screen, uiCamera, out Vector2 point))
@@ -243,11 +241,8 @@ namespace Level3Bamboo
                 return;
             }
 
-            Rect bounds = promptParent.rect;
-            Vector2 halfSize = prompt.rectTransform.rect.size * 0.5f;
-            point.x = Mathf.Clamp(point.x, bounds.xMin + halfSize.x, bounds.xMax - halfSize.x);
-            point.y = Mathf.Clamp(point.y, bounds.yMin + halfSize.y, bounds.yMax - halfSize.y);
-            prompt.rectTransform.anchoredPosition = point;
+            // The converted point is relative to the parent pivot. The prompt uses a bottom pivot.
+            prompt.rectTransform.localPosition = point;
         }
 
         private CollectibleLog FindClosestLog()
@@ -291,7 +286,7 @@ namespace Level3Bamboo
             if (!collectedIds.Add(log.logId))
                 return;
 
-            feedbackPosition = log.InteractionPoint;
+            feedbackPosition = log.PromptPoint;
             log.MarkCollected();
             candidate = null;
 

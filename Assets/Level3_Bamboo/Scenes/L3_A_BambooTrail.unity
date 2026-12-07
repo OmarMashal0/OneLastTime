@@ -7997,7 +7997,7 @@ MonoBehaviour:
   obstructionLayers:
     serializedVersion: 2
     m_Bits: 4294967295
-  promptHeight: 1.38
+  promptHeight: 0.20
   pressedSeconds: 0.12
   releasedSeconds: 0.12
 --- !u!1 &161172650
@@ -25908,6 +25908,10 @@ PrefabInstance:
       propertyPath: player
       value: 
       objectReference: {fileID: 386092867}
+    - target: {fileID: 6593630662120105302, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
+      propertyPath: caveZone
+      value:
+      objectReference: {fileID: 1636162973}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e0302dcdeecb0164aba420cea82968c8, type: 3}
 --- !u!1 &864479317
@@ -52694,7 +52698,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1291706280}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 132.6745, y: -7.18, z: 0}
+  m_LocalPosition: {x: 133.6945, y: -7.18, z: 0}
   m_LocalScale: {x: 0.9, y: 0.9, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -53184,8 +53188,8 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 119.38, y: 111.91875}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_SizeDelta: {x: 179.07, y: 167.88}
+  m_Pivot: {x: 0.5, y: 0}
 --- !u!222 &1337583202
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -55180,7 +55184,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1472076016}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 58.634224, y: -6.57, z: 0}
+  m_LocalPosition: {x: 58.124224, y: -6.57, z: 0}
   m_LocalScale: {x: 1.3859, y: 1.3859, z: 1.3859}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -55233,7 +55237,7 @@ SpriteRenderer:
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 2
-  m_Size: {x: 102.34137, y: 1}
+  m_Size: {x: 101.60539, y: 1}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -55257,7 +55261,7 @@ BoxCollider2D:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
     oldSize: {x: 1, y: 1}
-    newSize: {x: 102.34137, y: 1}
+    newSize: {x: 101.60539, y: 1}
     adaptiveTilingThreshold: 0.5
     drawMode: 2
     adaptiveTiling: 0
@@ -56785,7 +56789,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1545915257}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 135.16225, y: -6.57, z: 0}
+  m_LocalPosition: {x: 135.67225, y: -6.57, z: 0}
   m_LocalScale: {x: 1.3859, y: 1.3859, z: 1.3859}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -56810,7 +56814,7 @@ BoxCollider2D:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
     oldSize: {x: 1, y: 1}
-    newSize: {x: 4.0951777, y: 1}
+    newSize: {x: 3.35920, y: 1}
     adaptiveTilingThreshold: 0.5
     drawMode: 2
     adaptiveTiling: 0
@@ -56864,7 +56868,7 @@ SpriteRenderer:
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 2
-  m_Size: {x: 4.0951777, y: 1}
+  m_Size: {x: 3.35920, y: 1}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -58337,7 +58341,6 @@ MonoBehaviour:
   moveSeconds: 1.3
   holdSeconds: 2.2
   settleSeconds: 0.8
-  graceSeconds: 1
   shaft: {fileID: 1989634367}
   body: {fileID: 386092862}
   climbWalls:
@@ -59042,7 +59045,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1710341737}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 129.2, y: -7.18, z: 0}
+  m_LocalPosition: {x: 128.18, y: -7.18, z: 0}
   m_LocalScale: {x: 1.15, y: 1.15, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -62031,7 +62034,7 @@ Transform:
   m_GameObject: {fileID: 1839284626}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 130.9381, y: -6.57, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.74, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 819754096}

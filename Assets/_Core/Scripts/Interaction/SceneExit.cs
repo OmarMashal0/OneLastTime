@@ -51,7 +51,12 @@ namespace OneLastTime.Interaction
         private IEnumerator Depart()
         {
             if (delay > 0) yield return new WaitForSeconds(delay);
-            SceneFader.Ensure().FadeToScene(nextScene);
+            string from = gameObject.scene.name;
+            bool crossingLevels = (from == "03_MuseumEscape" && nextScene == "L2_A_VillageChase")
+                || (from == "L2_A_VillageChase" && nextScene == "L3_A_BambooTrail")
+                || (from == "L3_B_RiverCrossing" && nextScene == "L4_A_TempleCollapse")
+                || (from == "L4_Cutscene" && nextScene == "L5_A_HallwayCollapse");
+            SceneFader.Ensure().FadeToScene(nextScene, crossingLevels);
         }
     }
 }
