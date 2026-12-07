@@ -10,7 +10,7 @@ namespace OneLastTime.Interaction
     public class NPCConfrontation : MonoBehaviour
     {
         [Header("Interaction")]
-        [SerializeField] private KeyCode interactKey = KeyCode.E;
+
         [SerializeField] private GameObject interactionPrompt;
 
         [Header("NPC References")]

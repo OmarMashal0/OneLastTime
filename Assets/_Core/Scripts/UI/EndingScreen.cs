@@ -30,7 +30,7 @@ namespace OneLastTime.UI
             { "PROGRAMMING", "A random group of four.\n\"It worked on our computers.\"" },
             { "GAME DESIGN", "\"What if we also added...\"" },
             { "LEVEL DESIGN", "Yep, the same four students.\nEvery wall has a purpose.\nSome of them even have collision." },
-            { "ART & ANIMATION", "Guess who.\nRyu's chiropractor has requested anonymity." },
+            { "ART & ANIMATION", "Guess who." },
             { "COMBAT DESIGN", "Yami\nYes, the villain.\nHe reviewed the balance changes.\nHe disagreed with all of them." },
             { "MUSIC & SOUND", "The same four, again.\nThe same sounds, heard approximately\nnine million times." },
             { "RACCOON SUPERVISION", "Nobody.\nThat explains a lot." },

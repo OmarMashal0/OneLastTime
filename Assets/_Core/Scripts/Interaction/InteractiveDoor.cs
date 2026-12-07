@@ -17,7 +17,7 @@ namespace OneLastTime.Interaction
         [SerializeField] private Animator animator;
 
         [Header("Interaction")]
-        [SerializeField] private KeyCode interactKey = KeyCode.E;
+
         [SerializeField] private GameObject interactionPrompt;
         [SerializeField] private InteractionPromptView promptView;
         [SerializeField] private float interactionDistance = 2.5f;
