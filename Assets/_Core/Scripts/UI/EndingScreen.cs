@@ -35,7 +35,8 @@ namespace OneLastTime.UI
             { "MUSIC & SOUND", "The same four, again.\nThe same sounds, heard approximately\nnine million times." },
             { "RACCOON SUPERVISION", "Nobody.\nThat explains a lot." },
             { "FINANCIAL DEPARTMENT", "The trader.\nHe gave us coffee instead of skill points." },
-            { "SPECIAL THANKS", "Dr. Nahla Barakat\nTeaching Assistant Meriam Sherif\n\nAnd our friends and families\nfor occasionally reminding us to eat." },
+            { "FINAL FIGHT CONSULTANT", "Amr San\nA real gamer and Mash3aloskie's friend.\nYami got harder because of him." },
+            { "SPECIAL THANKS", "Dr. Nahla Barakat\nTA Meriam Sherif\n\nAnd our friends and families\nfor occasionally reminding us to eat." },
             { "THANK YOU FOR PLAYING", "You could have spent this time sleeping.\nWe appreciate your sacrifice." },
             { "NO RACCOONS WERE HARMED", "" }
         };
@@ -73,7 +74,7 @@ namespace OneLastTime.UI
 
         private IEnumerator Sequence()
         {
-            yield return ShowCard("The End", 2f);
+            yield return ShowCard("The End", 3.5f, 1.2f);
             if (!skip) yield return ShowCard("One Last Time", 3f);
             stage = 2;
             Canvas.ForceUpdateCanvases();
@@ -107,12 +108,12 @@ namespace OneLastTime.UI
             returnButton.Select();
         }
 
-        private IEnumerator ShowCard(string text, float seconds)
+        private IEnumerator ShowCard(string text, float seconds, float fadeOut = .3f)
         {
             cardText.text = text;
             for (float elapsed = 0; elapsed < seconds && !skip; elapsed += Time.unscaledDeltaTime)
             {
-                card.alpha = Mathf.Min(Mathf.Clamp01(elapsed / .25f), Mathf.Clamp01((seconds - elapsed) / .3f));
+                card.alpha = Mathf.Min(Mathf.Clamp01(elapsed / .25f), Mathf.Clamp01((seconds - elapsed) / fadeOut));
                 yield return null;
             }
             card.alpha = 0;
@@ -198,7 +199,7 @@ namespace OneLastTime.UI
             roll.sizeDelta = new Vector2(1600, rollHeight);
             studio = Group("Tota Studio", canvas.transform);
             Text(studio.transform, "Studio Name", "TOTA", 44, 310, ivory);
-            Text(studio.transform, "Studio Subtitle", "The 3-Month-Old Cutie Pie Studios", 20, 245, gold);
+            Text(studio.transform, "Studio Subtitle", "Cutie Pie Studios", 20, 245, gold);
             var logoRect = MenuKit.NewRect("Tota Animation", studio.transform);
             logoRect.sizeDelta = new Vector2(310, 310);
             logoRect.anchoredPosition = new Vector2(0, 20);

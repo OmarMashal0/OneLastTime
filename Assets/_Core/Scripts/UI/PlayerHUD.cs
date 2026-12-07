@@ -95,7 +95,7 @@ namespace OneLastTime.UI
             chipSprite = Resources.Load<Sprite>("HUD/HudChip");
             keySprite = Resources.Load<Sprite>("HUD/HudKey");
             barSprite = Resources.Load<Sprite>("HUD/HudBar");
-            hasSanity = bamboo != null || village != null;
+            hasSanity = true;   // shown in every level; stays full where nothing drains it
 
             var panel = MenuKit.NewRect("Panel", canvas.transform);
             panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0, 1);
@@ -289,8 +289,8 @@ namespace OneLastTime.UI
 
         const float PanelH = 214f, RowX = 34f;
         static Sprite rounded, roundedOutline;
-        static Sprite Rounded() => rounded != null ? rounded : rounded = MakeRounded(false);
-        static Sprite RoundedOutline() => roundedOutline != null ? roundedOutline : roundedOutline = MakeRounded(true);
+        internal static Sprite Rounded() => rounded != null ? rounded : rounded = MakeRounded(false);
+        internal static Sprite RoundedOutline() => roundedOutline != null ? roundedOutline : roundedOutline = MakeRounded(true);
 
         // 9-sliceable rounded rect made at runtime (r = 8 px), optionally just a 2 px ring
         static Sprite MakeRounded(bool outline)
