@@ -15,7 +15,8 @@ namespace Level3Bamboo
         public BoxCollider2D damageCollider;
         public SpriteRenderer artwork;
         public Animator animator;
-        public EnemyHealthBar healthBar;
+        [Tooltip("The fill sprite of the small bar above the enemy; its parent is hidden at 0 health.")]
+        public SpriteRenderer healthFill;
         public int maxHealth = 20;
         public int contactDamage = 15;
 
@@ -23,7 +24,8 @@ namespace Level3Bamboo
         [Header("Sounds")]
         public AudioSource audioSource;
         public AudioClip attackSound;   // when an eye warns, or Badawy summons
-        public EnemyHitEffect hitEffect;
+        [Tooltip("Particle burst spawned on a katana hit; its first particle system takes the hit colours.")]
+        public ParticleSystem hitBurst;
         public Color hitColor = Color.white;
         public Color hitAccent = Color.white;
         public AudioClip[] hitSounds = new AudioClip[2];
@@ -64,6 +66,14 @@ namespace Level3Bamboo
         private readonly System.Collections.Generic.List<RaycastHit2D> hits = new System.Collections.Generic.List<RaycastHit2D>();
 
         // Start is called before the first frame update
+        void ShowHealth()
+        {
+            healthFill.transform.parent.gameObject.SetActive(Health > 0);
+            var scale = healthFill.transform.localScale;
+            scale.x = Mathf.Clamp01(Health / (float)Mathf.Max(1, maxHealth));
+            healthFill.transform.localScale = scale;
+        }
+
         void Start()
         {
             if (!initialized)
@@ -92,7 +102,7 @@ namespace Level3Bamboo
             player.KatanaSwung += OnSwing;
             artwork.color = Color.white;
             Play("Idle");
-            healthBar.SetHealth(Health, maxHealth);
+            ShowHealth();
         }
 
         void OnDisable()
@@ -330,9 +340,15 @@ namespace Level3Bamboo
             OneLastTime.Effects.ActionFeedback.DamageNumber(
                 new Vector3(damageCollider.bounds.center.x, damageCollider.bounds.max.y, transform.position.z),
                 before - Health, Health == 0 || damage > OneLastTime.PlayerProgression.SwordDamage(katanaDamage), critical);
-            healthBar.SetHealth(Health, maxHealth);
-            if (hitEffect != null)
-                Instantiate(hitEffect, target, Quaternion.identity).Play(hitColor, hitAccent, false);
+            ShowHealth();
+            if (hitBurst != null)
+            {
+                var burst = Instantiate(hitBurst, target, Quaternion.identity);
+                var main = burst.main;
+                main.startColor = new ParticleSystem.MinMaxGradient(hitColor, hitAccent);
+                burst.Play(false);
+                Destroy(burst.gameObject, 0.65f);
+            }
             if (hitSounds.Length == 2 && hitSounds[0] != null && hitSounds[1] != null)
             {
                 audioSource.PlayOneShot(hitSounds[nextHitSound], 0.45f);

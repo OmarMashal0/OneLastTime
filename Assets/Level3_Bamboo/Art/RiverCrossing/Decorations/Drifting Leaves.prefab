@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 3367147686704170855}
   - component: {fileID: 250015182142413522}
   - component: {fileID: 3664369282490622385}
-  - component: {fileID: 7085768872102099117}
+  - component: {fileID: 5046446083672246837}
   m_Layer: 0
   m_Name: Drifting Leaves
   m_TagString: Untagged
@@ -106,7 +106,7 @@ Animator:
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorControllerStateOnDisable: 0
---- !u!114 &7085768872102099117
+--- !u!114 &5046446083672246837
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -115,10 +115,14 @@ MonoBehaviour:
   m_GameObject: {fileID: 6025677751900751689}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a868ab46f7e473945b1a96d5529151d3, type: 3}
+  m_Script: {fileID: 11500000, guid: b01b4b15a53260a44ad0e1b69bebcec3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  range: {x: 3, y: -1.35}
-  speed: 0.11
+  kind: 6
+  art: {fileID: 250015182142413522}
   phase: 0
-  driftAcross: 1
+  speed: 0.11
+  brightness: 0.8
+  range: {x: 3, y: -1.35}
+  wingsUp: {fileID: 0}
+  flapEverySeconds: 5

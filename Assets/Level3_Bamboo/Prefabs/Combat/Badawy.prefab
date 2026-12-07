@@ -100,12 +100,14 @@ MonoBehaviour:
   damageCollider: {fileID: 7129935722819889094}
   artwork: {fileID: 7836404032099066059}
   animator: {fileID: 3575504018643495258}
-  healthBar: {fileID: 3151527301342807875}
+  healthBar: {fileID: 0}
+  healthFill: {fileID: 6967974659905738382}
   maxHealth: 100
   contactDamage: 18
   audioSource: {fileID: 0}
   attackSound: {fileID: 0}
   hitEffect: {fileID: 0}
+  hitBurst: {fileID: 0}
   hitColor: {r: 1, g: 1, b: 1, a: 1}
   hitAccent: {r: 1, g: 1, b: 1, a: 1}
   hitSounds:
@@ -278,19 +280,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 7045905974901238777, guid: fb11abe7ffe692649a51471c59f4c0be, type: 3}
   m_SourcePrefab: {fileID: 100100000, guid: fb11abe7ffe692649a51471c59f4c0be, type: 3}
---- !u!114 &3151527301342807875 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 7045905974901238777, guid: fb11abe7ffe692649a51471c59f4c0be, type: 3}
+--- !u!212 &6967974659905738382 stripped
+SpriteRenderer:
+  m_CorrespondingSourceObject: {fileID: 3082528455316437556, guid: fb11abe7ffe692649a51471c59f4c0be, type: 3}
   m_PrefabInstance: {fileID: 5365035399635905722}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 673cdffaeaf5a3b49bd6b031a101fade, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!4 &8130795774992477968 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4224953594876380074, guid: fb11abe7ffe692649a51471c59f4c0be, type: 3}

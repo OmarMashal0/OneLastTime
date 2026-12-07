@@ -34,7 +34,7 @@ namespace OneLastTime.Interaction
             var health = player.GetComponent<OneLastTime.Player.PlayerHealth>();
             if (health != null && health.IsDead) return;
             if (requireVillageNote && !NoticeboardRunes.ScrollHotbar.NoteIdentified) return;
-            if (crossing != null && (!crossing.Complete || !Level3Bamboo.River.RiverWatcherReveal.SeenThisRun)) return;
+            if (crossing != null && (!crossing.Complete || !Level3Bamboo.River.RiverCrossing.SeenThisRun)) return;
             Leave();
         }
         public void Leave()

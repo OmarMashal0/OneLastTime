@@ -20,9 +20,7 @@ namespace Level3Bamboo
         public PlayerMovement movement;
         [Tooltip("Trigger along the cave floor, from the landing to the tunnel. Running or jumping here wakes her.")]
         public PlayerTriggerZone lowerPath;
-        [Tooltip("The wall-jump shaft. Jumps in here never wake her.")]
-        public WallClimbShaft escapeShaft;
-        public BearIntroduction introduction;
+        public CaveZone cave;
         [Tooltip("Plays the Sleep, Wake, Run and Stand clips (Animator triggers with the same names).")]
         public Animator animator;
         public SpriteRenderer art;
@@ -93,7 +91,7 @@ namespace Level3Bamboo
 
             if (Time.timeScale <= 0f || player.IsDead || player.ControlsLocked)
                 return false;
-            if (!introduction.Listening || !lowerPath.PlayerInside || escapeShaft.PlayerInside)
+            if (!cave.Listening || !lowerPath.PlayerInside || cave.InShaft)
                 return false;
 
             // Check the held key directly: upgrades and leftover running velocity must not make sneaking noisy.

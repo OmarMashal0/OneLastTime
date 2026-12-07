@@ -94,7 +94,6 @@ GameObject:
   m_Component:
   - component: {fileID: 3666428217443181838}
   - component: {fileID: 994528674098435437}
-  - component: {fileID: 7955217023334187116}
   m_Layer: 0
   m_Name: HangingVines
   m_TagString: Untagged
@@ -126,7 +125,7 @@ Animator:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5968131467574494040}
-  m_Enabled: 1
+  m_Enabled: 0
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 9100000, guid: 86496b6b3de46d54eb04c9a9dfce6ebc, type: 2}
   m_CullingMode: 1
@@ -138,22 +137,3 @@ Animator:
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorControllerStateOnDisable: 0
---- !u!114 &7955217023334187116
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5968131467574494040}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ed744b9ebbdb78f43bcb83e784402691, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  animator: {fileID: 994528674098435437}
-  animationSpeed: 1
-  phase: 0
-  mistRenderer: {fileID: 0}
-  opacity: 1
-  driftDistance: 1.25
-  driftSeconds: 18

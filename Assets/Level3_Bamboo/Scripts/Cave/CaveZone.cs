@@ -1,3 +1,5 @@
+using System.Collections;
+using TMPro;
 using UnityEngine;
 
 namespace Level3Bamboo
@@ -13,6 +15,10 @@ namespace Level3Bamboo
     // counter drops by one for each of them (only for those). Logs he already carried out stay collected.
     // Every other log is left alone.
     // (The team's PlayerMovement already walks slowly with Left Shift everywhere; the cave only lowers that speed.)
+    // It also runs the cave's pieces: the wall torch Ryu picks up (F toggles it), the cracked ground that
+    // drops him in, the camera introduction of the sleeping family, and wall-jumping in the escape shaft.
+    // Runs after the team's PlayerMovement, so the shaft's velocity change is the one that counts.
+    [DefaultExecutionOrder(50)]
     public class CaveZone : MonoBehaviour
     {
         public BambooPlayerController player;
@@ -31,10 +37,68 @@ namespace Level3Bamboo
 
         [Header("Reset for another try")]
         public SleepingBear bear;
-        public TorchPickup torch;
-        public CrackedGround crackedGround;
-        public BearIntroduction introduction;
-        public WallClimbShaft escapeShaft;
+
+        [Header("Torch: on the wall bracket, E picks it up, F switches it")]
+        public Collider2D playerCollider;
+        public Transform torchBracket;
+        [Tooltip("The burning torch, its glow and its light mask on the bracket.")]
+        public GameObject wallTorch;
+        public SpriteRenderer keyPrompt;
+        public float torchReach = 1.3f;
+        public Vector2 promptOffset = new Vector2(0f, 0.9f);
+        [Tooltip("The torch in Ryu's hand (child of Ryu) with its Lit/Unlit animator.")]
+        public GameObject handTorch;
+        public Animator handAnimator;
+        public GameObject handGlow;
+        public TMP_Text torchHint;
+        public float hintSeconds = 2.5f;
+        public AudioSource torchSound;
+        [Tooltip("On the hand torch: plays the on/off clicks.")]
+        public AudioSource toggleSound;
+        public AudioClip pickupClip, onClip, offClip;
+
+        [Header("Cracked ground over the cave")]
+        public PlayerTriggerZone crackTrigger;
+        public Collider2D groundSupport;
+        public Animator groundAnimator;
+        public SpriteRenderer groundArt;
+        public Sprite wholeGround;
+        public AudioSource crackSound;
+        public AudioClip collapseClip;
+        public float crackSeconds = 0.3f;
+        public float dropSeconds = 0.4f;
+
+        [Header("Introduction: camera shows the sleeping family after each fall")]
+        public Transform family;
+        public GameObject caption;
+        public float zoomSize = 3.6f;
+        public float moveSeconds = 1.3f;
+        public float holdSeconds = 2.4f;
+        public float settleSeconds = 0.8f;
+        [Tooltip("After the introduction, running counts once left/right is released, or after this many seconds.")]
+        public float graceSeconds = 1f;
+
+        [Header("Escape shaft: wall-slide and wall-jump on these walls only")]
+        public PlayerTriggerZone shaft;
+        public Rigidbody2D body;
+        public Collider2D[] climbWalls;
+        public float slideSpeed = 1.6f;
+        public Vector2 jumpVelocity = new Vector2(6.5f, 13f);
+        public float pushSeconds = 0.18f;
+        public float wallCheckDistance = 0.12f;
+
+        public bool InShaft => shaft != null && shaft.PlayerInside;
+        // the bear listens for running only after the introduction, once left/right was let go
+        public bool Listening { get; private set; }
+
+        bool torchHeld, torchLit;
+        float hintTimer;
+        bool cracking, collapsed, wasOnCrack;
+        float crackTimer;
+        bool introPlayed, introPlaying, introDone;
+        float normalZoom, graceTimer;
+        int queuedJumpSide, pushSide;
+        float pushTimer;
 
         public float caveSneakSpeed = 2.2f;
         [Tooltip("The lowest point the camera may show while Ryu is in the cave.")]
@@ -56,6 +120,10 @@ namespace Level3Bamboo
             normalSneakSpeed = movement.sneakSpeed;
             normalCameraBottom = cameraFollow.groundBottomY;
             instruction.SetActive(false);
+            keyPrompt.enabled = false;
+            handTorch.SetActive(false);
+            caption.SetActive(false);
+            groundAnimator.Play("Intact");
             player.Respawned += OnRespawned;
         }
 
@@ -79,7 +147,7 @@ namespace Level3Bamboo
                 return;
             PlayerInside = false;
             // Climbed out of the shaft: later deaths respawn on the far side, and the cave is reset.
-            if (escapeShaft.PlayerInside)
+            if (InShaft)
             {
                 player.SetCheckpoint(surfaceReturn.position);
                 for (int i = 0; i < logs.Length; i++)
@@ -113,10 +181,31 @@ namespace Level3Bamboo
         // The one reset for another try (the cave logs are handled in OnRespawned).
         public void ResetCave()
         {
-            introduction.ResetIntro();
+            // introduction ready again (if stopped half way: camera back on Ryu, controls back)
+            StopAllCoroutines();
+            if (introPlaying) { GiveCameraBack(); player.LockControls(false); }
+            caption.SetActive(false);
+            introPlaying = introPlayed = introDone = Listening = false;
+
             bear.ResetBear();
-            torch.ResetTorch();
-            crackedGround.ResetGround();
+
+            // torch back on the bracket, nothing in Ryu's hand
+            torchHeld = false;
+            keyPrompt.enabled = false;
+            wallTorch.SetActive(true);
+            SetLit(false);
+            handTorch.SetActive(false);
+
+            // cracked ground whole again
+            if (collapsed && crackTimer < dropSeconds) player.LockControls(false);
+            cracking = collapsed = false;
+            crackTimer = 0f;
+            groundSupport.enabled = true;
+            groundArt.sprite = wholeGround;
+            groundArt.transform.localPosition = Vector3.zero;
+            groundArt.color = Color.white;
+            groundAnimator.Play("Intact", 0, 0f);
+            groundAnimator.Update(0f);
         }
 
         void Update()
@@ -140,6 +229,185 @@ namespace Level3Bamboo
             instruction.SetActive(PlayerInside && anyLogLeft && Time.timeScale > 0f);
             foreach (GameObject plant in surfaceForeground)
                 plant.SetActive(!PlayerInside);
+
+            UpdateTorch();
+            UpdateCrack();
+            UpdateIntro();
+            if (CanClimb() && (Input.GetKeyDown(KeyCode.Space) || Input.GetButtonDown("Jump")))
+            {
+                int side = TouchingWallSide();
+                if (side != 0) queuedJumpSide = side;
+            }
+        }
+
+        // ---------- torch ----------
+        void UpdateTorch()
+        {
+            if (Time.timeScale <= 0f) return;
+            if (!torchHeld)
+            {
+                bool near = !player.IsDead && !logCollection.BusyWithLog
+                    && Vector2.Distance(playerCollider.bounds.center, torchBracket.position) <= torchReach;
+                keyPrompt.enabled = near;
+                if (!near) return;
+                logCollection.OtherInteractionInRange = true;   // stops the camera's E zoom
+                keyPrompt.transform.position = torchBracket.position + (Vector3)promptOffset;
+                if (!Input.GetKeyDown(KeyCode.E)) return;
+                torchHeld = true;
+                keyPrompt.enabled = false;
+                wallTorch.SetActive(false);
+                handTorch.SetActive(true);
+                SetLit(true);
+                ShowHint();
+                if (torchSound != null && pickupClip != null) torchSound.PlayOneShot(pickupClip, 0.6f);
+                return;
+            }
+            if (Input.GetKeyDown(KeyCode.F))
+            {
+                SetLit(!torchLit);
+                ShowHint();
+                var clip = torchLit ? onClip : offClip;
+                if (toggleSound != null && clip != null) toggleSound.PlayOneShot(clip, 0.5f);
+            }
+            if (hintTimer > 0f)
+            {
+                hintTimer -= Time.deltaTime;
+                torchHint.enabled = hintTimer > 0f;
+            }
+        }
+
+        void SetLit(bool on)
+        {
+            torchLit = on;
+            handGlow.SetActive(on);
+            if (handTorch.activeInHierarchy) handAnimator.Play(on ? "Lit" : "Unlit");
+            if (!on && !torchHeld && torchHint != null) torchHint.enabled = false;
+        }
+
+        void ShowHint()
+        {
+            torchHint.text = "F \u2014 Torch";
+            torchHint.enabled = true;
+            hintTimer = hintSeconds;
+        }
+
+        // ---------- cracked ground ----------
+        void UpdateCrack()
+        {
+            bool onCrack = crackTrigger.PlayerInside;
+            if (onCrack && !wasOnCrack && !cracking && !collapsed)
+            {
+                cracking = true;
+                crackTimer = 0f;
+                groundAnimator.Play("Crack");
+                if (crackSound != null) crackSound.Play();
+            }
+            wasOnCrack = onCrack;
+            // deltaTime is 0 while paused, so the countdowns wait
+            if (cracking)
+            {
+                crackTimer += Time.deltaTime;
+                if (crackTimer < crackSeconds) return;
+                cracking = false;
+                collapsed = true;
+                crackTimer = 0f;
+                groundSupport.enabled = false;
+                groundAnimator.Play("Collapse");
+                if (crackSound != null && collapseClip != null) crackSound.PlayOneShot(collapseClip, 0.8f);
+                // stop his run and lock controls a moment, so he drops into the hole instead of sailing over it
+                body.velocity = new Vector2(0f, body.velocity.y);
+                player.LockControls(true);
+            }
+            else if (collapsed && crackTimer < dropSeconds)
+            {
+                crackTimer += Time.deltaTime;
+                if (crackTimer >= dropSeconds) player.LockControls(false);
+            }
+        }
+
+        // ---------- introduction ----------
+        void UpdateIntro()
+        {
+            if (!introPlayed && PlayerInside && player.IsGrounded && !player.IsDead && Time.timeScale > 0f)
+            {
+                introPlayed = true;
+                StartCoroutine(Introduce());
+            }
+            if (introDone && !Listening && Time.timeScale > 0f)
+            {
+                graceTimer += Time.deltaTime;
+                if (Input.GetAxisRaw("Horizontal") == 0f || graceTimer >= graceSeconds) Listening = true;
+            }
+        }
+
+        IEnumerator Introduce()
+        {
+            introPlaying = true;
+            player.LockControls(true);
+            yield return Wait(settleSeconds);
+            normalZoom = cameraFollow.TargetZoom;
+            cameraFollow.Target = family;
+            cameraFollow.SetZoom(zoomSize);
+            yield return Wait(moveSeconds);
+            caption.SetActive(true);
+            yield return Wait(holdSeconds);
+            caption.SetActive(false);
+            GiveCameraBack();
+            yield return Wait(moveSeconds);
+            player.LockControls(false);
+            introPlaying = false;
+            introDone = true;
+            graceTimer = 0f;
+        }
+
+        void GiveCameraBack()
+        {
+            cameraFollow.Target = player.transform;
+            if (normalZoom > 0f) cameraFollow.SetZoom(normalZoom);
+        }
+
+        static IEnumerator Wait(float seconds)   // freezes while paused
+        {
+            for (float t = 0f; t < seconds; t += Time.deltaTime) yield return null;
+        }
+
+        // ---------- escape shaft ----------
+        void FixedUpdate()
+        {
+            if (!CanClimb()) { queuedJumpSide = 0; pushTimer = 0f; return; }
+            if (queuedJumpSide != 0)
+            {
+                pushSide = -queuedJumpSide;
+                body.velocity = new Vector2(pushSide * jumpVelocity.x, jumpVelocity.y);
+                var scale = player.transform.localScale;
+                scale.x = Mathf.Abs(scale.x) * pushSide;
+                player.transform.localScale = scale;
+                pushTimer = pushSeconds;
+                queuedJumpSide = 0;
+                return;
+            }
+            if (pushTimer > 0f)
+            {
+                pushTimer -= Time.fixedDeltaTime;
+                body.velocity = new Vector2(pushSide * jumpVelocity.x, body.velocity.y);
+                return;
+            }
+            int side = TouchingWallSide();
+            if (side != 0 && Input.GetAxisRaw("Horizontal") * side > 0f && body.velocity.y < -slideSpeed)
+                body.velocity = new Vector2(body.velocity.x, -slideSpeed);
+        }
+
+        bool CanClimb() => InShaft && Time.timeScale > 0f && !player.IsDead && !player.ControlsLocked && !player.IsGrounded;
+
+        int TouchingWallSide() => IsClimbWall(Vector2.left) ? -1 : IsClimbWall(Vector2.right) ? 1 : 0;
+
+        bool IsClimbWall(Vector2 direction)
+        {
+            Bounds b = playerCollider.bounds;
+            foreach (float h in new[] { 0f, b.extents.y * 0.5f, -b.extents.y * 0.5f })
+                foreach (var hit in Physics2D.RaycastAll((Vector2)b.center + Vector2.up * h, direction, b.extents.x + wallCheckDistance))
+                    if (System.Array.IndexOf(climbWalls, hit.collider) >= 0) return true;
+            return false;
         }
     }
 }

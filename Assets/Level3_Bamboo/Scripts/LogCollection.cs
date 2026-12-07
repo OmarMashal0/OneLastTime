@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Collections.Generic;
+using UnityEngine.SceneManagement;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,6 +20,42 @@ namespace Level3Bamboo
         public Image prompt;
         public TMP_Text counter;
         public CollectibleLog[] logs;
+
+        [System.Serializable]
+        public class Hint
+        {
+            public TMP_Text text;
+            public CollectibleLog log;
+            public Transform anchor;
+            public bool onlyWhileLocked = true;
+            public float showDistance = 5f;
+        }
+        [Header("Instruction texts shown near locked logs")]
+        public Hint[] hints;
+
+        [Header("Log flying into the counter")]
+        public RectTransform logTarget;
+        public Image flyingLog;
+        public AudioSource pickupAudio;
+        public AudioClip pickupSound;
+
+        [Header("River exit at the end of the trail")]
+        public PlayerTriggerZone exitZone;
+        public BambooPlayerController exitPlayer;
+        public AudioSource music;
+        public TMP_Text exitMessage;
+        public float exitFadeSeconds = 1f;
+
+        [Header("River sound growing louder near the exit")]
+        public AudioSource riverSound;
+        public float riverFadeStartX = 146f;
+        public float riverFadeEndX = 164f;
+        [Range(0f, 1f)] public float riverFullVolume = 0.22f;
+
+        Vector3 flightFrom;
+        float flightLeft;
+        bool audioPaused, leaving, wasAtExit;
+        const float FlightSeconds = 0.56f;
 
         public Sprite idle;
         public Sprite highlighted;
@@ -55,6 +93,8 @@ namespace Level3Bamboo
         void Start()
         {
             prompt.enabled = false;
+            if (flyingLog != null) flyingLog.enabled = false;
+            foreach (var h in hints) h.text.enabled = false;
             // same clean font as the main HUD instead of the old serif
             var hudFont = Resources.Load<TMP_FontAsset>("Fonts/Lato SDF");
             if (counter != null && hudFont != null) { counter.font = hudFont; counter.fontStyle = FontStyles.Bold; }
@@ -65,6 +105,65 @@ namespace Level3Bamboo
         void Update()
         {
             ProcessInteraction(Input.GetKeyDown(KeyCode.E), Input.GetKey(KeyCode.E), Time.timeScale <= 0f);
+            bool paused = Time.timeScale <= 0f;
+
+            foreach (var h in hints)
+                h.text.enabled = h.log.gameObject.activeSelf && (!h.onlyWhileLocked || h.log.locked)
+                    && Mathf.Abs(player.position.x - h.anchor.position.x) <= h.showDistance && !paused;
+
+            if (riverSound != null)
+                riverSound.volume = riverFullVolume * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(riverFadeStartX, riverFadeEndX, player.position.x));
+            if (paused != audioPaused)
+            {
+                audioPaused = paused;
+                foreach (var a in new[] { pickupAudio, riverSound })
+                    if (a != null) { if (paused) a.Pause(); else a.UnPause(); }
+            }
+
+            // the exit: with all logs, carry progress over and fade into the river scene
+            bool atExit = exitZone != null && exitZone.PlayerInside;
+            if (atExit && !leaving && !exitPlayer.IsDead && !paused)
+            {
+                bool hasAll = CollectedCount >= River.RiverProgress.RequiredLogs;
+                exitMessage.gameObject.SetActive(!hasAll);
+                if (hasAll)
+                {
+                    leaving = true;
+                    River.RiverProgress.Carry(CollectedIds, exitPlayer);
+                    StartCoroutine(FadeOutToRiver());
+                }
+            }
+            else if (!atExit && wasAtExit) exitMessage.gameObject.SetActive(false);
+            wasAtExit = atExit;
+        }
+
+        IEnumerator FadeOutToRiver()
+        {
+            exitPlayer.LockControls(true);
+            float startVolume = music != null ? music.volume : 0f;
+            for (float t = 0f; t < exitFadeSeconds; t += Time.deltaTime)
+            {
+                exitPlayer.SetFade(t / exitFadeSeconds);
+                if (music != null) music.volume = startVolume * (1f - t / exitFadeSeconds);
+                yield return null;
+            }
+            exitPlayer.SetFade(1f);
+            SceneManager.LoadSceneAsync("L3_B_RiverCrossing", LoadSceneMode.Single);
+        }
+
+        void LateUpdate()
+        {
+            if (flightLeft <= 0f) return;
+            flightLeft = Mathf.Max(0f, flightLeft - Time.deltaTime);
+            flyingLog.enabled = flightLeft > 0f;
+            if (!flyingLog.enabled) return;
+            var parent = (RectTransform)flyingLog.transform.parent;
+            Camera uiCamera = hudCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : hudCanvas.worldCamera;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, gameplayCamera.WorldToScreenPoint(flightFrom), uiCamera, out Vector2 origin);
+            Vector2 destination = parent.InverseTransformPoint(logTarget.position);
+            float p = 1f - flightLeft / FlightSeconds;
+            flyingLog.rectTransform.localPosition = Vector2.Lerp(origin, destination, Mathf.SmoothStep(0f, 1f, p)) + Vector2.up * (Mathf.Sin(p * Mathf.PI) * 46f);
+            flyingLog.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.55f, p);
         }
 
         private void ProcessInteraction(bool keyPressed, bool keyHeld, bool isPaused)
@@ -204,6 +303,12 @@ namespace Level3Bamboo
             UpdateCounter();
 
             LogCollected?.Invoke(log, collectedIds.Count, logs.Length);
+            if (flyingLog != null)
+            {
+                flightFrom = log.InteractionPoint;
+                flightLeft = FlightSeconds;
+                if (pickupSound != null) pickupAudio.PlayOneShot(pickupSound);
+            }
         }
 
         // Puts a collected log back (used when Ryu dies in the cave before reaching the surface with it).
