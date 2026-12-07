@@ -7,6 +7,7 @@ public class Level4PlayerMovement : MonoBehaviour
 {
     private PlayerMovement movement;
     private PlayerHealth health;
+    private BoxCollider2D cameraBounds;
     private PlayerMovement Shared => movement != null ? movement : (movement = GetComponent<PlayerMovement>());
     public bool canMove { get => Shared.canMove; set => Shared.canMove = value; }
     public bool controlsInverted { get => Shared.controlsInverted; set => Shared.controlsInverted = value; }
@@ -24,6 +25,20 @@ public class Level4PlayerMovement : MonoBehaviour
     {
         if (health)
             health.Respawned -= ResetEncounter;
+    }
+
+    private void Start()
+    {
+        Camera camera = Camera.main;
+        if (camera && camera.TryGetComponent(out Level3Bamboo.CameraFollow2D follow))
+            cameraBounds = follow.bounds;
+    }
+
+    private void FixedUpdate()
+    {
+        if (health && !health.IsDead && cameraBounds &&
+            transform.position.y < cameraBounds.bounds.min.y - 2f)
+            health.TakeFatalHit(transform.position);
     }
 
     private void ResetEncounter()

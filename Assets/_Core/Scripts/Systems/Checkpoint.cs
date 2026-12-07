@@ -16,6 +16,7 @@ namespace OneLastTime.Systems
         [SerializeField] private Sprite activeSprite;
         [SerializeField] private Sprite[] activeFrames;
         [SerializeField] private Sprite glowSprite;
+        [SerializeField] private Animator activationAnimator;
 
         private bool activated;
         private Coroutine animationRoutine;
@@ -28,6 +29,8 @@ namespace OneLastTime.Systems
             StopAnimation();
             if (marker == null) return;
             marker.sprite = active ? activeSprite : dormantSprite;
+            if (active && activationAnimator != null)
+                activationAnimator.SetTrigger("Ring");
             if (active && isActiveAndEnabled)
                 animationRoutine = StartCoroutine(AnimateMarker());
         }

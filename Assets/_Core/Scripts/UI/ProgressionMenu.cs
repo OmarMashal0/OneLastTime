@@ -122,6 +122,7 @@ namespace OneLastTime.UI
             opening = 0;
             group.alpha = 0;
             flash = null;
+            canvasRoot.transform.SetAsLastSibling();
             overlay.SetActive(true);
             Refresh();
             MenuSfx.QuietThisFrame();
@@ -383,14 +384,7 @@ namespace OneLastTime.UI
             bodyFont = MenuKit.Font;
             var healing = GetComponent<PlayerHealing>();
             medicineArt = healing != null ? healing.Icon : null;
-            canvasRoot = new GameObject("ProgressionUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            var canvas = canvasRoot.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 900;
-            var scaler = canvasRoot.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
+            canvasRoot = MenuKit.NewScreenUI(gameObject.scene, "ProgressionUI", 900, interactive: true);
             if (EventSystem.current == null) new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             var dim = MenuKit.NewImage(canvasRoot.transform, "Dim", null, new Color(0.02f, 0.01f, 0.03f, 0.78f), true);
             MenuKit.Stretch(dim.rectTransform);

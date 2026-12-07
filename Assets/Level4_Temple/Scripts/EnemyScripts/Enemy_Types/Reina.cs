@@ -30,14 +30,23 @@ public class Reina : Enemy, ILevel4Damageable
     public UnityEvent OnDefeated;
     public UnityEvent<float> OnHitPlayer;
 
-    public override float WindUp => thrust ? windUp + 0.12f : windUp;
+    [Header("Phase II")]
+    [SerializeField] AudioClip phaseTwoVoice;
+    [SerializeField] Material phaseTwoEmberMaterial;
+    public bool IsPhaseTwo { get; private set; }
+    float DuelSpeed => IsPhaseTwo ? 1.28f : 1f;
+    public override float WindUp => Mathf.Max(0.32f, (thrust ? windUp + 0.12f : windUp) / DuelSpeed);
     public override bool InCombatStance => anim.GetCurrentAnimatorStateInfo(0).IsName("unsheathed_idle_reina");
-    public override float Recovery => thrust ? recovery + 0.08f : recovery;
-    enum Response { Advance, Guard, Backstep, Open, Reeling }
+    public override float Recovery => (thrust ? recovery + 0.08f : recovery) / DuelSpeed;
+    enum Response { Advance, Guard, Backstep, Open, Reeling, PhaseChange, DodgeReady, Dodge }
     Response response;
     float responseUntil, guardImpactUntil, nextAttack;
     bool drawSoundPlayed, swingSoundPlayed;
-    float defeatAt, retreatDirection;
+    float defeatAt, retreatDirection, dodgeTarget, nextDodge;
+    ParticleSystem phaseTwoEmbers;
+    ReinaDialoguePanel phaseTwoDialogue;
+    bool IsInvulnerable => response == Response.PhaseChange || response == Response.Dodge;
+    static readonly Color EmberGold = new Color(1f, 0.49f, 0.19f);
     Vector2 previousPlayerPosition;
     [Header("Arena greeting")]
     [SerializeField] TempleSubtitles subtitles;
@@ -45,6 +54,7 @@ public class Reina : Enemy, ILevel4Damageable
     [SerializeField] float greetingDuration = 3f;
     [SerializeField] AudioClip greetingVoice;
     Coroutine intro;
+    public bool IsIntroPlaying => intro != null;
     ReinaDialoguePanel introDialogue;
     PlayerMovement introMovement;
     PlayerParry introParry;
@@ -131,6 +141,9 @@ public class Reina : Enemy, ILevel4Damageable
         if (!ready)
             return;
         EndIntro();
+        StopPhaseTwoEffects();
+        IsPhaseTwo = false;
+        nextDodge = 0f;
         defeatAt = 0f;
         response = Response.Advance;
         responseUntil = guardImpactUntil = 0f;
@@ -233,11 +246,11 @@ public class Reina : Enemy, ILevel4Damageable
         float side = Mathf.Sign(RB.position.x - player.position.x);
         float stopX = Mathf.Clamp(player.position.x + side * swordGap, Left, Right);
         var physicsStep = new WaitForFixedUpdate();
+        float runStride = walkSpeed * 1.25f * Time.fixedDeltaTime;
         float runUntil = Time.time + 3f;
         while (Mathf.Abs(stopX - RB.position.x) > 0.05f && Time.time < runUntil)
         {
-            float step = Mathf.Clamp(stopX - RB.position.x, -walkSpeed * Time.fixedDeltaTime,
-                walkSpeed * Time.fixedDeltaTime);
+            float step = Mathf.Clamp(stopX - RB.position.x, -runStride, runStride);
             if (!MoveInArena(step))
                 break;
             yield return physicsStep;
@@ -261,6 +274,17 @@ public class Reina : Enemy, ILevel4Damageable
         if (introParry)
             introParry.SetCinematicParry(false);
 
+        response = Response.Backstep;
+        float retreatEnd = Mathf.Clamp(RB.position.x + side * 0.9f, Left, Right);
+        while (Mathf.Abs(retreatEnd - RB.position.x) > 0.05f)
+        {
+            float stride = walkSpeed * 0.35f * Time.fixedDeltaTime;
+            if (!MoveInArena(Mathf.Clamp(retreatEnd - RB.position.x, -stride, stride)))
+                break;
+            yield return physicsStep;
+        }
+        StopWalking();
+        response = Response.Advance;
         PlayChasePose();
         float duration = greetingDuration;
         introDialogue = FindObjectOfType<ReinaDialoguePanel>();
@@ -284,7 +308,11 @@ public class Reina : Enemy, ILevel4Damageable
             EndIntro();
     }
 
-    void OnDisable() => EndIntro();
+    void OnDisable()
+    {
+        EndIntro();
+        StopPhaseTwoEffects();
+    }
 
     void EndIntro()
     {
@@ -399,7 +427,7 @@ public class Reina : Enemy, ILevel4Damageable
         float step = 0f;
         if (gap > stopDistance)
         {
-            float stride = walkSpeed * Time.fixedDeltaTime;
+            float stride = walkSpeed * DuelSpeed * Time.fixedDeltaTime;
             if (gap - stopDistance < stride)
                 stride = gap - stopDistance;
             step = stride * Mathf.Sign(player.position.x - RB.position.x);
@@ -417,6 +445,29 @@ public class Reina : Enemy, ILevel4Damageable
 
     bool StepResponse()
     {
+        if (response == Response.DodgeReady && Time.time >= responseUntil)
+        {
+            response = Response.Dodge;
+            responseUntil = Time.time + 0.28f;
+            CheckForLeftOrRightFacing(Vector2.right * (dodgeTarget - RB.position.x));
+        }
+        if (response == Response.Dodge)
+        {
+            float remaining = dodgeTarget - RB.position.x;
+            float stride = walkSpeed * 2.9f * Time.fixedDeltaTime;
+            if (Time.time < responseUntil && Mathf.Abs(remaining) > 0.05f &&
+                MoveInArena(Mathf.Clamp(remaining, -stride, stride)))
+                return true;
+
+            StopWalking();
+            FacePlayer();
+            response = Response.Open;
+            responseUntil = Time.time + 0.32f;
+            crowdedTime = 0f;
+            PlayChasePose();
+            return true;
+        }
+
         if (response == Response.Reeling && Time.time >= responseUntil)
             BeginBackstep();
 
@@ -460,6 +511,29 @@ public class Reina : Enemy, ILevel4Damageable
         crowdedTime = 0f;
     }
 
+    bool TryPrepareDodge()
+    {
+        float distance = player.position.x - RB.position.x;
+        if (Mathf.Abs(distance) < 0.05f || Mathf.Abs(distance) > 3.8f)
+            return false;
+
+        float side = Mathf.Sign(distance);
+        float clearance = solid.bounds.extents.x + (playerBody ? playerBody.bounds.extents.x : 0f) + 0.55f;
+        float target = player.position.x + side * clearance;
+        if (!HasArenaFloor(target, side) || Mathf.Abs(target - RB.position.x) > walkSpeed * 2.9f * 0.24f)
+            return false;
+
+        dodgeTarget = target;
+        nextDodge = Time.time + 3.5f;
+        response = Response.DodgeReady;
+        responseUntil = Time.time + 0.18f;
+        StopWalking();
+        FacePlayer();
+        PlayPose("block_reina", 0.12f, 0f);
+        OneLastTime.Effects.ActionFeedback.Burst(sprite.bounds.center, EmberGold, 5, 0.8f, true);
+        return true;
+    }
+
     float BladeReach(int index) => reach + (index == 2 ? 0.35f : 0f);
 
     bool CanStartSwing(float gap)
@@ -488,8 +562,7 @@ public class Reina : Enemy, ILevel4Damageable
     bool MoveInArena(float step)
     {
         float nextX = RB.position.x + step;
-        Vector2 foot = new Vector2(nextX + Mathf.Sign(step) * solid.bounds.extents.x, solid.bounds.min.y + 0.2f);
-        if (nextX < Left || nextX > Right || !Physics2D.Raycast(foot, Vector2.down, 0.8f, LayerMask.GetMask("Ground", "ground")))
+        if (!HasArenaFloor(nextX, Mathf.Sign(step)))
             step = 0;
         float speed = step / Time.fixedDeltaTime;
         RB.velocity = new Vector2(speed, RB.velocity.y);
@@ -502,6 +575,13 @@ public class Reina : Enemy, ILevel4Damageable
         return step != 0f;
     }
 
+    bool HasArenaFloor(float x, float direction)
+    {
+        Vector2 foot = new Vector2(x + direction * solid.bounds.extents.x, solid.bounds.min.y + 0.2f);
+        return x >= Left && x <= Right &&
+            Physics2D.Raycast(foot, Vector2.down, 0.8f, LayerMask.GetMask("Ground", "ground"));
+    }
+
     public override void BeginRecovery()
     {
         CloseHitbox();
@@ -510,10 +590,15 @@ public class Reina : Enemy, ILevel4Damageable
 
     public override void FinishRecovery()
     {
-        nextAttack = Time.time + attackCooldown;
+        nextAttack = Time.time + attackCooldown / DuelSpeed;
         guardImpactUntil = 0f;
+        if (IsPhaseTwo && Time.time >= nextDodge && Random.value < 0.24f && TryPrepareDodge())
+        {
+            consecutiveGuards = 0;
+            return;
+        }
         float choice = Random.value;
-        if (consecutiveGuards < 2 && choice < 0.6f)
+        if (consecutiveGuards < (IsPhaseTwo ? 3 : 2) && choice < (IsPhaseTwo ? 0.8f : 0.6f))
             response = Response.Guard;
         else if (crowdedTime >= 0.35f || (consecutiveGuards < 2 && choice < 0.8f))
             response = Response.Backstep;
@@ -538,6 +623,8 @@ public class Reina : Enemy, ILevel4Damageable
 
     public override void PlayChasePose()
     {
+        if (response == Response.DodgeReady)
+            return;
         if (response == Response.Guard && Time.time < responseUntil)
             HoldGuard();
         else
@@ -583,7 +670,7 @@ public class Reina : Enemy, ILevel4Damageable
         return (1f - WindupFrame) * AttackClipLength / SwingSpeed;
     }
 
-    float SwingSpeed => thrust || quickSlash ? 1.6f : 1.45f;
+    float SwingSpeed => (thrust || quickSlash ? 1.6f : 1.45f) * DuelSpeed;
     float WindupFrame => quickSlash ? 0.35f : thrust ? 0.23f : 0.24f;
     float AttackClipLength => thrust ? 1.0666667f : 0.85f;
     float ContactDelay => (ContactFrame - WindupFrame) * AttackClipLength / SwingSpeed;
@@ -640,6 +727,12 @@ public class Reina : Enemy, ILevel4Damageable
         if (!ready || !hurtbox.enabled || CurrentHealth <= 0 || info.amount <= 0 || (info.attackID != 0 && info.attackID == lastHit))
             return;
         lastHit = info.attackID;
+        if (IsInvulnerable)
+        {
+            if (response == Response.Dodge)
+                OneLastTime.Effects.ActionFeedback.Popup(sprite.bounds.center, "DODGE", EmberGold);
+            return;
+        }
         float front = (info.sourcePosition.x - RB.position.x) * (IsFacingRight ? 1f : -1f);
         if (IsGuarding && front >= -0.05f)
         {
@@ -655,12 +748,96 @@ public class Reina : Enemy, ILevel4Damageable
 
     public override void Damage(float amount)
     {
-        if (!ready || !hurtbox.enabled || CurrentHealth <= 0 || amount <= 0)
+        if (!ready || !hurtbox.enabled || CurrentHealth <= 0 || amount <= 0 || IsInvulnerable)
             return;
+        float phaseThreshold = MaxHealth * 0.5f;
+        if (!IsPhaseTwo && CurrentHealth - amount <= phaseThreshold)
+        {
+            base.Damage(CurrentHealth - phaseThreshold);
+            BeginPhaseTwo();
+            return;
+        }
         sprite.color = Color.Lerp(tint, Color.red, 0.5f);
         flashUntil = Time.time + 0.15f;
-        AudioManager.Play(Sfx.SwordHit);
         base.Damage(amount);
+    }
+
+    void BeginPhaseTwo()
+    {
+        IsPhaseTwo = true;
+        StateMachine.ChangeState(ChaseState);
+        CloseHitbox();
+        StopWalking();
+        guardBlade.enabled = false;
+        crowdedTime = consecutiveGuards = 0;
+        response = Response.PhaseChange;
+        responseUntil = Time.time + 0.95f;
+        nextAttack = responseUntil + 0.18f;
+        nextDodge = responseUntil;
+        PlayPose("block_reina", 0.24f, 0f);
+        Vector3 point = sprite.bounds.center;
+        OneLastTime.Effects.ActionFeedback.Burst(point, EmberGold, 14, 1.1f, true);
+        OneLastTime.Effects.ActionFeedback.Ring(point, EmberGold, 1.1f);
+        StartPhaseTwoEmbers();
+
+        phaseTwoDialogue = FindObjectOfType<ReinaDialoguePanel>();
+        if (phaseTwoDialogue)
+            phaseTwoDialogue.Show("I will not fall that easily.", 1.8f, phaseTwoVoice);
+        else
+            AudioManager.Play(phaseTwoVoice);
+    }
+
+    void StartPhaseTwoEmbers()
+    {
+        if (!phaseTwoEmberMaterial)
+            return;
+        if (!phaseTwoEmbers)
+        {
+            var host = new GameObject("Phase II Embers");
+            host.SetActive(false);
+            host.transform.SetParent(transform);
+            host.transform.position = sprite.bounds.center;
+            phaseTwoEmbers = host.AddComponent<ParticleSystem>();
+            var main = phaseTwoEmbers.main;
+            main.playOnAwake = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.7f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.065f, 0.18f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.88f, 0.2f, 0.15f), EmberGold);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.scalingMode = ParticleSystemScalingMode.Local;
+            main.maxParticles = 32;
+            var shape = phaseTwoEmbers.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(sprite.bounds.size.x * 0.6f, sprite.bounds.size.y * 0.8f, 0.01f);
+            var velocity = phaseTwoEmbers.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.World;
+            velocity.y = 1.65f;
+            var emission = phaseTwoEmbers.emission;
+            emission.rateOverTime = 24f;
+            var fade = phaseTwoEmbers.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.9f, 0.3f), new GradientAlphaKey(0f, 1f) });
+            fade.color = gradient;
+            var renderer = host.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = phaseTwoEmberMaterial;
+            renderer.sortingLayerID = sprite.sortingLayerID;
+            renderer.sortingOrder = sprite.sortingOrder + 1;
+            host.SetActive(true);
+        }
+        phaseTwoEmbers.Play();
+    }
+
+    void StopPhaseTwoEffects()
+    {
+        if (phaseTwoEmbers)
+            phaseTwoEmbers.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (phaseTwoDialogue)
+            phaseTwoDialogue.Hide();
+        phaseTwoDialogue = null;
     }
 
     public void OnParried(bool perfect)
@@ -682,6 +859,7 @@ public class Reina : Enemy, ILevel4Damageable
         if (!ready || !hurtbox.enabled)
             return;
         CurrentHealth = 0;
+        StopPhaseTwoEffects();
         StopWalking();
         CloseHitbox();
         solid.enabled = hurtbox.enabled = false;

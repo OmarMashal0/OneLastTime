@@ -9,7 +9,8 @@ namespace OneLastTime.Systems
         PiecePickup, PiecePlace, PotteryShatter, BarricadeHit, BarricadeBreak,
         WallHit, WallBreak, GuardAlert,
         Footstep, GuardWake, Hide, RaccoonChirp, FloorSlide, BarsRaise, Climb,
-        AxeWindUp, AxeSwing, DebrisWarning, DebrisImpact, TempleCollapse, ControlReversal, DialogueCue, DebrisFall, WoodFootstep
+        AxeWindUp, AxeSwing, DebrisWarning, DebrisImpact, TempleCollapse, ControlReversal, DialogueCue, DebrisFall, WoodFootstep,
+        GuardFootstep, GuardArmor, GuardSwing
     }
 
     public class AudioManager : MonoBehaviour
@@ -202,6 +203,8 @@ namespace OneLastTime.Systems
                 Instance.timedCueSource = Instance.gameObject.AddComponent<AudioSource>();
             AudioSource source = Instance.timedCueSource;
             source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.bypassReverbZones = true;
             source.clip = clip;
             source.volume = OneLastTime.UI.GameMenu.SfxVolume;
             start += 0.1;

@@ -9,11 +9,17 @@ public class RyuDialoguePanel : MonoBehaviour
 
     public bool Showing => panel.activeSelf;
 
-    public void Show(string line, bool waitForAdvance = false, AudioClip voice = null)
+    public void Show(string line, bool waitForAdvance = false, AudioClip voice = null, AudioSource voiceSource = null)
     {
         label.text = waitForAdvance ? line + "\n<size=65%>Enter to continue</size>" : line;
         panel.SetActive(true);
-        if (voice)
+        if (voice && voiceSource)
+        {
+            voiceSource.clip = voice;
+            voiceSource.volume = OneLastTime.UI.GameMenu.SfxVolume;
+            voiceSource.Play();
+        }
+        else if (voice)
             AudioManager.Play(voice);
         else
             AudioManager.Play(Sfx.DialogueCue);

@@ -18,6 +18,7 @@ public class ParticleTrigger : MonoBehaviour
     ParticleSystem debris;
     [SerializeField]
     float debrisDelay = .3f;
+    [SerializeField] bool playDebrisImpact = true;
 
     bool played;
     ParticleSystem chips;
@@ -71,7 +72,8 @@ public class ParticleTrigger : MonoBehaviour
         if (Particle)
             debris.transform.position = Particle.transform.position;
         debris.Play();
-        AudioManager.Play(Sfx.DebrisImpact, 0.75f);
+        if (playDebrisImpact)
+            AudioManager.Play(Sfx.DebrisImpact, 0.75f);
     }
 
     void DropChips()

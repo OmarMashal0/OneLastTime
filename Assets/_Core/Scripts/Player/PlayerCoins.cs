@@ -14,7 +14,7 @@ namespace OneLastTime.Player
         private AudioClip pickupTone;
         private float lastPickup = -10f;
         private int chain;
-        private Canvas coinCounter;
+        private GameObject coinCounter;
         private TextMeshProUGUI countLabel;
         private RectTransform counterPanel, iconRect;
         private TextMeshProUGUI gainLabel;
@@ -57,13 +57,7 @@ namespace OneLastTime.Player
 
         private void BuildCoinCounter()
         {
-            coinCounter = new GameObject("CoinCounter", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler)).GetComponent<Canvas>();
-            coinCounter.renderMode = RenderMode.ScreenSpaceOverlay;
-            coinCounter.sortingOrder = 20;
-            var scaler = coinCounter.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
+            coinCounter = MenuKit.NewScreenUI(gameObject.scene, "CoinCounter", 20);
             counterPanel = MenuKit.NewRect("Wallet", coinCounter.transform);
             counterPanel.anchorMin = counterPanel.anchorMax = counterPanel.pivot = new Vector2(0, 1);
             counterPanel.anchoredPosition = new Vector2(30, -112);
@@ -145,7 +139,7 @@ namespace OneLastTime.Player
         {
             if (coinCounter == null) return;
             // Hiding and attacks lock movement; neither should hide the wallet.
-            coinCounter.enabled = isActiveAndEnabled;
+            coinCounter.SetActive(isActiveAndEnabled);
             if (displayedCount != Count)
             {
                 countPulse = 0.38f;
@@ -165,11 +159,11 @@ namespace OneLastTime.Player
             gainLabel.rectTransform.anchoredPosition = new Vector2(160, -82 + (1f - gainTime / 1.15f) * 12);
         }
 
-        private void OnDisable() { if (coinCounter != null) coinCounter.enabled = false; }
+        private void OnDisable() { if (coinCounter != null) coinCounter.SetActive(false); }
         private void OnDestroy()
         {
             if (pickupTone != null) Destroy(pickupTone);
-            if (coinCounter != null) Destroy(coinCounter.gameObject);
+            if (coinCounter != null) Destroy(coinCounter);
         }
     }
 }

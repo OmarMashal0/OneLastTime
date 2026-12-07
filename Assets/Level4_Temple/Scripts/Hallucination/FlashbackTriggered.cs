@@ -28,6 +28,7 @@ public class FlashbackTriggered : MonoBehaviour
     bool movementWasEnabled, combatWasLocked;
     int thoughtIndex;
     float advanceAfter;
+    AudioSource dialogueVoice;
     [Header("Scene C ghost swarm")]
     [SerializeField] Transform[] spawnMarkers;
     [SerializeField] int flashbackMaxAlive = 3;
@@ -36,6 +37,7 @@ public class FlashbackTriggered : MonoBehaviour
 
     bool sawVision;
     bool thoughtPending;
+    bool showingEndThought;
     float thoughtAt;
 
     enum Phase { Armed, Warning, Arriving, Thinking, Playing, Fading, Done }
@@ -59,6 +61,8 @@ public class FlashbackTriggered : MonoBehaviour
             enabled = false;
             return;
         }
+        dialogueVoice = gameObject.AddComponent<AudioSource>();
+        dialogueVoice.playOnAwake = false;
         if (!flashbackEffects)
             flashbackEffects = gameObject.AddComponent<FlashbackEffects>();
         oldFlashback = FlashbackEnv.activeSelf;
@@ -89,14 +93,17 @@ public class FlashbackTriggered : MonoBehaviour
             thoughtPending = false;
             if (player.isActiveAndEnabled && dialogue && !dialogue.Showing)
             {
-                dialogue.Show(endThought, voice: endVoice);
+                dialogue.Show(endThought + "\n<size=65%>Space to skip</size>", voice: endVoice, voiceSource: dialogueVoice);
+                showingEndThought = true;
                 thoughtAt = Time.time + (endVoice ? Mathf.Max(3f, endVoice.length) : 3f);
             }
             else
                 return;
         }
-        else if (phase == Phase.Done && sawVision && dialogue && dialogue.Showing && Time.time >= thoughtAt)
+        else if (phase == Phase.Done && showingEndThought && (Time.time >= thoughtAt || RyuDialoguePanel.AdvancePressed))
         {
+            showingEndThought = false;
+            dialogueVoice.Stop();
             dialogue.Hide();
         }
         previous = position;
@@ -115,6 +122,7 @@ public class FlashbackTriggered : MonoBehaviour
     void StartWarning()
     {
         phase = Phase.Warning;
+        system.SetFlashbackDialogue(true);
         enterAtDspTime = AudioManager.ScheduleCue(transitionCue) + warningDuration;
         flashbackEffects.SetStrength(.35f);
     }
@@ -134,7 +142,7 @@ public class FlashbackTriggered : MonoBehaviour
         }
         if (phase == Phase.Thinking)
         {
-            if (Time.time < advanceAfter || !RyuDialoguePanel.AdvancePressed)
+            if (Time.time < advanceAfter && !RyuDialoguePanel.AdvancePressed)
                 return;
             if (++thoughtIndex < entryThoughts.Length)
                 ShowEntryThought();
@@ -157,7 +165,6 @@ public class FlashbackTriggered : MonoBehaviour
         if (dialogue && entryThoughts.Length > 0)
         {
             phase = Phase.Arriving;
-            system.SetFlashbackDialogue(true);
             until = Time.time + entryThoughtDelay;
             return;
         }
@@ -181,16 +188,18 @@ public class FlashbackTriggered : MonoBehaviour
     void ShowEntryThought()
     {
         AudioClip voice = entryVoices != null && thoughtIndex < entryVoices.Length ? entryVoices[thoughtIndex] : null;
-        dialogue.Show(entryThoughts[thoughtIndex], true, voice);
-        advanceAfter = Time.time + (voice ? Mathf.Max(0.65f, voice.length) : 0.65f);
+        dialogueVoice.Stop();
+        dialogue.Show(entryThoughts[thoughtIndex] + "\n<size=65%>Space to skip</size>", voice: voice, voiceSource: dialogueVoice);
+        advanceAfter = Time.time + (voice ? voice.length : 3f);
     }
 
     void ReleaseDialogue()
     {
-        if (phase == Phase.Arriving || phase == Phase.Thinking)
+        if (phase == Phase.Warning || phase == Phase.Arriving || phase == Phase.Thinking)
             system.SetFlashbackDialogue(false);
         if (phase != Phase.Thinking)
             return;
+        dialogueVoice.Stop();
         if (dialogue)
             dialogue.Hide();
         if (player)
@@ -244,8 +253,12 @@ public class FlashbackTriggered : MonoBehaviour
             Finish();
         if (flashbackEffects)
             flashbackEffects.SnapTo(0f);
-        if (sawVision && dialogue)
+        if (showingEndThought && dialogue)
+        {
+            dialogueVoice.Stop();
             dialogue.Hide();
+        }
+        showingEndThought = false;
         sawVision = false;
         thoughtPending = false;
         phase = Phase.Armed;

@@ -53,6 +53,7 @@ public class EnemyCombat : MonoBehaviour, ILevel4Damageable
     float flashUntil;
     float recoil;
     float staggerTime;
+    float nextFootstep;
     int attackID, lastIncoming;
     bool struck, ready;
     public bool IsDead => state == State.Dead;
@@ -104,6 +105,7 @@ public class EnemyCombat : MonoBehaviour, ILevel4Damageable
         sprite.color = tint;
         health = maxHealth;
         nextAttack = 0;
+        nextFootstep = 0;
         immuneUntil = 0;
         flashUntil = 0;
         recoil = 0;
@@ -130,12 +132,12 @@ public class EnemyCombat : MonoBehaviour, ILevel4Damageable
         {
             case State.WindUp:
                 AttackPose(0);
-                AudioManager.Play(Sfx.AxeWindUp);
+                AudioManager.Play(Sfx.GuardArmor, 0.65f);
                 OnWindUpStarted?.Invoke();
                 break;
             case State.Attack:
                 AttackPose(StrikeStart);
-                AudioManager.Play(Sfx.AxeSwing);
+                AudioManager.Play(Sfx.GuardSwing);
                 attackID = DamageInfo.NewAttackID();
                 struck = false;
                 break;
@@ -147,6 +149,7 @@ public class EnemyCombat : MonoBehaviour, ILevel4Damageable
                 break;
             case State.Dead:
                 anim.Play("Base Layer.dead_enemy", 0, 0);
+                AudioManager.Play(Sfx.GuardArmor);
                 break;
             default:
                 anim.Play("Base Layer.idle_enemy", 0, 0);
@@ -277,6 +280,13 @@ public class EnemyCombat : MonoBehaviour, ILevel4Damageable
             walk = speed * direction;
         body.velocity = new Vector2(walk, body.velocity.y);
         anim.SetFloat("Speed", Mathf.Abs(walk));
+        if (Mathf.Abs(walk) > 0.1f && Time.time >= nextFootstep &&
+            Physics2D.Raycast(new Vector2(bounds.center.x, bounds.min.y + 0.15f), Vector2.down, 0.35f, ground))
+        {
+            nextFootstep = Time.time + 0.38f;
+            AudioManager.Play(Sfx.GuardFootstep);
+            AudioManager.Play(Sfx.GuardArmor, 0.3f);
+        }
     }
 
     void Face(float direction)
@@ -327,7 +337,7 @@ public class EnemyCombat : MonoBehaviour, ILevel4Damageable
         if (state == State.Stagger)
             damageTaken *= staggerDamageMultiplier;
         health -= damageTaken;
-        AudioManager.Play(Sfx.SwordHit);
+        AudioManager.Play(Sfx.GuardArmor, 0.75f);
         if (health <= 0)
         {
             ChangeState(State.Dead);

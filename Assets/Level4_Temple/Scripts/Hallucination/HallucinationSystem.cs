@@ -60,6 +60,8 @@ public class HallucinationSystem : MonoBehaviour
     Collider2D body;
     Camera viewCamera;
     Reina reina;
+    bool flashbackCompleted;
+    float AmbientSpawnInterval => flashbackCompleted ? slowInterval : Mathf.Lerp(slowInterval, fastInterval, Intensity);
     VolumeProfile runtimeProfile;
     GameObject warning;
     Reversal reversal;
@@ -105,10 +107,8 @@ public class HallucinationSystem : MonoBehaviour
             foreach (EnemyCombat guard in templeGuards)
                 if (guard)
                     guard.OnDied.AddListener(GuardDefeated);
-        if (!selfPeaceOnReinaDefeat)
-            return;
         reina = FindObjectOfType<Reina>();
-        if (reina)
+        if (selfPeaceOnReinaDefeat && reina)
             reina.OnDefeated.AddListener(LockAtFull);
     }
 
@@ -132,7 +132,13 @@ public class HallucinationSystem : MonoBehaviour
             SetAuditory(AuditoryActive ? Sanity <= auditoryOffAbove : Sanity < auditoryOnBelow);
             SetVisual(VisualActive ? Sanity <= visualOffAbove : Sanity < visualOnBelow);
             StepReversal();
-            if (VisualActive && !FlashbackDialogueActive)
+            if (reina && (reina.IsIntroPlaying || reina.IsPhaseTwo))
+            {
+                if (ghosts.Count > 0)
+                    ClearGhosts();
+                nextSpawn = Time.time + AmbientSpawnInterval;
+            }
+            else if ((VisualActive || swarmMarkers != null) && !FlashbackDialogueActive)
                 StepGhosts();
         }
         StepEffects();
@@ -154,7 +160,7 @@ public class HallucinationSystem : MonoBehaviour
         if (VisualActive == active)
             return;
         VisualActive = active;
-        nextSpawn = Time.time + (swarmMarkers == null ? firstSpawnDelay : 0f);
+        nextSpawn = Time.time + (swarmMarkers != null ? 0f : flashbackCompleted ? slowInterval : firstSpawnDelay);
         if (!active)
             ClearGhosts();
         PlayFeedback(active ? visualOnCue : visualOffCue);
@@ -167,7 +173,7 @@ public class HallucinationSystem : MonoBehaviour
         float step = transitionDuration > 0f ? Time.deltaTime / transitionDuration : 1f;
         if (effectsVolume)
             effectsVolume.weight = Mathf.MoveTowards(effectsVolume.weight, IsControlsReversed ? Intensity : 0f, step);
-        if (AuditoryActive && auditoryClip && Time.time >= nextVoice)
+        if (!FlashbackDialogueActive && AuditoryActive && auditoryClip && Time.time >= nextVoice)
         {
             AudioManager.Play(auditoryClip, auditoryVolume * Intensity);
             nextVoice = Time.time + auditoryRepeatInterval;
@@ -285,12 +291,12 @@ public class HallucinationSystem : MonoBehaviour
         }
 
         if (!ghostPrefab || Time.time < nextSpawn || ghosts.Count >= (swarm ? swarmCap : maxAlive) ||
-            (avoidReversal && reversal != Reversal.Ready))
+            (!swarm && avoidReversal && reversal != Reversal.Ready))
             return;
 
         bool spawned = swarm ? SpawnAtMarker() : SpawnNearRyu();
         nextSpawn = Time.time + (spawned
-            ? swarm ? Random.Range(swarmShortest, swarmLongest) : Mathf.Lerp(slowInterval, fastInterval, Intensity)
+            ? swarm ? Random.Range(swarmShortest, swarmLongest) : AmbientSpawnInterval
             : spawnRetryDelay);
     }
 
@@ -342,6 +348,7 @@ public class HallucinationSystem : MonoBehaviour
                 return false;
 
         FakeEnemy enemy = Instantiate(ghostPrefab, position, Quaternion.identity, transform);
+        enemy.RelentlessChase = swarmMarkers != null;
         ghosts.Add(enemy);
         enemy.FaceTowards(Ryu.transform.position.x);
         enemy.OnGhostHit.AddListener(GhostHitPlayer);
@@ -375,7 +382,8 @@ public class HallucinationSystem : MonoBehaviour
         swarmMarkers = null;
         ClearGhosts();
         TriggerScriptedEvent();
-        nextSpawn = Time.time + fastInterval;
+        flashbackCompleted = true;
+        nextSpawn = Time.time + AmbientSpawnInterval;
     }
 
     void ClearGhosts()
@@ -447,6 +455,7 @@ public class HallucinationSystem : MonoBehaviour
         SetVisual(false);
         ClearGhosts();
         FindObjectOfType<FlashbackTriggered>()?.ResetState();
+        flashbackCompleted = false;
         Sanity = PoweredDown ? 100f : savedCheckpoint ? checkpointSanity : startingSanity;
     }
 
