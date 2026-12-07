@@ -85,7 +85,7 @@ namespace OneLastTime.Player
         public void TakeCombatHit(int amount, Vector3 point, Component attacker)
         {
             if (isDead || amount <= 0 || Time.time < protectedUntil ||
-                (playerMovement != null && (!playerMovement.isActiveAndEnabled || !playerMovement.canMove || playerMovement.IsDashing))) return;
+                (playerMovement != null && (!playerMovement.isActiveAndEnabled || !playerMovement.canMove || playerMovement.IsDashing || playerMovement.IsSpecialDashing))) return;
             var parry = GetComponent<PlayerParry>();
             if (parry != null)
             {

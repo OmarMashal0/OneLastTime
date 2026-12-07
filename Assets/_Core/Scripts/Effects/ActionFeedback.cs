@@ -279,7 +279,9 @@ namespace OneLastTime.Effects
             var camera = Camera.main;
             fx.numberWorldScale = camera != null && camera.orthographic ? camera.orthographicSize / 5f : 1f;
             fx.numberLane = numberSequence++ % 3 - 1;
-            fx.numberScale = critical ? 1.45f : heavy ? 1.2f : 1f;
+            // Log scaling makes large hits prominent without letting boss damage cover the screen.
+            float damageSize = Mathf.Clamp(1f + .45f * Mathf.Log(1f + damage / 10f, 2f), 1f, 3.25f);
+            fx.numberScale = damageSize * (critical ? 1.15f : heavy ? 1.08f : 1f);
             fx.origin = point + new Vector3(fx.numberLane * 0.42f, 0.2f, 0) * fx.numberWorldScale;
             fx.transform.position = fx.origin;
             fx.tint = received ? new Color32(255, 111, 105, 255)
@@ -345,12 +347,12 @@ namespace OneLastTime.Effects
             fx.text.GetComponent<MeshRenderer>().sortingOrder = 45;
         }
 
-        public static void Afterimage(SpriteRenderer source)
+        public static void Afterimage(SpriteRenderer source, Color? color = null)
         {
             if (source == null || source.sprite == null) return;
             var fx = new GameObject("DashEcho").AddComponent<ActionFeedback>();
             fx.duration = 0.17f;
-            fx.tint = new Color(0.73f, 0.81f, 0.87f, 0.28f);
+            fx.tint = color ?? new Color(0.73f, 0.81f, 0.87f, 0.28f);
             fx.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
             fx.transform.localScale = source.transform.lossyScale;
             fx.ghost = fx.gameObject.AddComponent<SpriteRenderer>();

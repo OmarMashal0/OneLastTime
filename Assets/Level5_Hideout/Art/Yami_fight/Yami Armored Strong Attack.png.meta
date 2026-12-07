@@ -1,0 +1,365 @@
+fileFormatVersion: 2
+guid: 375a1f551d72bd5448f184ee45b4f8cd
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 12
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMasterTextureLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 0
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 31.542856
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 3
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 4096
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Server
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Strong Attack Armored 00
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 304
+        width: 197
+        height: 161
+      alignment: 9
+      pivot: {x: 0.5, y: 0.06832298}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cdf4c9d9f51f8a2e0800000000000000
+      internalID: -2114174632081993764
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Strong Attack Armored 01
+      rect:
+        serializedVersion: 2
+        x: 197
+        y: 304
+        width: 198
+        height: 161
+      alignment: 9
+      pivot: {x: 0.5, y: 0.06832298}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b1dd73ef45f053b40800000000000000
+      internalID: 5419254584327003419
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Strong Attack Armored 02
+      rect:
+        serializedVersion: 2
+        x: 395
+        y: 304
+        width: 197
+        height: 161
+      alignment: 9
+      pivot: {x: 0.5, y: 0.06832298}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b606619ff0e46b3d0800000000000000
+      internalID: -3191277455434948501
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Strong Attack Armored 03
+      rect:
+        serializedVersion: 2
+        x: 592
+        y: 304
+        width: 197
+        height: 161
+      alignment: 9
+      pivot: {x: 0.5, y: 0.06832298}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3cbc732e678384f70800000000000000
+      internalID: 9171642724392618947
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Strong Attack Armored 04
+      rect:
+        serializedVersion: 2
+        x: 789
+        y: 304
+        width: 197
+        height: 161
+      alignment: 9
+      pivot: {x: 0.5, y: 0.06832298}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 91e881c2c1e4da2f0800000000000000
+      internalID: -960025262654190055
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Strong Attack Armored 05
+      rect:
+        serializedVersion: 2
+        x: 986
+        y: 304
+        width: 198
+        height: 161
+      alignment: 9
+      pivot: {x: 0.5, y: 0.06832298}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3796d16c196ff6ee0800000000000000
+      internalID: -1265521864313312909
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Strong Attack Armored 06
+      rect:
+        serializedVersion: 2
+        x: 1184
+        y: 304
+        width: 197
+        height: 161
+      alignment: 9
+      pivot: {x: 0.5, y: 0.06832298}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0375188fc487d4550800000000000000
+      internalID: 6146701338412668720
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Strong Attack Armored 07
+      rect:
+        serializedVersion: 2
+        x: 1381
+        y: 304
+        width: 197
+        height: 161
+      alignment: 9
+      pivot: {x: 0.5, y: 0.06832298}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d512266e769d27e80800000000000000
+      internalID: -8182238532708720291
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Strong Attack Armored 08
+      rect:
+        serializedVersion: 2
+        x: 1578
+        y: 304
+        width: 197
+        height: 161
+      alignment: 9
+      pivot: {x: 0.5, y: 0.06832298}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0bf31aefae7c245a0800000000000000
+      internalID: -6538443896880283728
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Strong Attack Armored 09
+      rect:
+        serializedVersion: 2
+        x: 1775
+        y: 304
+        width: 198
+        height: 161
+      alignment: 9
+      pivot: {x: 0.5, y: 0.06832298}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 50f1d4249fb29e900800000000000000
+      internalID: 714150365474135813
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Strong Attack Armored 10
+      rect:
+        serializedVersion: 2
+        x: 1973
+        y: 304
+        width: 197
+        height: 161
+      alignment: 9
+      pivot: {x: 0.5, y: 0.06832298}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3b2cb4ab048368f10800000000000000
+      internalID: 2271564912709583539
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      Strong Attack Armored 07: -8182238532708720291
+      Strong Attack Armored 09: 714150365474135813
+      Strong Attack Armored 00: -2114174632081993764
+      Strong Attack Armored 06: 6146701338412668720
+      Strong Attack Armored 01: 5419254584327003419
+      Strong Attack Armored 03: 9171642724392618947
+      Strong Attack Armored 10: 2271564912709583539
+      Strong Attack Armored 04: -960025262654190055
+      Strong Attack Armored 08: -6538443896880283728
+      Strong Attack Armored 02: -3191277455434948501
+      Strong Attack Armored 05: -1265521864313312909
+  spritePackingTag: 
+  pSDRemoveMatte: 0
+  pSDShowRemoveMatteOption: 0
+  userData: KeepSpriteScale
+  assetBundleName: 
+  assetBundleVariant: 

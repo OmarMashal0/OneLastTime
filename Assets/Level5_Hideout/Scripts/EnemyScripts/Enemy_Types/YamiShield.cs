@@ -26,7 +26,17 @@ namespace Level5Hideout.Enemies
         [SerializeField] private ArmorFrame[] armorFrames;
         [SerializeField] private Material armorMaterial;
         [SerializeField] private Sprite armorShard;
-        private const float ReforgeDuration = 0.46f;
+        [SerializeField] private Material crimsonMaterial;
+        private bool finalPhase;
+        public bool FinalPhase => finalPhase;
+
+        public void SetFinalPhase(bool active)
+        {
+            finalPhase = active;
+            if (!active && armoredBody && armoredBody.sharedMaterial == crimsonMaterial)
+                armoredBody.sharedMaterial = normalMaterial;
+        }
+        private const float ReforgeDuration = 0.95f;
         private Material normalMaterial;
         private SpriteRenderer[] shards;
         private bool reforging;
@@ -42,7 +52,7 @@ namespace Level5Hideout.Enemies
 
             normalMaterial = armoredBody.sharedMaterial;
             if (!armorShard || !armorMaterial) return;
-            shards = new SpriteRenderer[8];
+            shards = new SpriteRenderer[16];
             for (int i = 0; i < shards.Length; i++)
             {
                 var shard = new GameObject("Armor Shard").AddComponent<SpriteRenderer>();
@@ -63,6 +73,7 @@ namespace Level5Hideout.Enemies
         [Min(0f)] public float shurikenHitPadding = 0.55f;
         public bool useBossDurability;
         public float Durability { get; private set; }
+        public float MaxDurability => useBossDurability ? Mathf.Max(1, bossDurability) : Mathf.Max(1, bombHitsRequired);
         public int HitsRemaining { get; private set; }
 
         private bool breaking;
@@ -73,9 +84,15 @@ namespace Level5Hideout.Enemies
 
         public void ResetShield()
         {
-            HitsRemaining = Mathf.Max(1, bombHitsRequired);
-            Durability = useBossDurability ? Mathf.Max(1, bossDurability) : HitsRemaining;
+            Durability = MaxDurability;
+            HitsRemaining = Mathf.CeilToInt(Durability);
             reforging = armoredBody && IsBroken;
+            if (reforging)
+            {
+                var point = armoredBody.GetComponent<Collider2D>().bounds.center;
+                OneLastTime.Effects.ActionFeedback.Popup(point + Vector3.up * 2.5f, finalPhase ? "PHASE 3 - CRIMSON FURY" : "PHASE 2 - ARMOR RESTORED", new Color(1f, .63f, .28f));
+                OneLastTime.Effects.ActionFeedback.Ring(point, new Color(1f, .55f, .22f), 2.8f);
+            }
             IsBroken = false;
             breaking = false;
             activatedAt = Time.time;
@@ -118,7 +135,7 @@ namespace Level5Hideout.Enemies
             float pulse = 0.94f + Mathf.Sin(Time.time * 2.2f) * 0.06f;
             if (breaking && pose.IsName("Break"))
                 fade *= 1f - Mathf.InverseLerp(0.52f, 1f, pose.normalizedTime);
-            float damageTint = useBossDurability ? 1f - Durability / Mathf.Max(1, bossDurability) : 0f;
+            float damageTint = useBossDurability ? 1f - Durability / MaxDurability : 0f;
             float opacity = Mathf.Lerp(0.53f + damageTint * 0.23f, 1f, flash);
             var jade = new Color(0.67f, 1f, 0.86f);
             var hitColor = explosiveFlash ? new Color(1f, 0.94f, 0.74f) : Color.white;
@@ -130,13 +147,16 @@ namespace Level5Hideout.Enemies
         private void LateUpdate()
         {
             if (!armoredBody) return;
+            dome.enabled = false;
+            glow.enabled = false;
             float reforgeProgress = Mathf.Clamp01((Time.time - activatedAt) / ReforgeDuration);
             if (reforging && reforgeProgress >= 1f) reforging = false;
             UpdateArmorShards(reforgeProgress);
 
-            if (IsBroken || (reforging && reforgeProgress < 0.72f))
+            if (IsBroken || breaking || (reforging && reforgeProgress < 0.72f))
             {
                 RestoreNormalFrame();
+                UpdateFinalAppearance();
                 return;
             }
 
@@ -149,6 +169,12 @@ namespace Level5Hideout.Enemies
             }
             if (armorMaterial && lastArmoredFrame && armoredBody.sprite == lastArmoredFrame)
                 armoredBody.sharedMaterial = armorMaterial;
+            UpdateFinalAppearance();
+        }
+
+        private void UpdateFinalAppearance()
+        {
+            if (finalPhase && crimsonMaterial) armoredBody.sharedMaterial = crimsonMaterial;
         }
 
         private void UpdateArmorShards(float reforgeProgress)
@@ -171,14 +197,14 @@ namespace Level5Hideout.Enemies
             for (int i = 0; i < shards.Length; i++)
             {
                 float angle = i * (2f * Mathf.PI / shards.Length) + 0.35f;
-                float radius = (1.15f + (i % 3) * 0.32f) * spread;
+                float radius = (2.6f + (i % 3) * 0.45f) * spread;
                 Vector3 offset = new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius * 0.7f, 0f);
                 if (bursting) offset.y -= 0.7f * progress * progress;
                 SpriteRenderer shard = shards[i];
                 shard.enabled = true;
                 shard.transform.SetPositionAndRotation(chest + offset, Quaternion.Euler(0f, 0f,
                     angle * Mathf.Rad2Deg + (bursting ? 1f : -1f) * progress * 150f));
-                shard.transform.localScale = Vector3.one * (0.40f + (i % 3) * 0.11f);
+                shard.transform.localScale = Vector3.one * (0.6f + (i % 3) * 0.15f);
                 shard.color = new Color(1f, 0.88f, 0.86f, alpha);
             }
         }
@@ -220,13 +246,18 @@ namespace Level5Hideout.Enemies
 
             float before = Durability;
             ApplyDamage(useBossDurability ? bossShurikenDamage : 1f);
+            if (armoredBody != null)
+            {
+                var reaction = armoredBody.GetComponent<YamiShurikenReaction>();
+                if (reaction != null) reaction.Play();
+            }
             explosiveFlash = true;
             flashUntil = Time.time + 0.32f;
             if (hitFeedback)
             {
                 hitFeedback.text = Durability == 0f
                     ? "SHIELD BROKEN"
-                    : $"SHIELD -{before - Durability:0.#}   {Durability:0.#}/{bossDurability}";
+                    : $"SHIELD -{before - Durability:0.#}   {Durability:0.#}/{MaxDurability}";
                 hitFeedback.alpha = 1f;
                 hitFeedback.enabled = true;
                 feedbackUntil = Time.time + 0.85f;
@@ -246,6 +277,13 @@ namespace Level5Hideout.Enemies
             if (HitsRemaining == 0)
             {
                 breaking = true;
+                barrier.enabled = false;
+                if (armoredBody != null)
+                {
+                    var point = armoredBody.GetComponent<Collider2D>().bounds.center;
+                    OneLastTime.Effects.ActionFeedback.Ring(point, new Color(.45f, 1f, .8f), 3f);
+                    OneLastTime.Effects.ActionFeedback.Burst(point, new Color(.65f, 1f, .85f), 20);
+                }
                 animationController.Play("Break", 0, 0f);
                 if (breakSound)
                     sound.PlayOneShot(breakSound, 0.36f);
