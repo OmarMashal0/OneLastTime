@@ -55,7 +55,7 @@ namespace OneLastTime.Interaction
             bool crossingLevels = (from == "03_MuseumEscape" && nextScene == "L2_A_VillageChase")
                 || (from == "L2_A_VillageChase" && nextScene == "L3_A_BambooTrail")
                 || (from == "L3_B_RiverCrossing" && nextScene == "L4_A_TempleCollapse")
-                || (from == "L4_Cutscene" && nextScene == "L5_A_HallwayCollapse");
+                || (from == "L4_Cutscene" && (nextScene == "L5_A_HallwayCollapse" || nextScene == "L5_Intro_Cutscene"));
             SceneFader.Ensure().FadeToScene(nextScene, crossingLevels);
         }
     }
