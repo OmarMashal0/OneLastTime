@@ -25,6 +25,8 @@ namespace OneLastTime.UI
         private static readonly string[] Descriptions = {
             "Move 12% faster per rank (up to +36%).", "Each rank adds +2, +4, then +5 damage.", "Attack speed bonuses: 8%, 20%, then 35%.",
             "Gain 20 maximum health per upgrade.", "Damage reduction: 12%, 30%, then 50%.", "Unlock one extra jump in the air." };
+        private static readonly string[] ShortNames = { "Speed", "Damage", "Attack Speed", "Max Health", "Armor", "Double Jump" };
+        private static readonly Color Gold = new Color32(232, 190, 110, 255);
         private static readonly Color Ink = new Color32(57, 36, 30, 255);
         private static readonly Color Red = new Color32(145, 45, 33, 255);
         private PlayerMovement movement;
@@ -296,11 +298,11 @@ namespace OneLastTime.UI
             levelText.text = "Level " + PlayerProgression.Level;
             xpText.text = PlayerProgression.XP + " / " + PlayerProgression.XPNeeded + " XP";
             xpFill.fillAmount = (float)PlayerProgression.XP / PlayerProgression.XPNeeded;
-            pointsText.text = PlayerProgression.Points + (PlayerProgression.Points == 1 ? " skill point" : " skill points");
-            coinsText.text = PlayerProgression.Coins + " coins";
+            pointsText.text = PlayerProgression.Points.ToString();
+            coinsText.text = PlayerProgression.Coins.ToString("N0");
             tradePoints.text = PlayerProgression.Points.ToString("N0");
             tradeCoins.text = PlayerProgression.Coins.ToString("N0");
-            hint.text = GameInput.Get(GameInput.Action.Skills) + " / Esc   Close";
+            hint.text = "Click a rank, then Learn        " + GameInput.Get(GameInput.Action.Skills) + " / Esc  Close";
             RefreshTree();
             if (trader != null)
             {
@@ -363,8 +365,8 @@ namespace OneLastTime.UI
             var label = Label(image.transform, "Label", value, 20, 8, 0, width - 16, height);
             label.color = simple ? new Color32(255, 246, 223, 255) : Red;
             label.enableAutoSizing = true;
-            label.fontSizeMin = MenuKit.UsesPressStart ? 9 : 15;
-            label.fontSizeMax = MenuKit.UsesPressStart ? 13 : 20;
+            label.fontSizeMin = 16;
+            label.fontSizeMax = 24;
             label.enableWordWrapping = false;
             return button;
         }
@@ -382,7 +384,8 @@ namespace OneLastTime.UI
         }
         private void Build()
         {
-            bodyFont = MenuKit.Font;
+            bodyFont = Resources.Load<TMP_FontAsset>("Fonts/Bitter Medium SDF");   // readable serif
+            if (bodyFont == null) bodyFont = MenuKit.Font;
             var healing = GetComponent<PlayerHealing>();
             medicineArt = healing != null ? healing.Icon : null;
             canvasRoot = MenuKit.NewScreenUI(gameObject.scene, "ProgressionUI", 900, interactive: true);
@@ -398,21 +401,24 @@ namespace OneLastTime.UI
         {
             skillsPage = Page("SkillTree", 1440, 980);
             var page = skillsPage.GetComponent<Image>();
-            page.sprite = Resources.Load<Sprite>("UI/Skills/TreeBackground") ?? skillsBackground;
+            page.sprite = WoodBoard();   // plain dark planks: calm behind the tree
             page.type = Image.Type.Simple;
             page.color = Color.white;
-            var wash = MenuKit.NewImage(skillsPage, "PaperWash", null, new Color(0.08f, 0.06f, 0.05f, 0.12f));
-            MenuKit.Stretch(wash.rectTransform);
-            Label(skillsPage, "Title", "Skills", 40, 48, 28, 350, 54, TextAlignmentOptions.MidlineLeft);
-            Picture(skillsPage, "CoinsIcon", coinArt, 816, 36, 36, 36);
-            coinsText = Label(skillsPage, "Coins", "", 22, 862, 36, 150, 36, TextAlignmentOptions.MidlineLeft);
-            Picture(skillsPage, "PointsIcon", skillPointIcon, 1016, 32, 48, 44);
-            pointsText = Label(skillsPage, "Points", "", 22, 1070, 36, 204, 36, TextAlignmentOptions.MidlineLeft);
-            var help = MakeButton(skillsPage, "?", 1280, 34, 36, 36, () => pointsHelp.gameObject.SetActive(!pointsHelp.gameObject.activeSelf), true);
-            skillsClose = MakeButton(skillsPage, "X", 1348, 32, 44, 44, Close, true);
-            var progress = MenuKit.NewImage(skillsPage, "LevelStrip", null, new Color(0.28f, 0.21f, 0.14f, 0.07f));
-            Place(progress.rectTransform, 48, 96, 1344, 56);
-            levelText = Label(skillsPage, "Level", "", 24, 64, 106, 140, 32, TextAlignmentOptions.MidlineLeft);
+            var frame = MenuKit.NewImage(skillsPage, "Frame", PlayerHUD.RoundedOutline(), new Color32(201, 160, 92, 200));
+            frame.type = Image.Type.Sliced;
+            MenuKit.Stretch(frame.rectTransform);
+            Label(skillsPage, "Title", "Skills", 44, 48, 26, 350, 56, TextAlignmentOptions.MidlineLeft).color = Gold;
+
+            // wallet: coins and skill points each in their own chip, the ? sits right after the points
+            Chip(skillsPage, 856, 30, 170);
+            Picture(skillsPage, "CoinsIcon", coinArt, 870, 39, 32, 32);
+            coinsText = Label(skillsPage, "Coins", "", 26, 912, 34, 104, 42, TextAlignmentOptions.MidlineLeft);
+            Chip(skillsPage, 1040, 30, 170);
+            Picture(skillsPage, "PointsIcon", skillPointIcon, 1050, 35, 44, 40);
+            pointsText = Label(skillsPage, "Points", "", 26, 1100, 34, 64, 42, TextAlignmentOptions.MidlineLeft);
+            var help = MakeButton(skillsPage, "?", 1166, 39, 34, 34, () => pointsHelp.gameObject.SetActive(!pointsHelp.gameObject.activeSelf), true);
+            skillsClose = MakeButton(skillsPage, "X", 1348, 30, 48, 48, Close, true);
+            levelText = Label(skillsPage, "Level", "", 26, 64, 106, 140, 32, TextAlignmentOptions.MidlineLeft);
             var track = MenuKit.NewImage(skillsPage, "XP Track", null, new Color32(163, 145, 116, 255));
             Place(track.rectTransform, 224, 117, 470, 12);
             xpFill = MenuKit.NewImage(track.transform, "XP Fill", null, new Color32(121, 139, 115, 255));
@@ -420,9 +426,10 @@ namespace OneLastTime.UI
             xpFill.type = Image.Type.Filled;
             xpFill.fillMethod = Image.FillMethod.Horizontal;
             MenuKit.Stretch(xpFill.rectTransform);
-            xpText = Label(skillsPage, "XP", "", 20, 718, 108, 300, 30, TextAlignmentOptions.MidlineLeft);
+            xpText = Label(skillsPage, "XP", "", 22, 718, 108, 300, 30, TextAlignmentOptions.MidlineLeft);
             resetButton = MakeButton(skillsPage, "Reset skills", 1152, 104, 224, 40, ResetUpgrades, true);
-            var board = MenuKit.NewImage(skillsPage, "TreeBoard", null, new Color32(25, 22, 20, 90));
+            var board = MenuKit.NewImage(skillsPage, "TreeBoard", PlayerHUD.Rounded(), new Color32(20, 14, 10, 120));
+            board.type = Image.Type.Sliced;
             Place(board.rectTransform, 48, 172, 1344, 478);
             string[] disciplines = { "Mobility", "Swordplay", "Vitality" };
             int[] order = { 0, 5, 1, 2, 3, 4 };
@@ -434,23 +441,22 @@ namespace OneLastTime.UI
                 Place(rule.rectTransform, 116 + column * 456, 219, 296, 2);
                 for (int branch = 0; branch < 2; branch++) BuildBranch(order[column * 2 + branch], 48 + column * 456 + (branch == 0 ? 112 : 320));
             }
-            Label(skillsPage, "Legend", "Learned  /  Ready to learn  /  Locked     -     Follow each branch from top to bottom", 18, 48, 661, 1344, 28);
-            var detail = MenuKit.NewImage(skillsPage, "SelectedSkill", null, new Color32(37, 31, 27, 210));
-            Place(detail.rectTransform, 48, 704, 1344, 180);
-            detailIcon = Picture(skillsPage, "SelectedIcon", null, 72, 744, 76, 76);
-            detailTitle = Label(skillsPage, "SelectedTitle", "", 29, 174, 716, 820, 40, TextAlignmentOptions.MidlineLeft);
-            detailRank = Label(skillsPage, "SelectedRank", "", 18, 174, 757, 820, 26, TextAlignmentOptions.MidlineLeft);
-            detailDescription = Label(skillsPage, "Description", "", 21, 174, 790, 820, 32, TextAlignmentOptions.MidlineLeft);
-            detailValue = Label(skillsPage, "StatPreview", "", 20, 174, 836, 850, 30, TextAlignmentOptions.MidlineLeft);
-            detailCost = Label(skillsPage, "Cost", "", 21, 1060, 726, 312, 32);
-            learnButton = MakeButton(skillsPage, "Learn rank", 1080, 780, 280, 54, BuySelected, true);
-            status = Label(skillsPage, "Status", "", 20, 48, 896, 1344, 32);
-            hint = Label(skillsPage, "Controls", "", 18, 48, 938, 432, 28, TextAlignmentOptions.MidlineLeft);
-            Label(skillsPage, "NavigateHelp", "Enter / Click   Choose rank", 18, 504, 938, 432, 28);
-            Label(skillsPage, "UpgradeHelp", "Select a rank, then Learn", 18, 960, 938, 432, 28, TextAlignmentOptions.MidlineRight);
+            var detail = MenuKit.NewImage(skillsPage, "SelectedSkill", PlayerHUD.Rounded(), new Color32(20, 14, 10, 170));
+            detail.type = Image.Type.Sliced;
+            Place(detail.rectTransform, 48, 670, 1344, 200);
+            detailIcon = Picture(skillsPage, "SelectedIcon", null, 76, 722, 92, 92);
+            detailTitle = Label(skillsPage, "SelectedTitle", "", 32, 196, 686, 800, 44, TextAlignmentOptions.MidlineLeft);
+            detailRank = Label(skillsPage, "SelectedRank", "", 20, 196, 730, 800, 28, TextAlignmentOptions.MidlineLeft);
+            detailDescription = Label(skillsPage, "Description", "", 23, 196, 766, 800, 34, TextAlignmentOptions.MidlineLeft);
+            detailValue = Label(skillsPage, "StatPreview", "", 22, 196, 812, 800, 32, TextAlignmentOptions.MidlineLeft);
+            detailCost = Label(skillsPage, "Cost", "", 22, 1060, 700, 312, 32);
+            learnButton = MakeButton(skillsPage, "Learn rank", 1080, 752, 280, 58, BuySelected, true);
+            status = Label(skillsPage, "Status", "", 22, 48, 886, 1344, 34);
+            hint = Label(skillsPage, "Controls", "", 19, 48, 930, 1344, 28);
             pointsHelp = MenuKit.NewRect("SkillPointsHelp", skillsPage);
-            Place(pointsHelp, 924, 82, 444, 206);
-            pointsHelp.gameObject.AddComponent<Image>().color = new Color32(49, 37, 35, 255);
+            Place(pointsHelp, 760, 84, 444, 206);
+            var helpBack = pointsHelp.gameObject.AddComponent<Image>();
+            helpBack.sprite = PlayerHUD.Rounded(); helpBack.type = Image.Type.Sliced; helpBack.color = new Color32(28, 20, 15, 245);
             Label(pointsHelp, "HelpTitle", "How to earn skill points", 23, 20, 12, 404, 34, TextAlignmentOptions.MidlineLeft).color = new Color32(195, 172, 131, 255);
             Label(pointsHelp, "HelpText", "Level up: +1 skill point.\nEarn XP from enemies and story milestones.\nTrade coins with the broker for more points.\nReset refunds points spent on upgrades.", 20, 20, 54, 404, 140, TextAlignmentOptions.TopLeft).color = new Color32(247, 234, 211, 255);
             var events = help.gameObject.AddComponent<EventTrigger>();
@@ -468,6 +474,44 @@ namespace OneLastTime.UI
             StyleSkillButton(skillsClose, "CloseButton", true);
             StyleSkillButton(help, "HelpButton", true);
             pointsHelp.gameObject.SetActive(false);
+        }
+
+        private void Chip(Transform parent, float x, float y, float width)
+        {
+            var chip = MenuKit.NewImage(parent, "Chip", PlayerHUD.Rounded(), new Color32(20, 14, 10, 170));
+            chip.type = Image.Type.Sliced;
+            Place(chip.rectTransform, x, y, width, 52);
+            var edge = MenuKit.NewImage(chip.transform, "Edge", PlayerHUD.RoundedOutline(), new Color32(201, 160, 92, 120));
+            edge.type = Image.Type.Sliced;
+            MenuKit.Stretch(edge.rectTransform);
+        }
+
+        // dark horizontal planks drawn once: grain from Perlin noise, a seam every plank
+        private static Sprite woodBoard;
+        private static Sprite WoodBoard()
+        {
+            if (woodBoard != null) return woodBoard;
+            const int w = 288, h = 196, plank = 28;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                int row = y / plank;
+                float tone = 0.9f + 0.1f * Mathf.PerlinNoise(row * 3.1f, 0.5f);
+                for (int x = 0; x < w; x++)
+                {
+                    float grain = Mathf.PerlinNoise(x * 0.04f + row * 7f, y * 0.6f);
+                    float k = tone * (0.82f + 0.18f * grain);
+                    bool seam = y % plank == 0;
+                    if (seam) k *= 0.7f;
+                    else if (y % plank == 1) k *= 1.12f;   // soft highlight under each seam
+                    px[y * w + x] = new Color(0.30f * k, 0.20f * k, 0.13f * k, 1f);
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            woodBoard = Sprite.Create(tex, new Rect(0, 0, w, h), Vector2.one * 0.5f, 100f);
+            return woodBoard;
         }
 
         private void StyleSkillButton(Button button, string asset, bool bakedSymbol)
@@ -492,8 +536,8 @@ namespace OneLastTime.UI
         private void BuildBranch(int skill, float center)
         {
             var pale = new Color32(239, 225, 193, 255);
-            Label(skillsPage, "BranchTitle", Names[skill], 21, center - 100, 224, 200, 28).color = pale;
-            branchRanks[skill] = Label(skillsPage, "BranchRank", "", 16, center - 100, 253, 200, 24);
+            Label(skillsPage, "BranchTitle", ShortNames[skill], 22, center - 100, 224, 200, 28).color = pale;
+            branchRanks[skill] = Label(skillsPage, "BranchRank", "", 18, center - 100, 253, 200, 24);
             branchRanks[skill].color = new Color32(185, 171, 151, 255);
             int max = PlayerProgression.MaxRank((PlayerProgression.Skill)skill);
             for (int tier = 0; tier < max; tier++)
@@ -517,7 +561,7 @@ namespace OneLastTime.UI
                 if (skillEmblems != null && skill < skillEmblems.Length)
                     Picture(panel.transform, "Icon", skillEmblems[skill], 15, 9, 46, 44).color = new Color32(248, 221, 170, 255);
                 Label(panel.transform, "Grade", new[] { "I", "II", "III" }[tier], 18, 4, 54, 68, 20).color = new Color32(255, 242, 213, 255);
-                nodeLabels[skill, tier] = Label(skillsPage, "RankState", "", 16, center - 90, y + 78, 180, 22);
+                nodeLabels[skill, tier] = Label(skillsPage, "RankState", "", 18, center - 90, y + 78, 180, 22);
             }
         }
         private void BuildExchange()

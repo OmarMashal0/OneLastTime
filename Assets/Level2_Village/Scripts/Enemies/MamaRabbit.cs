@@ -155,6 +155,7 @@ public sealed class MamaRabbit : VillageEnemy
 
     private void HitPlayer()
     {
+        RabbitSfx.Play("RabbitSqueak", 0.6f, 0.8f);   // deeper squeak for the big one
         var health = player.GetComponent<OneLastTime.Player.PlayerHealth>();
         health.TakeCombatHit(25, transform.position, this);
         if (!health.IsDead) return;

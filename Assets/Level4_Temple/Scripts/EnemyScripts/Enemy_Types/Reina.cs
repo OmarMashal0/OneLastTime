@@ -213,7 +213,7 @@ public class Reina : Enemy, ILevel4Damageable
             sprite.color = new Color(0.65f, 1f, 1f, tint.a);
         else if (Time.time >= flashUntil)
             sprite.color = tint;
-        StateMachine.CurrentEnemyState.PhysicsUpdate();
+        StateMachine?.CurrentEnemyState?.PhysicsUpdate();
     }
 
     public override void CheckEntry()

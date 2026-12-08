@@ -9892,28 +9892,39 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   musicSource: {fileID: 4900000001}
   soundSource: {fileID: 4900000002}
+  ambienceSource: {fileID: 0}
+  sceneAmbience: {fileID: 0}
+  sceneAmbienceLayer: {fileID: 0}
   musicVolume: 0.45
   musicFadeDuration: 1.5
   soundEffects:
   - id: 0
     clips:
     - {fileID: 8300000, guid: b26e8f141ce03b84dbc4b39eb67a7247, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.24138783
     pitch: 1
   - id: 2
     clips:
     - {fileID: 8300000, guid: b26e8f141ce03b84dbc4b39eb67a7247, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.24138783
     pitch: 1
   - id: 1
     clips:
     - {fileID: 8300000, guid: 18359b90afa25404b84d314f4653fb82, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.27441794
     pitch: 1
   - id: 21
     clips:
     - {fileID: 8300000, guid: 3cdb1032273512148ac4ee8e45012bc3, type: 3}
     - {fileID: 8300000, guid: b5db4beef374b854f8d8c1d824b2077c, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.16630796
     pitch: 1
   - id: 3
@@ -9923,122 +9934,170 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 8b163ce2b1fd981479b4def499486e36, type: 3}
     - {fileID: 8300000, guid: 8a82bc8a58a18b34f9a28c5787278201, type: 3}
     - {fileID: 8300000, guid: ed03ec323fbbf1749bec4076c7e3771d, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.7
     pitch: 1
   - id: 4
     clips:
     - {fileID: 8300000, guid: 50d3d782af52db5439feaf170619d414, type: 3}
     - {fileID: 8300000, guid: f95e9a0b61d22eb45add650236c40cbb, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.38020205
     pitch: 1
   - id: 5
     clips:
     - {fileID: 8300000, guid: 5383297d8a86bc44092236b4714c0bca, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.56145763
     pitch: 1
   - id: 6
     clips:
     - {fileID: 8300000, guid: f36ab5442f5059b41ac470eebd800bb6, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.40804428
     pitch: 1
   - id: 7
     clips:
     - {fileID: 8300000, guid: 17435b9032d6c6b42a44c946a5b64d4b, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.79301065
     pitch: 1
   - id: 8
     clips:
     - {fileID: 8300000, guid: d9b025b69a9ec9946b7e02382de2eca8, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.6190161
     pitch: 1
   - id: 9
     clips:
     - {fileID: 8300000, guid: 6d373eb1618adef45a5b2ac0f56f21e1, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.7657364
     pitch: 1
   - id: 10
     clips:
     - {fileID: 8300000, guid: bc8f5ad32b12b344e9ace784326a84b4, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.3463355
     pitch: 1
   - id: 11
     clips:
     - {fileID: 8300000, guid: 8c3d7aeca3135cc43a050e32ed56940a, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.7030414
     pitch: 1
   - id: 12
     clips:
     - {fileID: 8300000, guid: 0bb595cc6abe5c54db254eb495ac34e9, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.6729609
     pitch: 1
   - id: 13
     clips:
     - {fileID: 8300000, guid: a1d614667c3fe78409be685789bd99b3, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.5361579
     pitch: 1
   - id: 14
     clips:
     - {fileID: 8300000, guid: 209a745f59a0e6c49bdaae0dfb59de2c, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.4846077
     pitch: 1
   - id: 15
     clips:
     - {fileID: 8300000, guid: 1f27916d29da9de439b2bcddfd9c8eff, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.5583432
     pitch: 1
   - id: 16
     clips:
     - {fileID: 8300000, guid: 097e96517c4cfbe4481bdcdae7686c0b, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.5335568
     pitch: 1
   - id: 17
     clips:
     - {fileID: 8300000, guid: ea857c094d346e24ea51df29564fd0ef, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.47728285
     pitch: 1
   - id: 18
     clips:
     - {fileID: 8300000, guid: 097e96517c4cfbe4481bdcdae7686c0b, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.5335568
     pitch: 1
   - id: 19
     clips:
     - {fileID: 8300000, guid: ea857c094d346e24ea51df29564fd0ef, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.47728285
     pitch: 1
   - id: 20
     clips:
     - {fileID: 8300000, guid: 1e339a6ed8cde9e45a1cc62abb04f032, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.52342635
     pitch: 1
   - id: 22
     clips:
     - {fileID: 8300000, guid: 0a9f5fede94eab2418e8d7fc9825dd00, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.27282763
     pitch: 1
   - id: 23
     clips:
     - {fileID: 8300000, guid: 545440c41452a1b42b478377883fb74d, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.6
     pitch: 1
   - id: 24
     clips:
     - {fileID: 8300000, guid: f60d0afa6dd28f2498ca1163041e6736, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.4193319
     pitch: 1
   - id: 25
     clips:
     - {fileID: 8300000, guid: bd9b533615550d54cb688fc47bdd85f6, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.8417827
     pitch: 1
   - id: 26
     clips:
     - {fileID: 8300000, guid: 02ade9e13a42a574b8bab689403ce91b, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.65854806
     pitch: 1
   - id: 27
     clips:
     - {fileID: 8300000, guid: 816a4fe23c0f19a488550d025be50740, type: 3}
+    layer: {fileID: 0}
+    layerVolume: 0
     volume: 0.9
     pitch: 1
 --- !u!82 &4900000001
@@ -10571,11 +10630,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: dbff7811ee7240ea811b23641d39132f, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 59
+      value: 66.22
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: dbff7811ee7240ea811b23641d39132f, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.31
+      value: -1.5
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: dbff7811ee7240ea811b23641d39132f, type: 3}
       propertyPath: m_LocalPosition.z
@@ -10613,11 +10672,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: dbff7811ee7240ea811b23641d39132f, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 60
+      value: 68.43
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: dbff7811ee7240ea811b23641d39132f, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.66
+      value: -1.23
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: dbff7811ee7240ea811b23641d39132f, type: 3}
       propertyPath: m_LocalPosition.z
@@ -10655,11 +10714,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: dbff7811ee7240ea811b23641d39132f, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 61
+      value: 70.71
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: dbff7811ee7240ea811b23641d39132f, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.31
+      value: -0.03
       objectReference: {fileID: 0}
     - target: {fileID: 400000, guid: dbff7811ee7240ea811b23641d39132f, type: 3}
       propertyPath: m_LocalPosition.z
