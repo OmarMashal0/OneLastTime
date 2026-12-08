@@ -75,6 +75,7 @@ namespace OneLastTime.UI
         TMP_FontAsset bodyFont, titleFont;
         bool leaving;
         float skipHeld;
+        bool wasHolding, nextShot;
         Weather weather;
         Sprite dot, softDot, streak;
         readonly List<Particle> particles = new List<Particle>();
@@ -119,12 +120,18 @@ namespace OneLastTime.UI
                 if (paused) s.Pause(); else s.UnPause();
             if (paused) return;
             UpdateWeather(Time.deltaTime);
-            float rainTarget = weather == Weather.Rain && !leaving ? 0.12f * GameMenu.SfxVolume : 0f;
+            float rainTarget = weather == Weather.Rain && !leaving ? 0.05f * GameMenu.SfxVolume : 0f;
             rainSource.volume = Mathf.MoveTowards(rainSource.volume, rainTarget, Time.deltaTime * 0.4f);
             if (rainSource.volume > 0f && !rainSource.isPlaying && rainLoop != null) rainSource.Play();
             if (leaving) return;
             bool holding = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.Return) || Input.GetMouseButton(0);
-            skipHeld = holding ? skipHeld + Time.unscaledDeltaTime : Mathf.Max(0f, skipHeld - Time.unscaledDeltaTime * 2f);
+            if (holding) skipHeld += Time.unscaledDeltaTime;
+            else
+            {
+                if (wasHolding && skipHeld < 0.3f) nextShot = true;   // a quick tap skips just this photo
+                skipHeld = Mathf.Max(0f, skipHeld - Time.unscaledDeltaTime * 2f);
+            }
+            wasHolding = holding;
             skipFill.fillAmount = skipHeld;
             skipHint.alpha = Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(skipHeld * 4f));
             if (skipHeld >= 1f) { StopAllCoroutines(); StartCoroutine(Leave(0.8f)); }
@@ -147,9 +154,32 @@ namespace OneLastTime.UI
                 float voice2Len = shot.voice2 != null ? shot.voice2.length + 1.6f : 0f;
                 float duration = shot.voiceDelay + voiceLen + voice2Len + shot.hold;
                 weather = shot.weather;
+                nextShot = false;
                 StartCoroutine(Present(shot, duration + Fade * 2f));
-                if (shot.cues != null) foreach (var c in shot.cues) StartCoroutine(PlayCue(c));
+                var cues = new System.Collections.Generic.List<Coroutine>();
+                if (shot.cues != null) foreach (var c in shot.cues) cues.Add(StartCoroutine(PlayCue(c)));
                 if (black.color.a > 0f) StartCoroutine(FadeBlack(0f, Fade));
+                var body = StartCoroutine(ShotBody(shot));
+                bodyDone = false;
+                while (!bodyDone && !nextShot) yield return null;
+                if (!bodyDone)
+                {
+                    StopCoroutine(body);
+                    foreach (var c in cues) StopCoroutine(c);
+                    voiceSource.Stop();
+                    sfxSource.Stop();
+                    subtitle.text = "";
+                    black.color = Color.clear;
+                }
+            }
+            yield return Leave(1.6f);
+        }
+
+        bool bodyDone;
+
+        IEnumerator ShotBody(Shot shot)
+        {
+            {
                 yield return Wait(shot.voiceDelay);
                 yield return Speak(shot.voice, shot.subtitle, Color.white, false);
                 if (shot.voice2 != null)
@@ -160,7 +190,7 @@ namespace OneLastTime.UI
                 }
                 yield return Wait(shot.hold);
             }
-            yield return Leave(1.6f);
+            bodyDone = true;
         }
 
         IEnumerator PlayCue(Cue cue)
@@ -443,7 +473,7 @@ namespace OneLastTime.UI
             hint.SetParent(root, false);
             hint.anchorMin = hint.anchorMax = hint.pivot = new Vector2(0, 1);
             hint.anchoredPosition = new Vector2(36, -40);
-            hint.sizeDelta = new Vector2(300, 44);
+            hint.sizeDelta = new Vector2(480, 44);
             var ring = NewImage("Ring", hint, new Color(1, 1, 1, 0.18f));
             ring.sprite = MakeCircle();
             ring.rectTransform.anchorMin = ring.rectTransform.anchorMax = new Vector2(0, 0.5f);
@@ -461,7 +491,7 @@ namespace OneLastTime.UI
             skipHint.rectTransform.anchorMax = Vector2.one;
             skipHint.rectTransform.offsetMin = new Vector2(48, 0);
             skipHint.rectTransform.offsetMax = Vector2.zero;
-            skipHint.text = "Hold SPACE to skip";
+            skipHint.text = "Tap SPACE: next  ·  Hold: skip all";
             skipHint.alpha = 0.35f;
         }
 
