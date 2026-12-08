@@ -12,6 +12,42 @@ namespace Level5Hideout.Enemies
         public const float ChargeSeconds = 1f;
         [SerializeField] private float duration = .55f;
         private readonly RaycastHit2D[] hits = new RaycastHit2D[16];
+        [SerializeField] private float freeDashDistance = 4.5f;
+        private bool freeSlashing;
+
+        // Outside the Yami fight (e.g. L5_A) L still performs the charged dash slash, aimed where Ryu faces.
+        private void Update()
+        {
+            if (freeSlashing || !Input.GetKeyDown(KeyCode.L) || Time.timeScale <= 0f || OneLastTime.GameInput.Blocked) return;
+            if (FindObjectOfType<Yami>() != null) return;
+            var movement = GetComponent<PlayerMovement>();
+            var attack = GetComponent<OneLastTime.Player.PlayerAttack>();
+            var health = GetComponent<OneLastTime.Player.PlayerHealth>();
+            if (movement == null || health == null || health.IsDead || !movement.canMove || movement.CombatActionLocked ||
+                movement.IsDashing || movement.IsHealing || movement.IsParrying || (attack != null && attack.IsAttacking)) return;
+            StartCoroutine(FreeSlash(movement));
+        }
+
+        private IEnumerator FreeSlash(PlayerMovement movement)
+        {
+            freeSlashing = true;
+            movement.CombatActionLocked = true;
+            var pose = GetComponent<Animator>();
+            bool restoreAnimator = pose != null && pose.enabled;
+            if (pose != null) pose.enabled = false;
+            try
+            {
+                bool charged = false;
+                yield return Charge(null, ready => charged = ready);
+                if (charged) yield return Play(null, () => { });
+            }
+            finally
+            {
+                movement.CombatActionLocked = false;
+                if (pose != null && restoreAnimator) pose.enabled = true;
+                freeSlashing = false;
+            }
+        }
         public IEnumerator Charge(Yami boss, System.Action<bool> complete)
         {
             var health = GetComponent<OneLastTime.Player.PlayerHealth>();
@@ -34,7 +70,7 @@ namespace Level5Hideout.Enemies
             {
                 for (float time = 0; time < ChargeSeconds; time += Time.deltaTime)
                 {
-                    if (health.IsDead || boss.IsDead || health.CurrentHealth < startingHealth)
+                    if (health.IsDead || (boss != null && boss.IsDead) || health.CurrentHealth < startingHealth)
                     {
                         OneLastTime.Effects.ActionFeedback.Popup(shape.bounds.center + Vector3.up, "INTERRUPTED", Color.white);
                         complete(false);
@@ -55,7 +91,7 @@ namespace Level5Hideout.Enemies
                     }
                     yield return null;
                 }
-                bool ready = !health.IsDead && health.CurrentHealth >= startingHealth && !boss.IsDead;
+                bool ready = !health.IsDead && health.CurrentHealth >= startingHealth && (boss == null || !boss.IsDead);
                 if (ready) OneLastTime.Effects.ActionFeedback.Burst(shape.bounds.center, new Color(1f, .94f, .8f), 12);
                 complete(ready);
             }
@@ -73,10 +109,13 @@ namespace Level5Hideout.Enemies
             var body = GetComponent<Rigidbody2D>();
             var shape = GetComponent<Collider2D>();
             var art = GetComponent<SpriteRenderer>();
-            var enemy = boss.GetComponent<Collider2D>();
+            var enemy = boss != null ? boss.GetComponent<Collider2D>() : null;
             var ignored = new List<Collider2D>();
-            foreach (var c in boss.GetComponentsInChildren<Collider2D>()) Ignore(shape, c, ignored);
-            Ignore(shape, boss.shield.barrier, ignored);
+            if (boss != null)
+            {
+                foreach (var c in boss.GetComponentsInChildren<Collider2D>()) Ignore(shape, c, ignored);
+                Ignore(shape, boss.shield.barrier, ignored);
+            }
             var pose = new GameObject("Dash Slash Pose").AddComponent<SpriteRenderer>();
             pose.sortingLayerID = art.sortingLayerID;
             pose.sortingOrder = art.sortingOrder + 3;
@@ -91,12 +130,12 @@ namespace Level5Hideout.Enemies
             if (fightCamera != null) fightCamera.FocusDashSlash();
             float nextEcho = .12f;
             OneLastTime.Systems.AudioManager.Play(OneLastTime.Systems.Sfx.SwordSwing);
-            float direction = Mathf.Sign(enemy.bounds.center.x - shape.bounds.center.x);
+            float direction = enemy != null ? Mathf.Sign(enemy.bounds.center.x - shape.bounds.center.x) : Mathf.Sign(transform.localScale.x);
             pose.flipX = direction < 0;
             bool restoreArt = art.enabled;
             if (frames != null && frames.Length > 0) art.enabled = false;
             Vector2 start = body.position;
-            float destination = direction > 0 ? enemy.bounds.max.x + shape.bounds.extents.x + .65f : enemy.bounds.min.x - shape.bounds.extents.x - .65f;
+            float destination = enemy == null ? start.x + direction * freeDashDistance : direction > 0 ? enemy.bounds.max.x + shape.bounds.extents.x + .65f : enemy.bounds.min.x - shape.bounds.extents.x - .65f;
             bool struck = false;
             try
             {
@@ -121,14 +160,14 @@ namespace Level5Hideout.Enemies
                     body.velocity = new Vector2(0, body.velocity.y);
                     Physics2D.SyncTransforms();
                     if (frames != null && frames.Length > 0) pose.sprite = frames[Mathf.Min(frames.Length - 1, (int)(time / duration * frames.Length))];
-                    float tuck = Mathf.SmoothStep(0, 1, time / .09f) * (1f - Mathf.SmoothStep(0, 1, (time - .38f) / .17f));
+                    float tuck = boss == null ? 0f : Mathf.SmoothStep(0, 1, time / .09f) * (1f - Mathf.SmoothStep(0, 1, (time - .38f) / .17f));
                     float heightScale = 1f - .18f * tuck;
                     pose.transform.localScale = new Vector3(normalScale.x, normalScale.y * heightScale, 1f);
                     pose.transform.rotation = Quaternion.Euler(0, 0, -direction * 18f * tuck);
                     Vector3 footOffset = Vector3.up * (shape.bounds.min.y - art.transform.position.y);
                     pose.transform.position = art.transform.position + footOffset - pose.transform.rotation * (footOffset * heightScale);
                     if (time >= nextEcho && progress < 1) { nextEcho = time + .06f; OneLastTime.Effects.ActionFeedback.Afterimage(pose); }
-                    if (!struck && time >= .13f && boss.InKatanaSlashRange)
+                    if (!struck && boss != null && time >= .13f && boss.InKatanaSlashRange)
                     {
                         bool deflected = !boss.shield.IsBroken;
                         struck = true;

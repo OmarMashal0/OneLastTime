@@ -11767,6 +11767,41 @@ CapsuleCollider2D:
   m_Offset: {x: 0, y: 0}
   m_Size: {x: 0.85, y: 2.05}
   m_Direction: 0
+--- !u!114 &1961643210
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1961643205}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0df8dfb7b39be4042bad07ff0f23bb7c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  frames:
+  - {fileID: 1000548794, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000108389, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000008720, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000574030, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000375988, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000003475, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000280419, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000548794, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  chargeFrames:
+  - {fileID: 1000548794, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000108389, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000280419, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  - {fileID: 1000003475, guid: 5336482177b6f2b4da223fd70e0c5bed, type: 3}
+  chargeEffects:
+  - {fileID: -5655590872025718671, guid: 5f80078c94123db46aaeba9510a356f4, type: 3}
+  - {fileID: -1481515876656469345, guid: 5f80078c94123db46aaeba9510a356f4, type: 3}
+  - {fileID: 7984781333266018965, guid: 5f80078c94123db46aaeba9510a356f4, type: 3}
+  - {fileID: 5290524289941303829, guid: 5f80078c94123db46aaeba9510a356f4, type: 3}
+  - {fileID: 5300770879830196560, guid: 5f80078c94123db46aaeba9510a356f4, type: 3}
+  - {fileID: -8646964908062627573, guid: 5f80078c94123db46aaeba9510a356f4, type: 3}
+  duration: 0.55
+  freeDashDistance: 4.5
 --- !u!1001 &1962228479
 PrefabInstance:
   m_ObjectHideFlags: 0
