@@ -6,6 +6,7 @@ public class TempleEntranceAudio : MonoBehaviour
     [SerializeField] Transform ryu;
     [SerializeField] AudioClip outsideAmbience, insideAmbience, templeAmbienceLayer;
     [SerializeField] AudioClip outsideMusicLayer, insideMusicLayer;
+    [SerializeField] AudioClip outsideMusic, insideMusic;
 
     bool initialized, indoors;
 
@@ -25,6 +26,7 @@ public class TempleEntranceAudio : MonoBehaviour
         indoors = inside;
         audio.PlayAmbience(inside ? insideAmbience : outsideAmbience);
         audio.PlayAmbienceLayer(inside ? templeAmbienceLayer : null);
+        audio.PlayMusic(inside ? insideMusic : outsideMusic);
         audio.PlayMusicLayer(inside ? insideMusicLayer : outsideMusicLayer);
     }
 }

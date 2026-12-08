@@ -18561,7 +18561,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   RandomMovementRange: 8
   RandomMovementSpeed: 1
-  health: 160
+  health: 520
   walkSpeed: 14
   arenaEntry: {fileID: 612557243}
   unsheatheCue: {fileID: 8300000, guid: b47a6b64b0ccb904191d2b837560b471, type: 3}
@@ -18600,6 +18600,8 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   phaseTwoVoice: {fileID: 8300000, guid: ba01c3fb8c89cdf41bac01bb32890832, type: 3}
+  phaseOneMusic: {fileID: 8300000, guid: 9ab359282bcc1724cb337b18cdc3074c, type: 3}
+  phaseTwoMusic: {fileID: 8300000, guid: 244d31ca808f65b42ac29cbb117efb82, type: 3}
   phaseTwoEmberMaterial: {fileID: 2100000, guid: 7c7d0b4c606183b4cb148af262361df8, type: 2}
   subtitles: {fileID: 2119000014}
   greeting: "Ry\u016Bnosuke, we finally meet."
@@ -24583,6 +24585,8 @@ MonoBehaviour:
   flashbackEffects: {fileID: 0}
   warningDuration: 1.73
   transitionCue: {fileID: 8300000, guid: c48e17f38d9ea014d9321582b27b0585, type: 3}
+  flashbackMusic: {fileID: 8300000, guid: 6d8e062807e9c52488ff4a841f0eba14, type: 3}
+  postFlashbackMusic: {fileID: 8300000, guid: 2d6bc4e81ae24e845b436eea78c9fc91, type: 3}
   entryThoughtDelay: 1.5
   OnFlashbackStarted:
     m_PersistentCalls:
