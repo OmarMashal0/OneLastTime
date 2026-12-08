@@ -11,6 +11,7 @@ public class FlashbackTriggered : MonoBehaviour
     [SerializeField] FlashbackEffects flashbackEffects;
     [SerializeField] float warningDuration = .75f;
     [SerializeField] AudioClip transitionCue;
+    [SerializeField] AudioClip flashbackMusic, postFlashbackMusic;
     [SerializeField] float entryThoughtDelay = 1.5f;
     public UnityEvent OnFlashbackStarted, OnFlashbackEnded;
 
@@ -70,6 +71,8 @@ public class FlashbackTriggered : MonoBehaviour
         oldBackground = currentBackground.activeSelf;
         previous = player.transform.position;
         ready = true;
+        if (flashbackMusic && AudioManager.Instance)
+            AudioManager.Instance.StopMusic();
     }
 
     void Update()
@@ -85,6 +88,8 @@ public class FlashbackTriggered : MonoBehaviour
         else if (phase == Phase.Fading && flashbackEffects.Weight <= 0f)
         {
             Finish();
+            if (AudioManager.Instance)
+                AudioManager.Instance.PlayMusicOnce(postFlashbackMusic);
             // Ryu catches his breath before the thought lands, instead of talking over the swap back.
             thoughtPending = sawVision;
             thoughtAt = Time.time + Mathf.Max(0f, endThoughtDelay);
@@ -162,6 +167,8 @@ public class FlashbackTriggered : MonoBehaviour
         if (AudioSettings.dspTime < enterAtDspTime)
             return;
         sawVision = true;
+        if (AudioManager.Instance)
+            AudioManager.Instance.PlayMusicImmediately(flashbackMusic);
         FlashbackEnv.SetActive(true);
         currentBackground.SetActive(false);
         flashbackEffects.SetStrength(1f);
@@ -260,6 +267,10 @@ public class FlashbackTriggered : MonoBehaviour
     {
         if (!ready)
             return;
+        var audio = AudioManager.Instance;
+        if (audio && audio.CurrentMusic &&
+            (audio.CurrentMusic == flashbackMusic || audio.CurrentMusic == postFlashbackMusic))
+            audio.StopMusic();
         if (skipButton)
             skipButton.SetActive(false);
         ReleaseDialogue();

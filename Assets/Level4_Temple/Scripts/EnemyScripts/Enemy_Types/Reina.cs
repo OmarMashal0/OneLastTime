@@ -34,6 +34,7 @@ public class Reina : Enemy, ILevel4Damageable
 
     [Header("Phase II")]
     [SerializeField] AudioClip phaseTwoVoice;
+    [SerializeField] AudioClip phaseOneMusic, phaseTwoMusic;
     [SerializeField] Material phaseTwoEmberMaterial;
     public bool IsPhaseTwo { get; private set; }
     public bool IsPhaseTransition => response == Response.PhaseChange;
@@ -149,6 +150,7 @@ public class Reina : Enemy, ILevel4Damageable
         if (!ready)
             return;
         EndIntro();
+        StopDuelMusic();
         StopPhaseTwoEffects();
         IsPhaseTwo = false;
         nextDodge = 0f;
@@ -326,6 +328,8 @@ public class Reina : Enemy, ILevel4Damageable
         hurtbox.enabled = true;
         nextAttack = Time.time + firstAttackDelay;
         StateMachine.ChangeState(ChaseState);
+        if (AudioManager.Instance)
+            AudioManager.Instance.PlayMusicImmediately(phaseOneMusic);
         OnFightStarted?.Invoke();
     }
 
@@ -654,7 +658,7 @@ public class Reina : Enemy, ILevel4Damageable
             return;
         }
         float choice = Random.value;
-        if (consecutiveGuards < (IsPhaseTwo ? 4 : 3) && choice < (IsPhaseTwo ? 0.97f : 0.85f))
+        if (consecutiveGuards < (IsPhaseTwo ? 5 : 4) && choice < (IsPhaseTwo ? 0.99f : 0.94f))
             response = Response.Guard;
         else if (crowdedTime >= 0.35f || (consecutiveGuards < 2 && choice < 0.8f))
             response = Response.Backstep;
@@ -868,6 +872,8 @@ public class Reina : Enemy, ILevel4Damageable
         FacePlayer();
         PlayPose("unsheathed_idle_reina");
         IsPhaseTwo = true;
+        if (AudioManager.Instance)
+            AudioManager.Instance.PlayMusicAtCurrentPosition(phaseTwoMusic);
         response = Response.Advance;
         nextAttack = Time.time + 0.18f;
         nextDodge = Time.time;
@@ -988,11 +994,20 @@ public class Reina : Enemy, ILevel4Damageable
         PlayPose("hurt_reina");
     }
 
+    void StopDuelMusic()
+    {
+        var audio = AudioManager.Instance;
+        if (audio && audio.CurrentMusic &&
+            (audio.CurrentMusic == phaseOneMusic || audio.CurrentMusic == phaseTwoMusic))
+            audio.StopMusic();
+    }
+
     public override void Die()
     {
         if (!ready || !hurtbox.enabled)
             return;
         CurrentHealth = 0;
+        StopDuelMusic();
         StopPhaseTwoEffects();
         StopWalking();
         CloseHitbox();

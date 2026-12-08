@@ -47,6 +47,7 @@ namespace OneLastTime.Systems
         private readonly Loop ambience = new Loop();
         private readonly Loop ambienceLayer = new Loop();
         private float musicLevel, ambienceLevel;
+        private float sceneMusicGain = 1f;
         private AudioSource dialogueSource, activeDialogue;
         private float dialogueDuck;
         private float nextDuelSwing, nextDuelImpact;
@@ -66,7 +67,7 @@ namespace OneLastTime.Systems
 
         public void RefreshMusicVolume()
         {
-            musicLevel = musicVolume * OneLastTime.UI.GameMenu.MasterVolume *
+            musicLevel = musicVolume * sceneMusicGain * OneLastTime.UI.GameMenu.MasterVolume *
                 OneLastTime.UI.GameMenu.MusicVolume * (OneLastTime.UI.GameMenu.MusicOn ? 1f : 0f) *
                 Mathf.Lerp(1f, 0.45f, dialogueDuck);
             ambienceLevel = 0.35f * OneLastTime.UI.GameMenu.SfxVolume * Mathf.Lerp(1f, 0.35f, dialogueDuck);
@@ -101,9 +102,10 @@ namespace OneLastTime.Systems
             }
         }
 
-        private void SetLoop(Loop loop, AudioClip clip, bool isMusic, float startSeconds = 0f)
+        private void SetLoop(Loop loop, AudioClip clip, bool isMusic, float startSeconds = 0f, bool repeat = true)
         {
-            if (loop.current && loop.current.clip == clip && (!clip || loop.current.isPlaying))
+            if (loop.current && loop.current.clip == clip &&
+                (!clip || (loop.current.isPlaying && loop.current.loop == repeat)))
                 return;
             if (!clip && !loop.current)
                 return;
@@ -119,6 +121,7 @@ namespace OneLastTime.Systems
             }
 
             float gain = next.clip == clip && next.isPlaying ? loop.previousGain : 0f;
+            next.loop = repeat;
             if (next.clip != clip || !next.isPlaying)
             {
                 next.Stop();
@@ -157,6 +160,7 @@ namespace OneLastTime.Systems
             ambience.current = ambienceSource;
             InitializeSource(musicSource, true);
             InitializeSource(ambienceSource, false);
+            SetSceneMusicGain(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
             RefreshMusicVolume();
             transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
@@ -189,6 +193,7 @@ namespace OneLastTime.Systems
         {
             if (mode != UnityEngine.SceneManagement.LoadSceneMode.Single)
                 return;
+            SetSceneMusicGain(scene);
             StopFootstepLayer();
             if (activeDialogue)
                 activeDialogue.Stop();
@@ -201,6 +206,11 @@ namespace OneLastTime.Systems
                 PlayAmbience(null);
                 PlayAmbienceLayer(null);
             }
+        }
+
+        private void SetSceneMusicGain(UnityEngine.SceneManagement.Scene scene)
+        {
+            sceneMusicGain = scene.path.StartsWith("Assets/Level4_Temple/") ? 1.45f : 1f;
         }
 
         public void PlayAmbience(AudioClip clip) => SetLoop(ambience, clip, false);
@@ -285,6 +295,41 @@ namespace OneLastTime.Systems
         {
             if (clip)
                 SetLoop(music, clip, true, startSeconds);
+        }
+
+        public AudioClip CurrentMusic => music.current ? music.current.clip : null;
+
+        public void PlayMusicImmediately(AudioClip clip)
+        {
+            if (!clip)
+                return;
+
+            PlayMusic(clip);
+            if (music.previous)
+            {
+                music.previous.Stop();
+                music.previous.clip = null;
+                music.previousGain = 0f;
+            }
+            music.currentGain = 1f;
+            RefreshMusicVolume();
+        }
+
+        public void PlayMusicOnce(AudioClip clip)
+        {
+            if (clip)
+                SetLoop(music, clip, true, repeat: false);
+        }
+
+        public void PlayMusicAtCurrentPosition(AudioClip clip)
+        {
+            if (!clip)
+                return;
+
+            float position = music.current && music.current.isPlaying && CurrentMusic
+                ? (float)music.current.timeSamples / CurrentMusic.frequency
+                : 0f;
+            PlayMusic(clip, Mathf.Repeat(position, clip.length));
         }
 
         public void PlaySFX(AudioClip clip, float volume = 1f)
