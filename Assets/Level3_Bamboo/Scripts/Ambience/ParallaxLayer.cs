@@ -22,6 +22,8 @@ namespace Level3Bamboo
         void Start()
         {
             startPosition = transform.localPosition;
+            if (gameplayCamera == null) gameplayCamera = Camera.main;
+            if (gameplayCamera == null) { enabled = false; return; }
             cameraStartX = gameplayCamera.transform.position.x;
             ownX = transform.position.x;
         }
